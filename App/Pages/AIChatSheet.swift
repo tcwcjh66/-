@@ -83,7 +83,7 @@ struct AIChatSheet: View {
                     .frame(width: 34, height: 34)
                     .background(Circle().fill(TWColor.glass(0.5)))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             Button {
                 dismiss()
@@ -94,7 +94,7 @@ struct AIChatSheet: View {
                     .frame(width: 34, height: 34)
                     .background(Circle().fill(TWColor.glass(0.5)))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(.horizontal, 18)
         .padding(.top, 12)
@@ -130,7 +130,7 @@ struct AIChatSheet: View {
             .padding(.horizontal, 18)
             .padding(.bottom, 8)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     // MARK: 对话区
@@ -257,7 +257,7 @@ struct AIChatSheet: View {
                                 Capsule().fill(TWColor.glass(0.6))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
             }
             .padding(.horizontal, 18)
@@ -296,7 +296,7 @@ struct AIChatSheet: View {
                                                                      startPoint: .top, endPoint: .bottom)))
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
             .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy)
         }
         .padding(.horizontal, 18)
@@ -522,7 +522,7 @@ struct AISetupSheet: View {
                                           : AnyShapeStyle(TWColor.glass(0.55)))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
             }
             Text(provider.hint)
@@ -620,7 +620,7 @@ struct AISetupSheet: View {
                         Capsule().fill(TWColor.glass(0.62))
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 .disabled(probing)
 
                 Spacer(minLength: 0)
@@ -661,7 +661,7 @@ struct AISetupSheet: View {
                                              startPoint: .topLeading, endPoint: .bottomTrailing))
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
         .padding(.top, 4)
     }
 

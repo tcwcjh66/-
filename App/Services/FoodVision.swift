@@ -29,13 +29,16 @@ enum FoodVision {
     /// 除了结果，还把这回读到的字一并带回去：认不出时把它们摆给用户看，
     /// 比只说一句「没认出来」有用得多，用户会更正拍法或报个准名字。
     static func analyzeDetailed(_ image: UIImage,
-                                boost: [String: Double] = [:]) -> (hits: [FoodHit], words: [String], diag: [String]) {
+                                boost: [String: Double] = [:],
+                                slot: String = "") -> (hits: [FoodHit], words: [String], diag: [String]) {
         let scanned = FoodOCR.read(image)
         let words = FoodOCR.readable(scanned)
-        let matched = FoodOCR.match(scanned, boost: boost)
+        // 常吃加权 + 时段加权合并后再送进匹配
+        let merged = mergeBoost(boost, slot: slot)
+        let matched = FoodOCR.match(scanned, boost: merged)
         // 调试台留一份过程：读了多少字、分了几组、每组认成什么、多少分
         var diag: [String] = []
-        let dg = FoodOCR.diagnostics(scanned, boost: boost)
+        let dg = FoodOCR.diagnostics(scanned, boost: merged)
         diag.append("读到 \(scanned.count) 个字块 · 竖排 \(dg.vertical) · 分成 \(dg.groups.count) 组")
         for g in dg.groups {
             let head = g.name.isEmpty ? "没认出来" : "\(g.name)（\(Int(g.score)) 分）"
@@ -44,20 +47,26 @@ enum FoodVision {
                         + g.words.joined(separator: " "))
         }
         if !matched.isEmpty {
-            let hits: [FoodHit] = matched.map { m in
+            let hits: [FoodHit] = matched.map { m -> FoodHit in
                 let g = max(1, m.grams) * Double(max(1, m.portions))
                 let r = g / 100
+                // 复合菜按成分折算；成分查不全就退回库里的常数
+                let comp = FoodComposite.macros(name: m.food.name, grams: g)
+                let kcal = comp.map { $0.kcal } ?? m.food.kcal * r
+                let pro = comp.map { $0.protein } ?? m.food.protein * r
+                let carb = comp.map { $0.carb } ?? m.food.carb * r
+                let fat = comp.map { $0.fat } ?? m.food.fat * r
+                let baseNote = m.portions > 1 ? "\(m.note) · ×\(m.portions) 袋" : m.note
+                let note = FoodComposite.recipeNote(m.food.name).map { baseNote + " · " + $0 } ?? baseNote
                 return FoodHit(name: m.food.name,
                                grams: g,
-                               kcal: m.food.kcal * r,
-                               protein: m.food.protein * r,
-                               carb: m.food.carb * r,
-                               fat: m.food.fat * r,
+                               kcal: kcal,
+                               protein: pro,
+                               carb: carb,
+                               fat: fat,
                                veg: 0,
                                confidence: min(0.99, max(0.4, m.score / 100)),
-                               source: m.portions > 1
-                                   ? "\(m.note) · ×\(m.portions) 袋"
-                                   : m.note,
+                               source: note,
                                keyword: m.keyword)
             }
             return (hits.sorted { $0.confidence > $1.confidence }, words, diag)
@@ -144,7 +153,7 @@ enum FoodVision {
                 carb: grams * 0.259,
                 fat: grams * 0.003,
                 veg: 0,
-                confidence: min(0.95, 0.55 + pw * 0.8)
+                confidence: min(0.55, 0.34 + pw * 0.35)
             ))
         }
 
@@ -158,7 +167,7 @@ enum FoodVision {
                 carb: grams * 0.055,
                 fat: grams * 0.004,
                 veg: grams,
-                confidence: min(0.92, 0.52 + pg * 1.1)
+                confidence: min(0.55, 0.32 + pg * 0.4)
             ))
         }
 
@@ -172,7 +181,7 @@ enum FoodVision {
                 carb: grams * 0.005,
                 fat: grams * 0.085,
                 veg: 0,
-                confidence: min(0.90, 0.50 + pm * 0.9)
+                confidence: min(0.55, 0.30 + pm * 0.4)
             ))
         }
 
@@ -186,7 +195,7 @@ enum FoodVision {
                 carb: grams * 0.180,
                 fat: grams * 0.060,
                 veg: 0,
-                confidence: min(0.85, 0.46 + py * 0.8)
+                confidence: min(0.52, 0.28 + py * 0.35)
             ))
         }
 
@@ -200,7 +209,7 @@ enum FoodVision {
                 carb: grams * 0.065,
                 fat: grams * 0.004,
                 veg: grams,
-                confidence: min(0.82, 0.45 + po * 0.9)
+                confidence: min(0.50, 0.26 + po * 0.35)
             ))
         }
 
@@ -214,11 +223,35 @@ enum FoodVision {
                 carb: grams * 0.06,
                 fat: grams * 0.13,
                 veg: 0,
-                confidence: min(0.80, 0.44 + pb * 0.8)
+                confidence: min(0.50, 0.26 + pb * 0.35)
             ))
         }
 
         return (hits.sorted { $0.confidence > $1.confidence }, words, diag)
+    }
+
+    /// 时段加权：早上先推早餐/主食/奶，正餐推家常菜，加餐推零食饮品。
+    /// 这是「它怎么知道我现在想吃这个」的来源，成本极低、体感最明显。
+    private static func slotBoost(_ slot: String) -> [String: Double] {
+        let prefer: Set<String>
+        switch slot {
+        case "早餐": prefer = ["早餐", "主食", "蛋类", "乳品", "乳制品"]
+        case "午餐", "晚餐": prefer = ["家常", "家常菜", "快餐", "主食", "肉类", "蛋白", "水产"]
+        case "加餐": prefer = ["零食", "饮品", "饮料", "水果", "坚果", "冰品"]
+        default: return [:]
+        }
+        var out: [String: Double] = [:]
+        for f in FoodBase.items where prefer.contains(f.group) { out[f.name] = 4 }
+        return out
+    }
+
+    /// 常吃加权与时段加权合并，单项封顶 6 分，避免把不确定的结果顶成确定
+    private static func mergeBoost(_ base: [String: Double], slot: String) -> [String: Double] {
+        let bySlot = slotBoost(slot)
+        guard !bySlot.isEmpty else { return base }
+        var out = base
+        for (k, v) in bySlot { out[k] = min(6, (base[k] ?? 0) + v) }
+        return out
     }
 
     private static func clamp(_ v: Double, _ lo: Double, _ hi: Double) -> Double {

@@ -15,7 +15,8 @@ enum TWSpotlight {
     }
 
     static func indexIfNeeded(force: Bool = false) {
-        let version = "v3-\(FoodBase.items.count)-\(allMoves.count)-\(planTemplates.count)"
+        // 版本号里带上库规模：库里增删条目时会自动重建
+        let version = "v4-\(FoodBase.items.count)-\(allMoves.count)-\(planTemplates.count)"
         if !force, UserDefaults.standard.string(forKey: versionKey) == version { return }
         UserDefaults.standard.set(version, forKey: versionKey)
 
@@ -57,15 +58,26 @@ enum TWSpotlight {
                                               attributeSet: a))
             }
 
-            // 900 多条一次塞会超时，分批来
-            let chunk = 200
-            var i = 0
-            while i < items.count {
-                let part = Array(items[i..<min(i + chunk, items.count)])
-                CSSearchableIndex.default().indexSearchableItems(part) { _ in }
-                i += chunk
+            // 分批写入，并且等上一批回调再写下一批：
+            // 原来 900 多条一口气发 5 个异步请求，索引服务会静默丢掉后面的
+            let index = CSSearchableIndex.default()
+            // 先清空本域旧条目：方案改名、动作删除后不会留下搜得到但点不开的幽灵
+            index.deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in
+                write(items, to: index, from: 0)
             }
+        }
+    }
+
+    /// 逐批写入，全部完成后再记数量
+    private static func write(_ items: [CSSearchableItem], to index: CSSearchableIndex, from start: Int) {
+        guard start < items.count else {
             UserDefaults.standard.set(items.count, forKey: countKey)
+            return
+        }
+        let end = min(start + 200, items.count)
+        let part = Array(items[start..<end])
+        index.indexSearchableItems(part) { _ in
+            write(items, to: index, from: end)
         }
     }
 }

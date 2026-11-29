@@ -19,9 +19,16 @@ struct TWRestAttributes: ActivityAttributes {
         var move: String = ""
         /// 下一个要做的
         var next: String = ""
+        /// 下一个动作上次的重量（kg）；nil = 没有数据，卡上不显示。
+        /// 用可选：跨版本升级时旧实况卡里没有这个 key，非可选会解码失败。
+        var nextKg: Double? = nil
         /// 这次计划完成了几组 / 一共几组（0 表示老状态，不显示）
         var planDone: Int = 0
         var planTotal: Int = 0
+        /// 训练态：当前在做的动作与上一组重量。
+        /// 可选是为了跨版本升级 —— 旧卡里没有这两个 key，非可选会解码失败、整张卡消失。
+        var moveNow: String? = nil
+        var kgNow: Double? = nil
     }
 
     /// 这次训练用的是哪个方案

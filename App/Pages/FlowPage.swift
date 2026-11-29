@@ -4,6 +4,8 @@ import UIKit
 
 struct FlowPage: View {
     @EnvironmentObject var store: TWStore
+    /// 切后台时把休息交给系统通知，回前台再收回自己响，避免双响
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var total: Int = 90
     @State private var remain: Int = 90
@@ -19,6 +21,8 @@ struct FlowPage: View {
     @State private var setReps: Int = 8
     /// 这组还剩几次余力，0 = 力竭；默认留两次
     @State private var rir: Int = 2
+    /// 这一组标成热身：进明细，不进组数/吨位/PR。记完自动弹回 false。
+    @State private var isWarmupSet = false
     /// 最近点过的动作，用来知道“记一组”记的是哪个动作
     @State private var activeMove: String = ""
     @State private var warmupOpen = false
@@ -39,6 +43,8 @@ struct FlowPage: View {
     @State private var setElapsed = 0
     @State private var tempoOn = TWTempo.isOn
     @State private var weightNote = ""
+    /// 这次休息为什么是这个时长（自适应 / 热身），显示在倒计时卡上
+    @State private var restNote = ""
     /// 练后拉伸：展开状态和单条计时
     @State private var stretchOpen = false
     @State private var stretchLeft = 0
@@ -63,7 +69,7 @@ struct FlowPage: View {
 
     private var planDoneSets: Int {
         let names = Set(day.items.map { swapped[$0.name] ?? $0.name })
-        return store.sessionRecords.filter { names.contains($0.move) }.count
+        return store.sessionRecords.filter { names.contains($0.move) && $0.warmup != true }.count
     }
 
     private var planPct: Int {
@@ -132,6 +138,16 @@ struct FlowPage: View {
                 startToday()
             } else if cmd.hasPrefix("train:move:") {
                 activeMove = String(cmd.dropFirst("train:move:".count))
+            } else if cmd == "train:next" {
+                // 通知按钮「开始下一组」：撤掉休息、把实况卡切回训练态，停在记组区
+                TWNotify.cancelRest()
+                TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets, move: activeMove, kg: setWeight)
+                withAnimation(TWMotion.quick) {
+                    running = false
+                    remain = 0
+                }
+                if !restNext.isEmpty { activeMove = restNext }
+                TWHaptic.tap(.rigid)
             } else if cmd == "train:log" {
                 // 长按图标「记一组」：没开练就先开，再按上次的重量次数补一组
                 if store.sessionStart == nil { startToday() }
@@ -142,7 +158,7 @@ struct FlowPage: View {
                     store.addSet(weight: last?.weight ?? 20, reps: last?.reps ?? 8,
                                  move: name, rir: last?.rir ?? 2)
                 }
-                TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets)
+                TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets, move: activeMove, kg: setWeight)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             }
         }
@@ -178,8 +194,20 @@ struct FlowPage: View {
         .onAppear {
             // 休息提醒要靠通知权限，第一次进来问一次，之后不再弹
             Task { await TWNotify.requestPermission() }
-            // 锁屏挂一张「训练中」卡，休息时同一张卡切成倒计时
-            TWRestLive.begin(plan: plan.name)
+            // 只有真的在练才挂卡；顺手接管上次没结束的活动，避免冷启动后卡冻结
+            TWRestLive.adopt()
+            if store.sessionStart != nil {
+                TWRestLive.begin(plan: plan.name)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                // 回到前台：自己响，撤掉系统那条，别双响
+                if running { TWNotify.cancelRest() }
+            } else if running && remain > 0 {
+                // 揣兜里 / 切走：交给系统通知，到点照样响
+                TWNotify.scheduleRest(after: remain, move: restFrom)
+            }
         }
         .sheet(item: $summaryEntry) { e in
             SessionSummarySheet(entry: e, prev: summaryPrev, streak: summaryStreak)
@@ -213,6 +241,7 @@ struct FlowPage: View {
                 activeMove = picked
                 restFrom = ""
                 restNext = ""
+                restNote = ""
             }
             .environmentObject(store)
         }
@@ -273,7 +302,7 @@ struct FlowPage: View {
                                                               startPoint: .leading, endPoint: .trailing))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
 
                     Button {
                         store.discardPendingSession()
@@ -285,7 +314,7 @@ struct FlowPage: View {
                             .padding(.vertical, 8)
                             .background { Capsule().fill(TWColor.glass(0.5)) }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                     Spacer(minLength: 0)
                 }
             }
@@ -306,7 +335,7 @@ struct FlowPage: View {
             } label: {
                 toolChip("自定义方案", icon: "plus.circle.fill", active: false)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             if store.planPick >= planTemplates.count {
                 Button {
@@ -316,7 +345,7 @@ struct FlowPage: View {
                 } label: {
                     toolChip("编辑当前", icon: "slider.horizontal.3", active: true)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
 
             Spacer(minLength: 0)
@@ -328,7 +357,7 @@ struct FlowPage: View {
                 toolChip(store.restOverride == 0 ? "休息 · 跟随" : "休息 \(store.restOverride)s",
                          icon: "timer", active: store.restOverride > 0)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
     }
 
@@ -385,7 +414,7 @@ struct FlowPage: View {
                         }
                         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
             }
             .padding(.vertical, 2)
@@ -416,7 +445,7 @@ struct FlowPage: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
         }
     }
@@ -462,7 +491,7 @@ struct FlowPage: View {
                     .padding(14)
                     .twGlass(radius: 16)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
         }
     }
@@ -473,6 +502,7 @@ struct FlowPage: View {
         store.startSession(moves: day.items.map { swapped[$0.name] ?? $0.name })
         doneMoves.removeAll()
         activeMove = day.items.first.map { swapped[$0.name] ?? $0.name } ?? ""
+        TWRestLive.begin(plan: plan.name)
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 
@@ -506,27 +536,32 @@ struct FlowPage: View {
                     Spacer(minLength: 0)
 
                     Button {
-                        UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+                        let warm = isWarmupSet
                         withAnimation(.snappy(duration: 0.2)) {
-                            store.addSet(weight: setWeight, reps: setReps, move: activeMove, rir: rir)
+                            store.addSet(weight: setWeight, reps: setReps, move: activeMove,
+                                         rir: rir, warmup: warm)
                         }
-                        TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets)
+                        // 热身只记一组就弹回正式，避免后面忘了关
+                        if warm { isWarmupSet = false }
+                        TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets, move: activeMove, kg: setWeight)
                     } label: {
-                        Text("记一组")
+                        Text(isWarmupSet ? "记热身" : "记一组")
                             .font(.tw(14, .bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
                             .background {
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(LinearGradient(colors: [TWColor.purple, TWColor.violet],
+                                    .fill(LinearGradient(colors: isWarmupSet
+                                                         ? [TWColor.amber, TWColor.coral]
+                                                         : [TWColor.purple, TWColor.violet],
                                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                             }
                     }
-                    .buttonStyle(.plain)
+                    // 按下即缩、即震，不等松手
+                    .buttonStyle(TWPress(scale: 0.95, weight: .rigid))
 
                     Button {
-                        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                         withAnimation(.snappy(duration: 0.2)) {
                             if let e = store.endSession(plan: plan.name, day: day.title,
                                                         moves: day.items.count,
@@ -541,7 +576,11 @@ struct FlowPage: View {
                             running = false
                             restFrom = ""
                             restNext = ""
+                            restNote = ""
                         }
+                        // 训练结束就别把锁屏卡和休息通知留在那儿了
+                        TWNotify.cancelRest()
+                        TWRestLive.endAll()
                     } label: {
                         Text("结束")
                             .font(.tw(14, .bold))
@@ -553,10 +592,12 @@ struct FlowPage: View {
                                     .fill(TWColor.glass(0.55))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TWPress(scale: 0.95, weight: .soft))
                 }
 
                 loadRow
+
+                warmupRow
 
                 percentRow
 
@@ -570,6 +611,7 @@ struct FlowPage: View {
                         store.startSession(moves: day.items.map { swapped[$0.name] ?? $0.name })
                         doneMoves.removeAll()
                         activeMove = day.items.first.map { swapped[$0.name] ?? $0.name } ?? ""
+                        TWRestLive.begin(plan: plan.name)
                     }
                 } label: {
                     HStack(spacing: 7) {
@@ -587,7 +629,7 @@ struct FlowPage: View {
                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
         }
     }
@@ -626,6 +668,7 @@ struct FlowPage: View {
         if store.sessionStart == nil {
             store.startSession(moves: day.items.map { swapped[$0.name] ?? $0.name })
             activeMove = day.items.first.map { swapped[$0.name] ?? $0.name } ?? ""
+            TWRestLive.begin(plan: plan.name)
         }
         if doneMoves.contains(key) {
             doneMoves.remove(key)
@@ -636,9 +679,22 @@ struct FlowPage: View {
             setRun = false
             setElapsed = 0
             weightNote = ""
-            store.addSet(weight: setWeight, reps: setReps, move: name, rir: rir)
-            // 按这个动作自己的 rest 起休息倒计时，不用再手调
-            let sec = store.restOverride > 0 ? store.restOverride : restSeconds(rest)
+            let warm = isWarmupSet
+            store.addSet(weight: setWeight, reps: setReps, move: name, rir: rir, warmup: warm)
+            if warm { isWarmupSet = false }
+            // 基准是这个动作自己的 rest；有全局覆盖就用覆盖值
+            let base = store.restOverride > 0 ? store.restOverride : restSeconds(rest)
+            // 热身组固定歇短一点；正式组按上一组的余力自适应（力竭多歇、轻松少歇）
+            let sec = warm ? min(45, base) : store.adaptiveRest(base: base, rir: rir)
+            if warm {
+                restNote = "热身组，固定歇 \(sec) 秒"
+            } else if rir <= 1 {
+                restNote = "上一组很吃力，休息加了 20%"
+            } else if rir >= 3 {
+                restNote = "上一组还有余力，休息减了 20%"
+            } else {
+                restNote = ""
+            }
             withAnimation(.snappy(duration: 0.25)) {
                 total = sec
                 remain = sec
@@ -648,12 +704,31 @@ struct FlowPage: View {
             }
             // 就算把手机揣兜里、切出去刷视频，到点也会响
             TWNotify.scheduleRest(after: sec, move: name)
-            TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets)
+            TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets, move: activeMove, kg: setWeight)
             TWRestLive.start(seconds: sec, move: name, next: next, setNo: store.sessionSets + 1,
-                             done: planDoneSets, total: planTotalSets)
+                             done: planDoneSets, total: planTotalSets,
+                             nextKg: progressKg(for: next))
             TWVoice.resetCountdown()
             TWVoice.announceRest(sec, move: name)
         }
+    }
+
+    /// 今天的计划里哪个条目现在对应这个动作（已经替换过的按替换后的名字找）
+    private func planItem(for name: String) -> PlanItem? {
+        day.items.first { (swapped[$0.name] ?? $0.name) == name }
+    }
+
+    /// 锁屏卡上的「预计重量」：下一个动作上次练到的重量，没有就返回 0 不显示
+    private func progressKg(for move: String) -> Double {
+        guard !move.isEmpty else { return 0 }
+        return store.lastRecord(move: move)?.weight ?? 0
+    }
+
+    /// 休息卡上「下一个」那一行：带上上次重量，省得自己回忆
+    private var nextLineText: String {
+        let kg = progressKg(for: restNext)
+        guard kg > 0 else { return "下一个：\(restNext)" }
+        return "下一个：\(restNext) · 上次 \(fmtKg(kg))kg"
     }
 
     /// 百分比强度条：按这个动作最好成绩换算，点一下填进这组
@@ -696,7 +771,7 @@ struct FlowPage: View {
                                         .fill(TWColor.purple.opacity(0.09))
                                 }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.twQuiet)
                         }
                     }
                 }
@@ -746,20 +821,38 @@ struct FlowPage: View {
                                 .lineLimit(1)
                         }
                         Spacer(minLength: 4)
-                        Button {
-                            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-                            activeMove = st.move
-                            setWeight = max(2.5, (st.last * 0.9 * 2).rounded() / 2)
-                            weightNote = "降到 \(fmtKg(setWeight))kg 重新爬，两周没动就换动作"
-                        } label: {
-                            Text("降到 90%")
-                                .font(.tw(10.5, .bold))
-                                .foregroundStyle(TWColor.amber)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background { Capsule().fill(TWColor.amber.opacity(0.13)) }
+                        VStack(alignment: .trailing, spacing: 5) {
+                            Button {
+                                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                                activeMove = st.move
+                                setWeight = max(2.5, (st.last * 0.9 * 2).rounded() / 2)
+                                weightNote = "降到 \(fmtKg(setWeight))kg 重新爬，两周没动就换动作"
+                            } label: {
+                                Text("降到 90%")
+                                    .font(.tw(10.5, .bold))
+                                    .foregroundStyle(TWColor.amber)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background { Capsule().fill(TWColor.amber.opacity(0.13)) }
+                            }
+                            .buttonStyle(.twQuiet)
+
+                            // 卡住的动作直接换变式，不用退出去翻动作库
+                            if let item = planItem(for: st.move) {
+                                Button {
+                                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                                    swapTarget = item
+                                } label: {
+                                    Text("换变式")
+                                        .font(.tw(10.5, .bold))
+                                        .foregroundStyle(TWColor.blue)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background { Capsule().fill(TWColor.blue.opacity(0.13)) }
+                                }
+                                .buttonStyle(.twQuiet)
+                            }
                         }
-                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -805,7 +898,7 @@ struct FlowPage: View {
                                            : AnyShapeStyle(TWColor.glass(0.5)))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 .accessibilityLabel("这组还剩 \(n) 次余力")
             }
             Spacer(minLength: 0)
@@ -814,6 +907,35 @@ struct FlowPage: View {
                 .foregroundStyle(rir <= 1 ? TWColor.coral : TWColor.ink3)
         }
         .padding(.horizontal, 3)
+    }
+
+    /// 热身组开关：打开后「记一组」变成「记热身」，只进明细
+    private var warmupRow: some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            withAnimation(.snappy(duration: 0.15)) { isWarmupSet.toggle() }
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: isWarmupSet ? "flame.fill" : "flame")
+                    .font(.tw(11.5, .bold))
+                Text(isWarmupSet ? "这组算热身 · 不计组数/吨位" : "标记成热身组")
+                    .font(.tw(11.5, .semibold))
+                Spacer(minLength: 0)
+                if store.sessionWarmupSets > 0 {
+                    Text("已热身 \(store.sessionWarmupSets) 组")
+                        .font(.tw(10.5, .medium))
+                        .foregroundStyle(TWColor.ink3)
+                }
+            }
+            .foregroundStyle(isWarmupSet ? TWColor.amber : TWColor.ink3)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(isWarmupSet ? TWColor.amber.opacity(0.14) : TWColor.glass(0.42))
+            }
+        }
+        .buttonStyle(.twQuiet)
     }
 
     private func loadChip(_ title: String, _ value: String,
@@ -833,7 +955,7 @@ struct FlowPage: View {
                     .frame(width: 22, height: 22)
                     .background { Circle().fill(TWColor.glass(0.6)) }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
             Text(value)
                 .font(.tw(12.5, .bold))
                 .foregroundStyle(TWColor.ink)
@@ -849,7 +971,7 @@ struct FlowPage: View {
                     .frame(width: 22, height: 22)
                     .background { Circle().fill(TWColor.purple.opacity(0.85)) }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
@@ -910,7 +1032,7 @@ struct FlowPage: View {
                             .frame(width: 30, height: 30)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text(nm)
@@ -949,7 +1071,7 @@ struct FlowPage: View {
                                         Capsule().fill(TWColor.mint.opacity(0.14))
                                     }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.twQuiet)
                         }
 
                         Button {
@@ -967,7 +1089,7 @@ struct FlowPage: View {
                             .padding(.vertical, 3)
                             .background { Capsule().fill(TWColor.ink3.opacity(0.09)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
 
                         Text("\(pair.element.sets) × \(pair.element.reps)")
                             .font(.tw(12.5, .bold))
@@ -1047,7 +1169,7 @@ struct FlowPage: View {
                                                           startPoint: .leading, endPoint: .trailing))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
             .padding(16)
             .twGlass()
@@ -1096,7 +1218,7 @@ struct FlowPage: View {
                         .foregroundStyle(TWColor.ink3)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             if stretchOpen {
                 ForEach(stretchSteps) { step in
@@ -1124,7 +1246,7 @@ struct FlowPage: View {
                                 .padding(.vertical, 5)
                                 .background { Capsule().fill(TWColor.violet.opacity(0.12)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                 }
             }
@@ -1156,7 +1278,7 @@ struct FlowPage: View {
                         .foregroundStyle(TWColor.ink3)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             if warmupOpen {
                 VStack(spacing: 9) {
@@ -1258,7 +1380,7 @@ struct FlowPage: View {
                             Circle().fill(tempoOn ? TWColor.blue.opacity(0.13) : TWColor.ink3.opacity(0.08))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 .accessibilityLabel(tempoOn ? "关掉节拍器" : "打开节拍器")
                 GlassPill(text: setRun ? "计时中" : (setElapsed >= setTarget ? "到点" : (setElapsed > 0 ? "已 \(setElapsed) 秒" : "待开始")),
                           tint: setRun ? TWColor.mint : (setElapsed >= setTarget ? TWColor.amber : TWColor.ink3))
@@ -1313,7 +1435,7 @@ struct FlowPage: View {
                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
 
                 Button {
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -1331,7 +1453,7 @@ struct FlowPage: View {
                                 .fill(TWColor.ink3.opacity(0.09))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 .accessibilityLabel("这组计时归零")
             }
         }
@@ -1349,9 +1471,18 @@ struct FlowPage: View {
                         .font(.tw(14.5, .semibold))
                         .foregroundStyle(TWColor.ink2)
                     if !restNext.isEmpty {
-                        Text("下一个：\(restNext)")
+                        Text(nextLineText)
                             .font(.tw(11.5, .regular))
                             .foregroundStyle(TWColor.ink3)
+                    }
+                    if !restNote.isEmpty {
+                        HStack(spacing: 4) {
+                            Image(systemName: "bolt.fill")
+                                .font(.tw(8.5, .bold))
+                            Text(restNote)
+                                .font(.tw(10.5, .medium))
+                        }
+                        .foregroundStyle(TWColor.amber)
                     }
                 }
                 Spacer()
@@ -1390,11 +1521,12 @@ struct FlowPage: View {
                         TWNotify.scheduleRest(after: remain, move: restFrom)
                         TWRestLive.start(seconds: remain, move: restFrom, next: restNext,
                                          setNo: store.sessionSets + 1,
-                                         done: planDoneSets, total: planTotalSets)
+                                         done: planDoneSets, total: planTotalSets,
+                                         nextKg: progressKg(for: restNext))
                     } else {
                         TWNotify.cancelRest()
                         // 暂停休息不等于结束训练：锁屏切回「训练中 · 第 N 组」
-                        TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets)
+                        TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets, move: activeMove, kg: setWeight)
                     }
                 } label: {
                     HStack(spacing: 6) {
@@ -1412,7 +1544,7 @@ struct FlowPage: View {
                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
 
                 Button {
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -1421,6 +1553,7 @@ struct FlowPage: View {
                         running = false
                         remain = total
                     }
+                    TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets, move: activeMove, kg: setWeight)
                 } label: {
                     Image(systemName: "arrow.counterclockwise")
                         .font(.tw(16, .bold))
@@ -1432,7 +1565,7 @@ struct FlowPage: View {
                                 .fill(TWColor.glass(0.55))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
 
             HStack(spacing: 7) {
@@ -1445,6 +1578,7 @@ struct FlowPage: View {
                             remain = s
                             running = false
                         }
+                        TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets, move: activeMove, kg: setWeight)
                     } label: {
                         Text("\(s)s")
                             .font(.tw(13, total == s ? .bold : .medium))
@@ -1455,7 +1589,7 @@ struct FlowPage: View {
                                 Capsule().fill(total == s ? TWColor.purple.opacity(0.14) : TWColor.glass(0.4))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
                 Spacer(minLength: 0)
             }
@@ -1579,7 +1713,7 @@ struct FlowPage: View {
                         .padding(.vertical, 7)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
 
                     if pair.offset < min(store.sessions.count, 5) - 1 {
                         Rectangle()

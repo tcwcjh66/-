@@ -40,7 +40,7 @@ struct BackfillSheet: View {
                                 .frame(width: 32, height: 32)
                                 .background { Circle().fill(TWColor.glass(0.6)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
@@ -73,7 +73,7 @@ struct BackfillSheet: View {
                                 }
                                 .padding(.vertical, 6)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.twQuiet)
                         }
 
                         if !move.isEmpty {
@@ -117,7 +117,7 @@ struct BackfillSheet: View {
                                     .opacity((move.isEmpty && q.isEmpty) ? 0.35 : 1)
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                     .disabled(move.isEmpty && q.isEmpty)
 
                     Text("补录会合并到同一天的记录里；统计和力量曲线都会算上，但不会覆盖当天的正常训练。")
@@ -146,7 +146,7 @@ struct BackfillSheet: View {
                         .frame(width: 30, height: 30)
                         .background { Circle().fill(TWColor.glass(0.5)) }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
 
                 Text("\(value.wrappedValue)")
                     .font(.tw(17, .bold))
@@ -159,7 +159,7 @@ struct BackfillSheet: View {
                         .frame(width: 30, height: 30)
                         .background { Circle().fill(TWColor.glass(0.5)) }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
 
                 Text(unit).font(.tw(10.5)).foregroundStyle(TWColor.ink3)
                 Spacer(minLength: 0)

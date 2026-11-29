@@ -80,7 +80,7 @@ struct SleepSheet: View {
                             .overlay(Circle().stroke(TWColor.glass(0.7), lineWidth: 0.8))
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(.top, 22)
     }
@@ -158,7 +158,7 @@ struct SleepSheet: View {
                                                  startPoint: .leading, endPoint: .trailing))
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(18)
         .twGlass()
@@ -176,7 +176,7 @@ struct SleepSheet: View {
                 Button("放弃") { confirmCancel = true }
                     .font(.tw(13, .semibold))
                     .foregroundStyle(TWColor.ink3)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
             }
             .padding(.horizontal, 20)
             .padding(.top, 22)
@@ -251,7 +251,7 @@ struct SleepSheet: View {
                                                  startPoint: .leading, endPoint: .trailing))
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
             .padding(.horizontal, 20)
             .padding(.bottom, 30)
         }
@@ -341,7 +341,7 @@ struct SleepSheet: View {
                                 .fill(TWColor.purple.opacity(0.11))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
         }
     }

@@ -142,7 +142,7 @@ struct SegGroup<T: Hashable>: View {
                                       : AnyShapeStyle(TWColor.glass(0.55)))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
             Spacer(minLength: 0)
         }

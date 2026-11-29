@@ -253,6 +253,33 @@ struct TWStandByWidget: Widget {
 
 // MARK: - 训练实况
 
+/// 休息卡上的「下一个」文案：有上次重量就带上，不用点开就知道下一组该上多少
+private func twRestNextLine(_ s: TWRestAttributes.ContentState, empty: String = "歇够了继续") -> String {
+    guard !s.next.isEmpty else { return empty }
+    if let kg = s.nextKg, kg > 0 {
+        return "下一个：\(s.next) · \(Int(kg.rounded()))kg"
+    }
+    return "下一个：\(s.next)"
+}
+
+/// 训练卡上的主文案：动作 + 重量 + 第几组。
+/// 没有动作名（老版本写进来的状态）就退回「已完成 x/y 组」，不留空行。
+private func twTrainingLine(_ s: TWRestAttributes.ContentState) -> String {
+    let head: String
+    if let m = s.moveNow, !m.isEmpty {
+        if let kg = s.kgNow, kg > 0 {
+            head = "\(m) · \(Int(kg.rounded()))kg"
+        } else {
+            head = m
+        }
+    } else if s.planTotal > 0, s.planDone > 0 {
+        head = "已完成 \(s.planDone)/\(s.planTotal) 组"
+    } else {
+        head = "记完一组自动更新"
+    }
+    return "\(head) · 第 \(max(1, s.setNo)) 组"
+}
+
 struct TWRestLiveWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TWRestAttributes.self) { context in
@@ -272,10 +299,8 @@ struct TWRestLiveWidget: Widget {
                         .foregroundStyle(.white.opacity(0.72))
                         .lineLimit(1)
                     Text(resting
-                         ? (context.state.next.isEmpty ? "歇够了继续" : "下一个：\(context.state.next)")
-                         : (context.state.planTotal > 0
-                            ? "第 \(max(1, context.state.setNo)) 组 · 完成 \(context.state.planDone)/\(context.state.planTotal)"
-                            : "第 \(max(1, context.state.setNo)) 组 · 记完一组自动更新"))
+                         ? twRestNextLine(context.state)
+                         : twTrainingLine(context.state))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
@@ -303,7 +328,8 @@ struct TWRestLiveWidget: Widget {
             let resting = context.state.phase == "rest"
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(resting ? (context.state.move.isEmpty ? "休息" : context.state.move) : "训练中",
+                    Label(resting ? (context.state.move.isEmpty ? "休息" : context.state.move)
+                                  : (context.state.moveNow ?? "训练中"),
                           systemImage: resting ? "timer" : "figure.strengthtraining.traditional")
                         .font(.system(size: 12, weight: .semibold))
                         .lineLimit(1)
@@ -327,7 +353,7 @@ struct TWRestLiveWidget: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     Text(resting
-                         ? (context.state.next.isEmpty ? "歇够了点开继续下一组" : "下一个：\(context.state.next)")
+                         ? twRestNextLine(context.state, empty: "歇够了点开继续下一组")
                          : (context.attributes.plan.isEmpty ? "点开回到训练" : context.attributes.plan))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)

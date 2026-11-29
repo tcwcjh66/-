@@ -81,7 +81,7 @@ struct WaterLogSheet: View {
                                           : AnyShapeStyle(TWColor.glass(0.56)))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
             }
             Text("小半杯 120、一罐 330、一瓶 550 都能直接填")
@@ -171,7 +171,7 @@ struct WaterLogSheet: View {
                                                              startPoint: .leading, endPoint: .trailing)))
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
         .disabled(amount == nil)
     }
 

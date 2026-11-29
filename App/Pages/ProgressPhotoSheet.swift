@@ -64,7 +64,7 @@ struct ProgressPhotoSheet: View {
                     .frame(width: 32, height: 32)
                     .background { Circle().fill(TWColor.glass(0.6)) }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(.top, 10)
     }
@@ -155,7 +155,7 @@ struct ProgressPhotoSheet: View {
             }
             .frame(height: 200)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private var gridCard: some View {

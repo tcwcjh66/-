@@ -68,7 +68,7 @@ struct BodySheet: View {
                                                      startPoint: .topLeading, endPoint: .bottomTrailing))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
                 .padding(.bottom, 20)

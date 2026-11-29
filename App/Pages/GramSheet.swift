@@ -117,7 +117,7 @@ struct GramSheet: View {
                     Capsule().fill(grams == g ? TWColor.purple : TWColor.purple.opacity(0.12))
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private func roundBtn(_ icon: String) -> some View {
@@ -131,7 +131,7 @@ struct GramSheet: View {
                 .frame(width: 32, height: 32)
                 .background { Circle().fill(TWColor.purple.opacity(0.12)) }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private var macroCard: some View {
@@ -190,7 +190,7 @@ struct GramSheet: View {
                 }
                 .foregroundStyle(TWColor.ink2)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             if showIngredients {
                 Text(pick.ingredients)
@@ -233,7 +233,7 @@ struct GramSheet: View {
                                              startPoint: .topLeading, endPoint: .bottomTrailing))
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 }
 
@@ -401,7 +401,7 @@ struct BarcodeScanSheet: View {
                             .padding(.vertical, 7)
                             .background { Capsule().fill(TWColor.purple.opacity(0.12)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                 }
 
@@ -502,7 +502,7 @@ struct BarcodeScanSheet: View {
                             .fill(TWColor.purple)
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
     }
 
@@ -580,7 +580,7 @@ struct BarcodeScanSheet: View {
                                                  startPoint: .leading, endPoint: .trailing))
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(15)
         .twGlass()

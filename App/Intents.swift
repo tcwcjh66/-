@@ -8,8 +8,9 @@ struct LogWaterIntent: AppIntent {
     static var description: IntentDescription = IntentDescription("给今天加一杯水，默认 250 毫升。")
     static var openAppWhenRun: Bool = false
 
+    // 有默认值：说「记一杯水」Siri 不会再追问「几杯」
     @Parameter(title: "杯数")
-    var cups: Int
+    var cups: Int = 1
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let left = await MainActor.run { () -> Int in
@@ -206,6 +207,117 @@ struct SwapMoveIntent: AppIntent {
     }
 }
 
+// MARK: - 再来一组
+
+/// 不带参数、也不用开口：表盘或锁屏上放一个按钮，点一下就是「上一组的重量和次数」。
+/// 手表装不了这个 App（免费签名上不了表），但快捷指令跑在配对的手机上，
+/// 所以点表盘 = 手机上记一组 —— 免费条件下最接近「手表 App」的手感。
+struct RepeatLastSetIntent: AppIntent {
+    static var title: LocalizedStringResource = "再来一组"
+    static var description: IntentDescription = IntentDescription("不填任何东西，按上一次的重量和次数再记一组，顺带把休息倒计时和锁屏一起续上。")
+    static var openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let r = await MainActor.run { () -> (String, Double, Int, Int, Bool, Bool) in
+            let s = TWStore.shared
+            let plans = s.allPlans
+            let pi = min(max(s.planPick, 0), max(plans.count - 1, 0))
+            let tpl = plans[pi]
+            let di = min(max(s.dayPick, 0), max(tpl.days.count - 1, 0))
+            let day = tpl.days[di]
+            let moves = day.items.map(\.name)
+            let started = s.sessionStart != nil
+            if !started { s.startSession(moves: moves) }
+
+            let name = s.sessionMoves.first ?? moves.first ?? "训练"
+            let item = day.items.first { $0.name == name }
+            // 先照这一场里刚做的那一组来；这场还没做过，才退回上次训练
+            let cur = s.sessionRecords.last { $0.move == name && $0.warmup != true }
+            let hist = s.lastRecord(move: name)
+            let kg = cur?.weight ?? hist?.weight ?? 20
+            let reps = cur?.reps ?? hist?.reps ?? 8
+            let rir = cur?.rir ?? hist?.rir ?? 2
+
+            let old = s.prBest[name] ?? 0
+            s.addSet(weight: kg, reps: reps, move: name, rir: rir)
+            let newPR = (s.prBest[name] ?? 0) > old + 0.01
+
+            // 和训练页一样把休息续上：锁屏倒计时、到点通知、手表上的组数
+            let base = s.restOverride > 0
+                ? s.restOverride
+                : (item.map { $0.restSec > 0 ? $0.restSec : twRestSeconds($0.rest) } ?? 90)
+            let sec = s.adaptiveRest(base: base, rir: rir)
+            TWRestLive.adopt()
+            if !TWRestLive.running { TWRestLive.begin(plan: tpl.name) }
+            let planned = Set(moves)
+            let done = s.sessionRecords.filter { planned.contains($0.move) && $0.warmup != true }.count
+            let total = max(1, day.items.reduce(0) { $0 + max(1, twLeadInt($1.sets)) })
+            let idx = moves.firstIndex(of: name) ?? 0
+            let next = idx + 1 < moves.count ? moves[idx + 1] : name
+            TWNotify.scheduleRest(after: sec, move: name)
+            TWRestLive.start(seconds: sec, move: name, next: next,
+                             setNo: s.sessionSets, done: done, total: total)
+            return (name, kg, reps, s.sessionSets, newPR, started)
+        }
+        let kg = String(format: "%g", r.1)
+        let pr = r.4 ? "，破纪录了" : ""
+        let head = r.5 ? "" : "已开练，"
+        return .result(dialog: "\(head)\(r.0) 第 \(r.3) 组：\(kg) 公斤 \(r.2) 次\(pr)。")
+    }
+}
+
+// MARK: - 结束训练
+
+/// 收工也要能一句话完成：躺在地上喘气的时候，不想再爬起来点屏幕。
+struct FinishTrainingIntent: AppIntent {
+    static var title: LocalizedStringResource = "结束训练"
+    static var description: IntentDescription = IntentDescription("收工：结束这场训练，顺带汇报练了多久、几组、总共搬了多少。")
+    static var openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let r = await MainActor.run { () -> (Int, Double, Int)? in
+            let s = TWStore.shared
+            guard let start = s.sessionStart else { return nil }
+            let plans = s.allPlans
+            let pi = min(max(s.planPick, 0), max(plans.count - 1, 0))
+            let tpl = plans[pi]
+            let di = min(max(s.dayPick, 0), max(tpl.days.count - 1, 0))
+            let d = tpl.days[di]
+            let sets = s.sessionSets
+            let ton = s.sessionTonnage
+            let mins = max(1, Int(Date().timeIntervalSince(start) / 60))
+            let planned = max(1, d.items.reduce(0) { $0 + max(1, twLeadInt($1.sets)) })
+            _ = s.endSession(plan: tpl.name, day: d.title, moves: d.items.count,
+                             moveNames: d.items.map(\.name), plannedSets: planned)
+            // 收尾和训练页的「结束」按钮一致：别让休息通知和锁屏卡留到明天
+            TWNotify.cancelRest()
+            TWRestLive.endAll()
+            return (sets, ton, mins)
+        }
+        guard let r else { return .result(dialog: "现在没有在练，不用收工。") }
+        if r.0 == 0 { return .result(dialog: "收工了，不过这次一组都没记。") }
+        let ton = r.1 >= 1000 ? String(format: "%.1f 吨", r.1 / 1000) : "\(Int(r.1.rounded())) 公斤"
+        return .result(dialog: "收工。\(r.2) 分钟，\(r.0) 组，搬了 \(ton)。")
+    }
+}
+
+/// 「4 组」→ 4；解析不出就按 3 算，和训练页的口径一致
+private func twLeadInt(_ s: String) -> Int {
+    Int(s.prefix { $0.isNumber }) ?? 3
+}
+
+/// 把 PlanItem.rest 的文案换成秒：「45 秒」/「2 分钟」/「3–5 分钟」都按上限取下界算，
+/// 和训练页 restSeconds 的口径一致（那边是 private，这里留一份等价的）。
+private func twRestSeconds(_ text: String) -> Int {
+    let t = text.replacingOccurrences(of: " ", with: "")
+    let isMin = t.contains("分钟")
+    let raw = t.replacingOccurrences(of: "分钟", with: "").replacingOccurrences(of: "秒", with: "")
+    let head = raw.replacingOccurrences(of: "–", with: "-")
+        .split(separator: "-").first.map(String.init) ?? ""
+    let v = Double(head) ?? (isMin ? 2 : 45)
+    return max(10, Int((isMin ? v * 60 : v).rounded()))
+}
+
 // MARK: - Siri 短语
 
 struct TWAppShortcuts: AppShortcutsProvider {
@@ -238,10 +350,28 @@ struct TWAppShortcuts: AppShortcutsProvider {
             systemImageName: "plus.circle.fill"
         )
         AppShortcut(
+            intent: RepeatLastSetIntent(),
+            phrases: [
+                "\(.applicationName)再来一组",
+                "给\(.applicationName)再来一组"
+            ],
+            shortTitle: "再来一组",
+            systemImageName: "arrow.clockwise.circle.fill"
+        )
+        AppShortcut(
             intent: StartTrainingIntent(),
             phrases: ["用\(.applicationName)开始训练", "\(.applicationName)开练"],
             shortTitle: "开始训练",
             systemImageName: "play.circle.fill"
+        )
+        AppShortcut(
+            intent: FinishTrainingIntent(),
+            phrases: [
+                "\(.applicationName)结束训练",
+                "用\(.applicationName)收工"
+            ],
+            shortTitle: "结束训练",
+            systemImageName: "stop.circle.fill"
         )
         AppShortcut(
             intent: TodayTrainingIntent(),

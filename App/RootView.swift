@@ -71,7 +71,7 @@ struct RootView: View {
                                                           startPoint: .leading, endPoint: .trailing))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 .disabled(unlocking)
             }
         }
@@ -91,9 +91,11 @@ struct RootView: View {
     /// 一处收口：深链、快捷动作都走这里，省得每个入口各写一遍
     private func go(to key: String) {
         switch key {
+        case "today":
+            withAnimation(TWMotion.standard) { tab = .today }
         case "water":
             store.addWater(1)
-            withAnimation(.snappy(duration: 0.26)) { tab = .diet }
+            withAnimation(TWMotion.standard) { tab = .diet }
         case "meal":
             withAnimation(.snappy(duration: 0.26)) { tab = .diet }
         case "train":
@@ -176,14 +178,18 @@ struct RootView: View {
                     store.setPlan(i)
                 }
             }
-            withAnimation(.snappy(duration: 0.22)) {
+            if id.hasPrefix("move:") {
+                // 搜到动作就把它设成这次训练的动作，而不是只把训练页翻出来
+                store.pendingMovePick = String(id.dropFirst("move:".count))
+            }
+            withAnimation(TWMotion.standard) {
                 tab = id.hasPrefix("food:") ? .diet : .flow
             }
         }
         .onOpenURL { url in
-            // 先让快捷指令回传（心率、睡眠）吃掉自己的参数，再交给页面路由
-            handleIncoming(url)
-            go(to: url.host ?? "")
+            // 先让快捷指令回传（心率、睡眠）吃掉自己的参数；
+            // 它没认领的才交给页面路由，否则同一个 URL 会被处理两遍
+            if !handleIncoming(url) { go(to: url.host ?? "") }
         }
     }
 
@@ -197,8 +203,10 @@ struct RootView: View {
     }
 
     /// 快捷指令回传入口：twfit://hr?bpm=72&hrv=45
-    private func handleIncoming(_ url: URL) {
-        guard url.scheme == "twfit" else { return }
+    /// 返回 true 表示这个 URL 已经被认领，外层不用再走一遍 tab 路由
+    @discardableResult
+    private func handleIncoming(_ url: URL) -> Bool {
+        guard url.scheme == "twfit" else { return false }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         var dict: [String: String] = [:]
         for item in items {
@@ -213,32 +221,44 @@ struct RootView: View {
         }
         let host = url.host ?? (url.path.hasPrefix("/") ? String(url.path.dropFirst()) : url.path)
 
+        if host == "today" {
+            withAnimation(TWMotion.standard) { tab = .today }
+            return true
+        }
+        if host == "water" {
+            // 小组件「+1 杯」带 ?add=1；从深链进来默认加一杯
+            if dict["add"] != "0" { store.addWater(1) }
+            withAnimation(TWMotion.standard) { tab = .diet }
+            return true
+        }
         if host == "train" || dict["open"] == "train" {
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            withAnimation(.snappy(duration: 0.26)) { tab = .flow }
+            TWHaptic.tap(.soft)
+            withAnimation(TWMotion.standard) { tab = .flow }
             if dict["start"] == "1" { post("train:start") }
             if let m = dict["move"], !m.isEmpty { post("train:move:\(m)") }
-            return
+            if dict["next"] == "1" { post("train:next") }
+            return true
         }
-        if host == "diet" || dict["open"] == "diet" {
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-            withAnimation(.snappy(duration: 0.26)) { tab = .diet }
-            if dict["photo"] == "1" { post("diet:photo") }
-            return
+        if host == "diet" || host == "meal" || dict["open"] == "diet" {
+            TWHaptic.tap(.light)
+            withAnimation(TWMotion.standard) { tab = .diet }
+            // 小组件的「拍餐」格子用的是 twfit://meal，进来就该直接开相机
+            if dict["photo"] == "1" || host == "meal" { post("diet:photo") }
+            return true
         }
-        if host == "bio" || dict["open"] == "bio" {
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-            withAnimation(.snappy(duration: 0.26)) { tab = .bio }
-            if dict["weight"] == "1" { post("bio:weight") }
-            return
+        if host == "bio" || host == "weight" || dict["open"] == "bio" {
+            TWHaptic.tap(.light)
+            withAnimation(TWMotion.standard) { tab = .bio }
+            if dict["weight"] == "1" || host == "weight" { post("bio:weight") }
+            return true
         }
         if host == "plan" {
             if let name = dict["name"],
                let i = store.allPlans.firstIndex(where: { $0.name == name }) {
                 store.setPlan(i)
             }
-            withAnimation(.snappy(duration: 0.26)) { tab = .flow }
-            return
+            withAnimation(TWMotion.standard) { tab = .flow }
+            return true
         }
 
         func val(_ keys: String...) -> Double? {
@@ -316,8 +336,12 @@ struct RootView: View {
             store.persist()
         }
 
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        withAnimation(.snappy(duration: 0.28)) { tab = .bio }
+        // 一个参数都没认出来（例如小组件的 twfit://today 旧链接）：留在原地，
+        // 既不要震动，也不要把人拽到「身体」页
+        guard changed else { return false }
+        TWHaptic.success()
+        withAnimation(TWMotion.standard) { tab = .bio }
+        return true
     }
 }
 
@@ -343,7 +367,7 @@ extension RootView {
                     .padding(.vertical, 5)
                     .background { Capsule().fill(.white.opacity(0.16)) }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 10)
@@ -356,6 +380,8 @@ extension RootView {
 
 struct GlassTabBar: View {
     @Binding var selected: TWTab
+    /// 选中胶囊在 tab 之间滑动，而不是每格各画一个
+    @Namespace private var pill
 
     var body: some View {
         if #available(iOS 26.0, *) {
@@ -369,8 +395,8 @@ struct GlassTabBar: View {
         HStack(spacing: 0) {
             ForEach(TWTab.allCases) { t in
                 Button {
-                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-                    withAnimation(.snappy(duration: 0.26, extraBounce: 0.06)) {
+                    TWHaptic.tap(.light)
+                    withAnimation(.snappy(duration: 0.26, extraBounce: 0.08)) {
                         selected = t
                     }
                 } label: {
@@ -379,6 +405,7 @@ struct GlassTabBar: View {
                             .font(.tw(23))
                             .frame(height: 25)
                             .scaleEffect(t == selected ? 1.08 : 1.0)
+                            .animation(TWMotion.panel, value: selected)
                         Text(t.title)
                             .font(.tw(12.5, .semibold))
                     }
@@ -391,11 +418,12 @@ struct GlassTabBar: View {
                             Capsule(style: .continuous)
                                 .fill(TWColor.glass(0.82))
                                 .shadow(color: TWColor.cardShadow, radius: 4, y: 2)
+                                .matchedGeometryEffect(id: "tabPill", in: pill)
                         }
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
         }
         .padding(5)

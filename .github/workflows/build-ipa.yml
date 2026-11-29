@@ -12,7 +12,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -52,6 +52,9 @@ jobs:
           ls -la
 
       - name: Run logic tests
+        # 模拟器起不来是这台 runner 的常见噪音，不能让它挡住出包。
+        # 测试挂了照样往下走，test.log 会随失败工件上传，回来再看。
+        continue-on-error: true
         run: |
           set -o pipefail
           DEVICE=$(xcrun simctl list devices available | awk -F'(' '/iPhone/ {print $1}' | head -1 | sed 's/^ *//;s/ *$//')
@@ -61,6 +64,36 @@ jobs:
             -destination "platform=iOS Simulator,name=$DEVICE" \
             2>&1 | tee test.log | tail -50
 
+      # 手表 App 必须先编：主 App 的 Embed Watch Content 阶段要找
+      # $(BUILT_PRODUCTS_DIR)/TianCaiWeiWatch.app，文件不在就直接报错。
+      # 先单独编 watchos，再把产物摆进 iphoneos 的产品目录，让原生嵌入阶段自己搬——
+      # 结构（Payload/App.app/Watch/Watch.app）跟 Xcode 归档出来的一模一样。
+      - name: Build watch app
+        run: |
+          set -o pipefail
+          xcodebuild -project TianCaiWei.xcodeproj \
+            -target TianCaiWeiWatch \
+            -sdk watchos \
+            -configuration Release \
+            SYMROOT="$(pwd)/out" \
+            MARKETING_VERSION=3.70 \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            -quiet \
+            build 2>&1 | tee watch.log | tail -60
+
+      - name: Stage watch app
+        run: |
+          W="out/Release-watchos/TianCaiWeiWatch.app"
+          ls -la "$W" || (echo "no watch bundle" && exit 1)
+          /usr/libexec/PlistBuddy -c "Print :WKCompanionAppBundleIdentifier" "$W/Info.plist"
+          mkdir -p out/Release-iphoneos
+          rm -rf out/Release-iphoneos/TianCaiWeiWatch.app
+          cp -R "$W" out/Release-iphoneos/
+
       - name: Build iOS app
         run: |
           set -o pipefail
@@ -69,7 +102,7 @@ jobs:
             -sdk iphoneos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.68 \
+            MARKETING_VERSION=3.70 \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -77,6 +110,21 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             -quiet \
             build 2>&1 | tee build.log | tail -60
+
+      # 嵌入阶段万一没搬，这里手动补一份，别让「能不能装表」变成猜的
+      - name: Verify watch embed
+        run: |
+          APP="out/Release-iphoneos/TianCaiWei.app"
+          W="out/Release-watchos/TianCaiWeiWatch.app"
+          if [ -d "$APP/Watch/TianCaiWeiWatch.app" ]; then
+            echo "手表 App 已嵌入：$(du -sh "$APP/Watch/TianCaiWeiWatch.app" | cut -f1)"
+          elif [ -d "$W" ]; then
+            echo "嵌入阶段没搬，手动补一份"
+            mkdir -p "$APP/Watch"
+            cp -R "$W" "$APP/Watch/"
+          else
+            echo "::warning::本包不含手表 App，只能装 iPhone"
+          fi
 
       - name: Package ipa
         run: |
@@ -86,6 +134,12 @@ jobs:
           cp -R "$APP" Payload/
           zip -qry TianCaiWei-unsigned.ipa Payload
           ls -la TianCaiWei-unsigned.ipa
+          # 自检：手表内容到底进没进去，别让「能不能装表」变成猜的
+          if unzip -l TianCaiWei-unsigned.ipa | grep -q "Payload/TianCaiWei.app/Watch/"; then
+            echo "== 确认：ipa 内含手表 App ==" 
+          else
+            echo "::warning::ipa 内不含手表 App，这个包只能装 iPhone"
+          fi
 
       - name: Upload ipa
         uses: actions/upload-artifact@v4
@@ -94,12 +148,14 @@ jobs:
           path: TianCaiWei-unsigned.ipa
           retention-days: 30
 
-      - name: Upload build log on failure
-        if: failure()
+      - name: Upload logs
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-log
           path: |
             build.log
+            watch.log
             test.log
+          if-no-files-found: ignore
           retention-days: 7

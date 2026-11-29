@@ -107,7 +107,7 @@ struct PRSheet: View {
                                 .opacity(canSave ? 1 : 0.45)
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 .disabled(!canSave)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 20)

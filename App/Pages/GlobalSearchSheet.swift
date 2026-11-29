@@ -53,7 +53,7 @@ struct GlobalSearchSheet: View {
                                     .font(.tw(13))
                                     .foregroundStyle(TWColor.ink3)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.twQuiet)
                         }
                     }
                     .padding(.horizontal, 12)

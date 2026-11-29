@@ -31,7 +31,7 @@ struct LogSheet: View {
                             .frame(width: 32, height: 32)
                             .background { Circle().fill(TWColor.glass(0.6)) }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 18)
@@ -69,7 +69,7 @@ struct LogSheet: View {
                                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
 
                     Button {
                         TWLog.clear()
@@ -86,7 +86,7 @@ struct LogSheet: View {
                                     .fill(TWColor.coral.opacity(0.12))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 14)

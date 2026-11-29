@@ -29,6 +29,7 @@ struct WatchSyncSheet: View {
                 VStack(spacing: 16) {
                     header
                     guideEntry
+                    watchFaceCard
                     oneTapCard
                     statusCard
                     quickCard
@@ -79,7 +80,7 @@ struct WatchSyncSheet: View {
                         .foregroundStyle(TWColor.ink3)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             HStack(spacing: 8) {
                 Button { runShortcut() } label: {
@@ -95,7 +96,7 @@ struct WatchSyncSheet: View {
                                                       startPoint: .leading, endPoint: .trailing))
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
 
                 Button { makeShortcut() } label: {
                     HStack(spacing: 5) {
@@ -107,7 +108,7 @@ struct WatchSyncSheet: View {
                     .padding(.vertical, 8)
                     .background { Capsule().fill(TWColor.glass(0.45)) }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
 
             Text(runFail ? "没找到这条快捷指令，先把名字改成「Persist心率」"
@@ -115,6 +116,47 @@ struct WatchSyncSheet: View {
                 .font(.tw(10.5))
                 .foregroundStyle(runFail ? TWColor.coral : TWColor.ink3)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .twGlass(radius: 18)
+    }
+
+    // MARK: - 表盘按钮
+
+    /// 免费签名装不了手表 App，但快捷指令跑在配对的手机上 —— 表盘点一下，手机就记一组。
+    private var watchFaceCard: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 10) {
+                Image(systemName: "applewatch.side.right")
+                    .font(.tw(15, .semibold))
+                    .foregroundStyle(TWColor.mint)
+                    .frame(width: 34, height: 34)
+                    .background { Circle().fill(TWColor.mint.opacity(0.14)) }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("表盘上直接按")
+                        .font(.tw(14.5, .bold))
+                        .foregroundStyle(TWColor.ink)
+                    Text("抬手点一下 = 记一组，不用掏手机")
+                        .font(.tw(11.5))
+                        .foregroundStyle(TWColor.ink3)
+                }
+                Spacer(minLength: 0)
+            }
+
+            VStack(alignment: .leading, spacing: 9) {
+                step(1, "先在「快捷指令」App 里搜 Persist",
+                     "能看到「再来一组」和「结束训练」两条，点一下存进「我的快捷指令」。")
+                step(2, "手表上长按表盘 → 编辑",
+                     "给表盘加一个「快捷指令」复杂功能，选中刚存的「再来一组」。")
+                step(3, "练的时候抬手点它",
+                     "指令其实跑在配对的手机上，所以手机在口袋里就能记上，组数、休息倒计时一起走。")
+            }
+
+            Text("手表上装不了这个 App（免费签名拿不到手表描述文件），这是不用花钱、今天就能用的办法。")
+                .font(.tw(10.5))
+                .foregroundStyle(TWColor.ink3)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
@@ -144,7 +186,7 @@ struct WatchSyncSheet: View {
                             .overlay(Circle().stroke(TWColor.glass(0.7), lineWidth: 0.8))
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(.top, 22)
     }
@@ -254,7 +296,7 @@ struct WatchSyncSheet: View {
                 }
                 .shadow(color: TWColor.purple.opacity(0.26), radius: 12, y: 5)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             HStack(spacing: 6) {
                 Image(systemName: "info.circle").font(.tw(10.5))
@@ -290,7 +332,7 @@ struct WatchSyncSheet: View {
                         .padding(.vertical, 5)
                         .background { Capsule().fill(TWColor.purple.opacity(0.12)) }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
 
             step(1,
@@ -476,7 +518,7 @@ struct WatchSyncSheet: View {
                     .padding(.vertical, 5)
                     .background { Capsule().fill(TWColor.purple.opacity(0.12)) }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
 
             Text(template)

@@ -100,7 +100,7 @@ struct AchievementsSheet: View {
                                 .frame(width: 34, height: 34)
                                 .background { Circle().fill(TWColor.glass(0.6)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
 
                     HStack(spacing: 10) {

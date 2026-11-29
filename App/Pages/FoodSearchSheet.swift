@@ -156,7 +156,7 @@ struct FoodSearchSheet: View {
                         .font(.tw(14))
                         .foregroundStyle(TWColor.ink3)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
         }
         .padding(.horizontal, 13)
@@ -196,7 +196,7 @@ struct FoodSearchSheet: View {
                                          startPoint: .leading, endPoint: .trailing))
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private func sectionTitle(_ t: String) -> some View {
@@ -248,7 +248,7 @@ struct FoodSearchSheet: View {
             .padding(14)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private func remoteRow(_ f: RemoteFood) -> some View {
@@ -296,7 +296,7 @@ struct FoodSearchSheet: View {
             .padding(14)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private var tipCard: some View {

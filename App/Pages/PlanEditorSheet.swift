@@ -252,7 +252,7 @@ struct RestSettingSheet: View {
                                                    : AnyShapeStyle(TWColor.purple.opacity(0.12)))
                                 }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                 }
 
@@ -281,7 +281,7 @@ struct RestSettingSheet: View {
                                                      startPoint: .leading, endPoint: .trailing))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
             .padding(20)
             .navigationBarTitleDisplayMode(.inline)

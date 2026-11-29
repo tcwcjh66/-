@@ -275,7 +275,7 @@ struct WeeklyReportPage: View {
                                                      startPoint: .leading, endPoint: .trailing))
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                     .padding(.horizontal, 18)
 
                     Button {
@@ -292,7 +292,7 @@ struct WeeklyReportPage: View {
                                     .fill(TWColor.glass(0.5))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                     .padding(.horizontal, 18)
                     .padding(.bottom, 24)
                 }

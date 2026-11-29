@@ -62,35 +62,27 @@ extension TWAppDelegate: UNUserNotificationCenterDelegate {
         switch response.actionIdentifier {
         case "TW_WATER_DONE":
             Task { @MainActor in TWStore.shared.addWater(1) }
+            TWNotify.clearDelivered(TWNotify.waterIDs)
 
         case "TW_WATER_SNOOZE":
-            let c = UNMutableNotificationContent()
-            c.title = "该喝水了"
-            c.body = "刚才推迟的那一杯，现在补上。"
-            c.sound = .default
-            c.categoryIdentifier = TWNotify.waterCategory
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 20 * 60, repeats: false)
-            UNUserNotificationCenter.current().add(
-                UNNotificationRequest(identifier: "tw.notif.req.water.snooze", content: c, trigger: trigger))
+            TWNotify.scheduleWaterSnooze()
 
         case "TW_TRAIN_START":
             postDeep("train:start")
 
         case "TW_REST_NEXT":
-            postDeep("train")
+            // 以前这里发的是 "train"，训练页三个分支都不匹配，等于什么都没做。
+            // 改成明确的 next：撤掉休息、回到训练态、停在记组卡片。
+            postDeep("train:next")
 
         case "TW_REST_AGAIN":
-            let c = UNMutableNotificationContent()
-            c.title = "再歇 30 秒"
-            c.body = "30 秒到了，下一组。"
-            c.sound = .default
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 30, repeats: false)
-            UNUserNotificationCenter.current().add(
-                UNNotificationRequest(identifier: "tw.notif.req.rest.again", content: c, trigger: trigger))
+            TWNotify.scheduleRestAgain()
 
         case "TW_TRAIN_SKIP", "TW_TRAIN_TOMORROW":
             UserDefaults.standard.set(DateFormatter.twDay.string(from: Date()),
                                       forKey: "tw.trainSkipDay.v1")
+            // 今天这条从通知中心收掉，别让「今天不练」之后还挂在那儿
+            TWNotify.clearDelivered(["tw.notif.req.train"])
 
         default:
             break

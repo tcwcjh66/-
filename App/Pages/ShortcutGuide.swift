@@ -49,7 +49,7 @@ struct ShortcutGuideSheet: View {
                         .frame(width: 34, height: 34)
                         .background { Circle().fill(TWColor.glass(0.5)) }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
         }
         .padding(.top, 8)
@@ -134,7 +134,7 @@ struct ShortcutGuideSheet: View {
                                                   startPoint: .leading, endPoint: .trailing))
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(16)
         .twGlass(radius: 20)

@@ -36,7 +36,7 @@ struct ManualHealthSheet: View {
                                 .frame(width: 32, height: 32)
                                 .background { Circle().fill(TWColor.glass(0.6)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
 
                     input("昨晚睡了多久", text: $hours, unit: "小时",
@@ -66,7 +66,7 @@ struct ManualHealthSheet: View {
                                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
 
                     Text("这些数字只存在本机，不上传。手表数据接上后会优先用手表实测值，这里的值只补空。")
                         .font(.tw(11))
@@ -88,7 +88,7 @@ struct ManualHealthSheet: View {
                                 .font(.tw(12, .bold))
                                 .foregroundStyle(TWColor.coral)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                 }
                 .padding(20)

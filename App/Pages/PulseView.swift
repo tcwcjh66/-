@@ -65,7 +65,7 @@ struct PulseView: View {
                         Circle().fill(TWColor.glass(0.12))
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             Spacer()
 
@@ -186,7 +186,7 @@ struct PulseView: View {
                                 ], startPoint: .leading, endPoint: .trailing))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
 
                 Button("重测一次") {
                     meter.reset()
@@ -216,7 +216,7 @@ struct PulseView: View {
                                 ], startPoint: .leading, endPoint: .trailing))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
 
                 Text("食指指腹轻盖后置镜头与闪光灯，别用力压，保持 30 秒不动")
                     .font(.tw(12))

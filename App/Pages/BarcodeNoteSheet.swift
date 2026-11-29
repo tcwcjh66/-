@@ -52,7 +52,7 @@ struct BarcodeNoteSheet: View {
                                 .frame(width: 34, height: 34)
                                 .background { Circle().fill(TWColor.glass(0.55)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
 
                     Text("包装背面「营养成分表」里每 100 克的数字，照抄就行。只在这一台手机上存着。")
@@ -94,7 +94,7 @@ struct BarcodeNoteSheet: View {
                                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                     .padding(.top, 2)
 
                     Text("只填热量也能用，蛋白碳水脂肪空着当 0。国产零食在 Open Food Facts 上基本查不到，这条库是给自己攒的。")

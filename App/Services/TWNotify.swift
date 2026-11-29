@@ -49,6 +49,9 @@ enum TWNotify {
 
     private static func key(_ k: Kind) -> String { "tw.notif." + k.rawValue }
 
+    /// 四条喝水提醒的请求 ID，供「已喝一杯」时清掉通知中心里那条
+    static var waterIDs: [String] { (0..<4).map { "tw.notif.req.water-\($0)" } }
+
     static func isOn(_ k: Kind) -> Bool {
         UserDefaults.standard.bool(forKey: key(k))
     }
@@ -123,8 +126,9 @@ enum TWNotify {
 
     /// 注册带按钮的通知分类，锁屏上能直接处理，不用先解锁
     static func registerCategories() {
+        // 锁屏上直接记，不强制先解锁（同文件上方的注释一直是这么写的，实现却挂了这个选项）
         let drank = UNNotificationAction(identifier: "TW_WATER_DONE", title: "已喝一杯",
-                                         options: [.authenticationRequired])
+                                         options: [])
         let later = UNNotificationAction(identifier: "TW_WATER_SNOOZE", title: "20 分钟后", options: [])
         let water = UNNotificationCategory(identifier: waterCategory,
                                            actions: [drank, later],
@@ -162,7 +166,25 @@ enum TWNotify {
         var ids: [String] = []
         for i in 0..<4 { ids.append("tw.notif.req.water-\(i)") }
         ids += ["tw.notif.req.train", "tw.notif.req.weigh", "tw.notif.req.sleep"]
+        // 下面这些以前只 add 从不 remove，会一直挂在通知中心
+        ids += [waterSnoozeID, restAgainID, restID, backupID, expiryID]
+        for w in 1...7 { ids.append(smartPlanPrefix + "\(w)") }
+        ids += [smartGapID, smartWeekID]
         return ids
+    }
+
+    /// 一次性全清（退出登录、重置数据这类场景用）
+    static func clearAll() {
+        let c = UNUserNotificationCenter.current()
+        c.removePendingNotificationRequests(withIdentifiers: allIDs())
+        c.removeDeliveredNotifications(withIdentifiers: allIDs())
+    }
+
+    /// 通知中心里已经弹出来的那条也收掉：
+    /// 点了「已喝一杯」还挂着一条「喝水」很怪
+    static func clearDelivered(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
     }
 
     // MARK: - 备份提醒
@@ -321,6 +343,8 @@ enum TWNotify {
     // MARK: - 组间休息
 
     private static let restID = "tw.notif.req.rest"
+    private static let restAgainID = "tw.notif.req.rest.again"
+    private static let waterSnoozeID = "tw.notif.req.water.snooze"
 
     /// 开始休息时约一条一次性通知：锁屏、切后台、App 被杀都能响。
     static func scheduleRest(after sec: Int, move: String) {
@@ -343,6 +367,32 @@ enum TWNotify {
             .removePendingNotificationRequests(withIdentifiers: [restID])
         UNUserNotificationCenter.current()
             .removeDeliveredNotifications(withIdentifiers: [restID])
+    }
+
+    /// 通知按钮「20 分钟后」：推迟的那一杯，20 分钟之后再弹一次
+    static func scheduleWaterSnooze(after sec: Int = 20 * 60) {
+        let c = UNUserNotificationCenter.current()
+        c.removePendingNotificationRequests(withIdentifiers: [waterSnoozeID])
+        let content = UNMutableNotificationContent()
+        content.title = "该喝水了"
+        content.body = "刚才推迟的那一杯，现在补上。"
+        content.sound = .default
+        content.categoryIdentifier = waterCategory
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(30, Double(sec)), repeats: false)
+        c.add(UNNotificationRequest(identifier: waterSnoozeID, content: content, trigger: trigger))
+    }
+
+    /// 通知按钮「再歇 30 秒」：刚才那条也带上休息按钮，别让第二次变成只能点开 App
+    static func scheduleRestAgain(after sec: Int = 30) {
+        let c = UNUserNotificationCenter.current()
+        c.removePendingNotificationRequests(withIdentifiers: [restAgainID])
+        let content = UNMutableNotificationContent()
+        content.title = "再歇 30 秒"
+        content.body = "30 秒到了，下一组。"
+        content.sound = .default
+        content.categoryIdentifier = restCategory
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(5, Double(sec)), repeats: false)
+        c.add(UNNotificationRequest(identifier: restAgainID, content: content, trigger: trigger))
     }
 
     /// App 在前台时系统不弹横幅，自己响一声 + 震两下。

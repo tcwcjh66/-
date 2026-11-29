@@ -138,6 +138,10 @@ struct SessionSummarySheet: View {
                             divider
                             row("总吨位", "\(Int(t)) kg（重量 × 次数累计）")
                         }
+                        if let w = entry.warmupSets, w > 0 {
+                            divider
+                            row("热身组", "\(w) 组 · 已剔除，不计入上面的组数和吨位")
+                        }
                     }
                     .padding(16)
                     .twGlass()
@@ -177,7 +181,7 @@ struct SessionSummarySheet: View {
                                 .fill(TWColor.purple.opacity(0.12))
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                     .padding(.horizontal, 18)
 
                     // 直接发出去：系统分享面板，微信/朋友圈/备忘录都在里面
@@ -216,7 +220,7 @@ struct SessionSummarySheet: View {
                                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                     .padding(.horizontal, 18)
                     .padding(.bottom, 24)
                 }

@@ -58,7 +58,7 @@ struct SettingsSheet: View {
                                 .frame(width: 34, height: 34)
                                 .background { Circle().fill(TWColor.glass(0.6)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
 
                     overviewCard
@@ -181,7 +181,7 @@ struct SettingsSheet: View {
                             .font(.tw(11.5, .bold))
                             .foregroundStyle(TWColor.coral)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
             }
 
@@ -333,7 +333,7 @@ struct SettingsSheet: View {
             .padding(16)
             .twGlass()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private var healthSummary: String {
@@ -383,7 +383,7 @@ struct SettingsSheet: View {
                     .padding(.vertical, 7)
                     .background { Capsule().fill(TWColor.purple.opacity(0.12)) }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
@@ -441,7 +441,7 @@ struct SettingsSheet: View {
                                 .fill(TWColor.glass(on ? 0.6 : 0.3))
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
             }
         }
@@ -487,7 +487,7 @@ struct SettingsSheet: View {
                                           : AnyShapeStyle(TWColor.glass(0.55)))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
             }
 
@@ -636,7 +636,7 @@ struct SettingsSheet: View {
                     .stroke(on ? TWColor.purple.opacity(0.5) : .clear, lineWidth: 1)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private var goalCard: some View {
@@ -667,7 +667,7 @@ struct SettingsSheet: View {
                     .foregroundStyle(TWColor.ink3)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
         .padding(16)
         .twGlass()
     }
@@ -703,7 +703,7 @@ struct SettingsSheet: View {
                         .foregroundStyle(TWColor.ink3)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             Text(backupLine)
                 .font(.tw(11))
@@ -740,7 +740,7 @@ struct SettingsSheet: View {
                     }
                     .font(.tw(12, .bold))
                     .foregroundStyle(TWColor.ink3)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
             }
 
@@ -769,7 +769,7 @@ struct SettingsSheet: View {
                             .foregroundStyle(TWColor.ink3)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             } else {
                 Button {
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -798,7 +798,7 @@ struct SettingsSheet: View {
                             .foregroundStyle(TWColor.ink3)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
 
             Rectangle().fill(TWColor.ink3.opacity(0.12)).frame(height: 0.7)
@@ -830,7 +830,7 @@ struct SettingsSheet: View {
                         .foregroundStyle(TWColor.ink3)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             Rectangle().fill(TWColor.ink3.opacity(0.12)).frame(height: 0.7)
 
@@ -858,7 +858,7 @@ struct SettingsSheet: View {
                     Spacer(minLength: 0)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(16)
         .twGlass()
@@ -891,7 +891,7 @@ struct SettingsSheet: View {
             .padding(14)
             .twGlass(radius: 18)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     /// 最近发生过什么：识别耗时、备份失败、数据迁移，都在这里
@@ -926,7 +926,7 @@ struct SettingsSheet: View {
             .padding(16)
             .twGlass()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private var aboutCard: some View {
@@ -956,7 +956,7 @@ struct SettingsSheet: View {
                 }
                 .foregroundStyle(TWColor.blue)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             Text("所有身体数据来自 iPhone 自身传感器或你手动输入，不含模拟数据。手表数据需要 HealthKit 授权，免费签名下不可用。")
                 .font(.tw(11.5))

@@ -168,7 +168,7 @@ struct OnboardingView: View {
                     .padding(.vertical, 7)
                     .background { Capsule().fill(tint) }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(14)
         .twGlass(radius: 16)
@@ -271,7 +271,7 @@ struct OnboardingView: View {
                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
             .padding(.horizontal, 26)
 
             if page < 2 {
@@ -282,7 +282,7 @@ struct OnboardingView: View {
                         .font(.tw(12.5, .medium))
                         .foregroundStyle(TWColor.ink3)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             } else {
                 Color.clear.frame(height: 16)
             }

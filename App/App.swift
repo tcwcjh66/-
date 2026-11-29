@@ -8,6 +8,8 @@ struct TianCaiWeiApp: App {
     init() {
         TWCrashGuard.install()
         TWCrashGuard.checkLastCrash()
+        // 触觉引擎提前预热：不然每个按钮的第一次点击都要等 Taptic 唤醒
+        TWHaptic.prepare()
         // 首启把动作和食物塞进系统搜索，之后按库版本决定要不要重建。
         // 900 多条一次编会拖慢冷启动，等首帧出来 3 秒再放到后台跑。
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
@@ -29,7 +31,13 @@ struct TianCaiWeiApp: App {
                 .onAppear {
                     PhoneLink.shared.store = store
                     PhoneLink.shared.pushToWatch()
-                    TWNotify.reschedule()
+                    // 训练没结算就重进 App 时不要把喝水/称重提醒重新排上，
+                    // 否则「训练中撤掉提醒」在冷启动后会被无声复活
+                    if store.sessionStart != nil || store.pendingSession != nil {
+                        TWNotify.suspendForTraining()
+                    } else {
+                        TWNotify.reschedule()
+                    }
                     // 免费签名 7 天，第 5 天提醒重装；中途重签过会自动重算
                     let install = TWSideload.touch()
                     TWNotify.scheduleExpiry(installAt: install)

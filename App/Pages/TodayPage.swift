@@ -44,6 +44,11 @@ struct TodayPage: View {
                 todayTrainCard
                     .twGlass(radius: 20)
 
+                if let p = store.plateau, !store.isDeloadWeek {
+                    plateauCard(p)
+                        .twGlass(radius: 20)
+                }
+
                 weekGridCard
                     .twGlass(radius: 20)
 
@@ -91,6 +96,57 @@ struct TodayPage: View {
         }
     }
 
+    /// 平台期提醒：连续三周总吨位没再创新高，给两条最直接的出路
+    private func plateauCard(_ p: TWPlateau) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 7) {
+                Image(systemName: "chart.line.uptrend.xyaxis")
+                    .font(.tw(13, .semibold))
+                    .foregroundStyle(TWColor.coral)
+                Text("卡在平台期了")
+                    .font(.tw(14.5, .bold))
+                    .foregroundStyle(TWColor.ink)
+                Spacer(minLength: 0)
+                GlassPill(text: "\(p.weeks) 周没涨", tint: TWColor.coral)
+            }
+            Text("最好的一周是 \(p.bestWeek) 的 \(Int(p.best)) kg，上周 \(Int(p.last)) kg。连着几周不涨，多半是量堆够了、恢复没跟上。")
+                .font(.tw(11.5))
+                .foregroundStyle(TWColor.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    withAnimation(.snappy(duration: 0.2)) { store.toggleDeloadWeek() }
+                } label: {
+                    Text("这周按减载练")
+                        .font(.tw(11.5, .bold))
+                        .foregroundStyle(TWColor.coral)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background { Capsule().fill(TWColor.coral.opacity(0.13)) }
+                }
+                .buttonStyle(.twQuiet)
+
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    NotificationCenter.default.post(name: .twShortcut, object: "train")
+                } label: {
+                    Text("去换计划")
+                        .font(.tw(11.5, .bold))
+                        .foregroundStyle(TWColor.purple)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background { Capsule().fill(TWColor.purple.opacity(0.13)) }
+                }
+                .buttonStyle(.twQuiet)
+
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+    }
+
     /// 自动备份失败时的一条细横幅，点叉能关掉，不挡内容
     private func saveBanner(_ text: String) -> some View {
         HStack(spacing: 8) {
@@ -108,7 +164,7 @@ struct TodayPage: View {
                     .foregroundStyle(TWColor.ink3)
                     .padding(4)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
@@ -139,7 +195,7 @@ struct TodayPage: View {
             .padding(.vertical, 9)
             .twGlass(radius: 14)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     /// 今天一条数据都没有：新装第一天，或者刚清空过
@@ -187,7 +243,7 @@ struct TodayPage: View {
                                              startPoint: .topLeading, endPoint: .bottomTrailing))
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
@@ -234,7 +290,7 @@ struct TodayPage: View {
                         .frame(width: 38, height: 38)
                         .twGlass(radius: 19)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
 
                 Button {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -246,7 +302,7 @@ struct TodayPage: View {
                     .frame(width: 38, height: 38)
                     .twGlass(radius: 19)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
         }
     }
@@ -570,7 +626,7 @@ struct TodayPage: View {
                                              startPoint: .topLeading, endPoint: .bottomTrailing))
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(14)
     }
@@ -681,7 +737,7 @@ struct TodayPage: View {
                     .frame(width: 32, height: 32)
                     .background { Circle().fill(TWColor.blue.opacity(0.12)) }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             Button {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -697,7 +753,7 @@ struct TodayPage: View {
                                                       startPoint: .leading, endPoint: .trailing))
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
@@ -838,7 +894,7 @@ struct MoodChip: View {
                     .strokeBorder(stroke, lineWidth: 0.7)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 }
 
@@ -877,7 +933,7 @@ struct RingInfoSheet: View {
                             .frame(width: 32, height: 32)
                             .background { Circle().fill(TWColor.glass(0.55)) }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
 
                 infoRow(tint: TWColor.purple, title: "活动",

@@ -54,7 +54,7 @@ struct GoalSheet: View {
                                 .frame(width: 34, height: 34)
                                 .background { Circle().fill(TWColor.glass(0.6)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
 
                     smartCard
@@ -94,7 +94,7 @@ struct GoalSheet: View {
                                       : AnyShapeStyle(Color.gray.opacity(0.45)))
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                     .disabled(!canSave)
 
                     Text("热量 800–6000 kcal、蛋白 20–500 g、饮水 2–30 杯，超出范围不允许保存。")
@@ -155,7 +155,7 @@ struct GoalSheet: View {
                                                               startPoint: .leading, endPoint: .trailing))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
                 Text("按近两周体重算的，只看趋势不看单日；采纳后目标立刻生效。")
                     .font(.tw(10.5))
@@ -224,7 +224,7 @@ struct GoalSheet: View {
                                 .frame(width: 26, height: 26)
                                 .background { Circle().fill(TWColor.glass(0.5)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
 
                         Text("\(store.age) 岁")
                             .font(.tw(12.5, .bold))
@@ -242,7 +242,7 @@ struct GoalSheet: View {
                                 .frame(width: 26, height: 26)
                                 .background { Circle().fill(TWColor.glass(0.5)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
 
                     Spacer(minLength: 0)
@@ -281,7 +281,7 @@ struct GoalSheet: View {
                                                               startPoint: .leading, endPoint: .trailing))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
 
                 Text("减脂给维持 −400 kcal，增肌给维持 +300 kcal。这只是起点，真实消耗要看两周体重趋势再修。")
@@ -309,7 +309,7 @@ struct GoalSheet: View {
                         .fill(on ? AnyShapeStyle(tint) : AnyShapeStyle(TWColor.glass(0.45)))
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private func save() {

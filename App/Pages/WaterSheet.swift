@@ -87,7 +87,7 @@ struct WaterSheet: View {
                                           : AnyShapeStyle(TWColor.glass(0.6)))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
             }
 
@@ -149,7 +149,7 @@ struct WaterSheet: View {
                                 .fill(TWColor.glass(0.6))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
 
                 HStack(spacing: 3) {
                     ForEach(0..<min(target, 12), id: \.self) { i in
@@ -176,7 +176,7 @@ struct WaterSheet: View {
                                 .fill(TWColor.glass(0.6))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
 
             Text("一般成年人每天 1500–2000 ml，训练日加 500 ml。天热或出汗多就再往上加。")
@@ -231,6 +231,6 @@ struct WaterSheet: View {
                                              startPoint: .leading, endPoint: .trailing))
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 }

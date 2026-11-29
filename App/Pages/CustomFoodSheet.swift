@@ -60,7 +60,7 @@ struct CustomFoodSheet: View {
                                         Capsule().fill(TWColor.glass(0.55))
                                     }
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.twQuiet)
                             }
                         }
                         .padding(.horizontal, 20)
@@ -90,7 +90,7 @@ struct CustomFoodSheet: View {
                                 .opacity(canSave ? 1 : 0.45)
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 .disabled(!canSave)
                 .padding(.top, 2)
             }

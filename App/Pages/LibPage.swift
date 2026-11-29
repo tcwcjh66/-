@@ -53,7 +53,7 @@ struct LibPage: View {
                                 }
                                 .contentShape(Capsule(style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                 }
                 .padding(.vertical, 2)
@@ -76,7 +76,7 @@ struct LibPage: View {
                                     Capsule().fill(gearFilter == g ? TWColor.purple.opacity(0.13) : TWColor.glass(0.45))
                                 }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                     Spacer(minLength: 0)
                 }
@@ -119,7 +119,7 @@ struct LibPage: View {
                         .font(.tw(15))
                         .foregroundStyle(TWColor.ink3)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
         }
         .padding(.horizontal, 15)
@@ -160,7 +160,7 @@ struct LibPage: View {
                     .frame(width: 36, height: 36)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(.horizontal, 13)
         .padding(.vertical, 11)
@@ -190,9 +190,23 @@ struct MoveDetailSheet: View {
     @EnvironmentObject var store: TWStore
     @Environment(\.dismiss) private var dismiss
     @State private var showPR = false
+    /// 叠加对比选中的第二个动作，空 = 不对比
+    @State private var compareMove: String = ""
 
     private var fav: Bool {
         store.favoriteMoves.contains(move.name)
+    }
+
+    /// 最近练过的其它动作，最多 8 个，拿来叠曲线比
+    private var compareCandidates: [String] {
+        var seen: [String] = []
+        for s in store.sessions {
+            for r in (s.records ?? []) where r.warmup != true && r.move != move.name && !seen.contains(r.move) {
+                seen.append(r.move)
+                if seen.count >= 8 { return seen }
+            }
+        }
+        return seen
     }
 
     var body: some View {
@@ -224,7 +238,7 @@ struct MoveDetailSheet: View {
                                     Circle().fill(TWColor.glass(0.55))
                                 }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
 
                     HStack(spacing: 8) {
@@ -267,12 +281,14 @@ struct MoveDetailSheet: View {
                                     Capsule().fill(TWColor.amber.opacity(0.13))
                                 }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                     .padding(14)
                     .twGlass()
 
                     StrengthCurveCard(points: store.e1rmPoints(move: move.name))
+
+                    compareBlock
 
                     videoBlock
 
@@ -339,7 +355,7 @@ struct MoveDetailSheet: View {
                                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                     .padding(.bottom, 26)
                 }
                 .padding(.horizontal, 18)
@@ -353,6 +369,64 @@ struct MoveDetailSheet: View {
             .presentationDetents([.height(330)])
             .presentationCornerRadius(26)
         }
+    }
+
+    /// 曲线叠加对比：选一个最近练过的动作，两条线放一张图比涨幅
+    @ViewBuilder
+    private var compareBlock: some View {
+        let candidates = compareCandidates
+        if !candidates.isEmpty {
+            VStack(alignment: .leading, spacing: 9) {
+                Text("叠加对比")
+                    .font(.tw(12.5, .bold))
+                    .foregroundStyle(TWColor.ink2)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 7) {
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            withAnimation(.snappy(duration: 0.2)) { compareMove = "" }
+                        } label: {
+                            compareChip("不对比", on: compareMove.isEmpty, tint: TWColor.ink2)
+                        }
+                        .buttonStyle(.twQuiet)
+
+                        ForEach(candidates, id: \.self) { name in
+                            Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                withAnimation(.snappy(duration: 0.2)) {
+                                    compareMove = compareMove == name ? "" : name
+                                }
+                            } label: {
+                                compareChip(name, on: compareMove == name, tint: TWColor.blue)
+                            }
+                            .buttonStyle(.twQuiet)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                if !compareMove.isEmpty {
+                    StrengthCurveCompareCard(primaryName: move.name,
+                                             primary: store.e1rmPoints(move: move.name),
+                                             secondaryName: compareMove,
+                                             secondary: store.e1rmPoints(move: compareMove))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .twGlass(radius: 18)
+        }
+    }
+
+    private func compareChip(_ text: String, on: Bool, tint: Color) -> some View {
+        Text(text)
+            .font(.tw(11, on ? .bold : .medium))
+            .foregroundStyle(on ? .white : TWColor.ink2)
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background {
+                Capsule().fill(on ? AnyShapeStyle(tint) : AnyShapeStyle(TWColor.glass(0.5)))
+            }
     }
 
     private var videoBlock: some View {
@@ -390,7 +464,7 @@ struct MoveDetailSheet: View {
             .twGlass()
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private func cardBlock(title: String, body: String, tint: Color, icon: String) -> some View {

@@ -92,6 +92,10 @@ struct SetRecord: Codable, Hashable {
     /// 这组做完还剩几次余力（RIR）。0 = 力竭，2 = 还留两次，3+ = 偏轻。
     /// 只看次数做满没，会误判「其实还有三下没做完」的重量；老记录没有这个字段。
     var rir: Int? = nil
+    /// 标记成热身组：进明细，但不进吨位、组数、PR 和「上次成绩」。
+    /// 用 Bool? 而不是 Bool：老记录里没有这个 key，可选才能安全解码，
+    /// 非可选带默认值在 Codable 合成里不会被当成「缺省」，会直接抛 keyNotFound。
+    var warmup: Bool? = nil
 }
 
 /// 一次没结算的训练快照：App 被杀或误退，重进还能接上。
@@ -136,6 +140,8 @@ struct SessionLog: Codable, Identifiable, Hashable {
     var plannedSets: Int? = nil
     /// 训练完自己写的一句话：状态、为什么降重量
     var note: String? = nil
+    /// 这次热身了几组（已经剥离出 sets / tonnage，单独立着给结算页看）
+    var warmupSets: Int? = nil
 }
 
 struct GirthLog: Codable, Identifiable, Hashable {
@@ -162,6 +168,31 @@ struct TWStallInfo: Identifiable, Hashable {
     let days: Int
     let best: Double
     let last: Double
+}
+
+/// 平台期：连续几周总吨位没再创新高
+struct TWPlateau: Hashable {
+    /// 连续几周没涨（不含本周）
+    let weeks: Int
+    /// 这期间最好的一周吨位
+    let best: Double
+    /// 最近一周（已结束的那周）的吨位
+    let last: Double
+    /// 创新高那周的标签，如 2026-W45
+    let bestWeek: String
+}
+
+/// 常吃排行里的一条：按名字聚合出现的次数和平均一份的营养
+struct TWTopFood: Identifiable, Hashable {
+    var id: String { name }
+    let name: String
+    let count: Int
+    let grams: Double
+    let kcal: Double
+    let protein: Double
+    let carb: Double
+    let fat: Double
+    let veg: Double
 }
 
 /// 一条可以撤销的删除：text 是提示语，run 是恢复动作
@@ -444,6 +475,8 @@ final class TWStore: ObservableObject {
     @Published var sessionTonnage: Double = 0
     /// 本次训练每一组的明细，结束训练时写进 SessionLog.records
     @Published var sessionRecords: [SetRecord] = []
+    /// 本次已经记了几组热身（不计入组数/吨位，只为结算页显示）
+    @Published var sessionWarmupSets: Int = 0
     @Published var logs: [DayLog] = []
 
     // 收藏
@@ -494,7 +527,7 @@ final class TWStore: ObservableObject {
 
     // 饮水
     @Published var waterCups: Int = 0
-    @Published var waterTarget: Int = 8
+    @Published var waterTarget: Int = 8 { didSet { syncBadge() } }
     /// 每杯容量（ml），可自定义
     @Published var cupSize: Int = 250
     /// 非整杯的零头（喝了一瓶 550ml、半杯 120ml 这类）
@@ -845,7 +878,26 @@ final class TWStore: ObservableObject {
     func addWater(_ cups: Int = 1) {
         waterCups = max(0, min(waterCups + cups, 30))
         persistSoon()
-        TWBadge.refresh(left: waterTarget - waterCups)
+        syncBadge()
+    }
+
+    /// 角标只在这里算：喝水、改目标、跨天归零都走同一条路，
+    /// 避免出现「换了个目标数，角标还是旧的」。
+    /// 手表上那行「水 N/目标 杯」也跟这里走——不点开身体页它也该是新的。
+    func syncBadge() {
+        TWBadge.refresh(left: max(0, waterTarget - waterCups))
+        PhoneLink.shared.pushToWatch()
+    }
+
+    /// 训练日、周目标、断练天数这些一变，智能提醒就得重排。
+    /// 原来只在 App 启动时算一次，所以「本周还差 N 次」永远是上次启动时的快照。
+    func refreshReminders() {
+        TWNotify.rescheduleSmart(
+            planWeekdays: reminderWeekdays,
+            gapDays: gapDays(),
+            weeklyDone: weeklyDone(),
+            weeklyGoal: weeklyGoal,
+            hasData: !sessions.isEmpty)
     }
 
     /// 直接记录任意毫升摄入：先凑整杯，余数记进零头
@@ -857,6 +909,7 @@ final class TWStore: ObservableObject {
         waterCups = total / cup
         waterExtraML = total % cup
         persistSoon()
+        syncBadge()
     }
 
     // MARK: - 围度历史
@@ -973,6 +1026,8 @@ final class TWStore: ObservableObject {
         sessionSets = snap.sets
         sessionTonnage = snap.tonnage
         sessionRecords = snap.records
+        // 快照里带着热身标记，接着记时把热身组数也算回来
+        sessionWarmupSets = snap.records.filter { $0.warmup == true }.count
         pendingSession = nil
         mood = "train"
         persistSoon()
@@ -1150,6 +1205,105 @@ final class TWStore: ObservableObject {
         guard prev >= 6, now > prev else { return nil }
         let pct = Int(((Double(now) / Double(prev)) - 1) * 100)
         return pct >= 40 ? (pct, now, prev) : nil
+    }
+
+    // MARK: - 自适应组间休息
+
+    /// 按上一组的余力自动缩放休息时长：力竭（RIR ≤ 1）多歇 20%，很轻松（RIR ≥ 3）少歇 20%。
+    /// 结果夹在 30–180 秒，避免休息被拉到三分钟以上把训练拖成两小时。
+    func adaptiveRest(base: Int, rir: Int) -> Int {
+        guard base > 0 else { return base }
+        let factor: Double
+        switch rir {
+        case ...1: factor = 1.2
+        case 2:    factor = 1.0
+        default:   factor = 0.8
+        }
+        return min(180, max(30, Int((Double(base) * factor).rounded())))
+    }
+
+    // MARK: - 平台期
+
+    /// 某一周的吨位（0 = 本周，1 = 上周）。玩法跟 weeklySetCount 一致。
+    func weeklyTonnage(_ weeksAgo: Int = 0) -> Double {
+        let cal = Calendar.current
+        guard let thisWeek = cal.dateInterval(of: .weekOfYear, for: Date())?.start,
+              let start = cal.date(byAdding: .weekOfYear, value: -weeksAgo, to: thisWeek) else { return 0 }
+        let end = cal.date(byAdding: .weekOfYear, value: 1, to: start) ?? start
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return sessions.filter { s in
+            guard let d = f.date(from: s.date) else { return false }
+            return d >= start && d < end
+        }.reduce(0) { $0 + ($1.tonnage ?? 0) }
+    }
+
+    /// 平台期：从第 1 周往前看 6 个完整周，peak 是最好的一周，
+    /// peak 之后（含最新一周）都没超过它、且至少有 3 周，就算连着三周没涨。
+    /// 本周不参与，否则每周一必然显示「掉下来了」。
+    var plateau: TWPlateau? {
+        var list: [(week: Int, ton: Double)] = []
+        for i in 1...6 {
+            let t = weeklyTonnage(i)
+            if t <= 0 { break }
+            list.append((i, t))
+        }
+        guard list.count >= 4 else { return nil }
+        // list[0] 是最新的一周，越往后越早
+        var peak = 0
+        for i in list.indices where list[i].ton > list[peak].ton { peak = i }
+        guard peak >= 3 else { return nil }
+        let best = list[peak].ton
+        let last = list[0].ton
+        guard last <= best * 1.02 else { return nil }
+        let cal = Calendar.current
+        let thisWeek = cal.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date()
+        let weekStart = cal.date(byAdding: .weekOfYear, value: -list[peak].week, to: thisWeek) ?? thisWeek
+        let y = cal.component(.yearForWeekOfYear, from: weekStart)
+        let w = cal.component(.weekOfYear, from: weekStart)
+        return TWPlateau(weeks: peak, best: best, last: last, bestWeek: String(format: "%d-W%02d", y, w))
+    }
+
+    // MARK: - 常吃排行
+
+    /// 近 40 天（mealHistory 保留期）按名字聚合出最常吃的几样。
+    /// 重复出现的克数和营养取平均，点一下就能按当时那份的分量复录。
+    func topFoods(limit: Int = 10) -> [TWTopFood] {
+        var pool: [MealEntry] = []
+        for list in mealHistory.values { pool.append(contentsOf: list) }
+        // 今天刚加、还没来得及同步进历史的，补上
+        if mealHistory[todayKey()] == nil { pool.append(contentsOf: meals) }
+        var bucket: [String: [MealEntry]] = [:]
+        for m in pool where !m.name.isEmpty && m.grams > 0 {
+            bucket[m.name, default: []].append(m)
+        }
+        let ranked: [TWTopFood] = bucket.map { pair in
+            let name = pair.key
+            let list = pair.value
+            var sumG = 0.0, sumKcal = 0.0, sumP = 0.0, sumC = 0.0, sumF = 0.0, sumV = 0.0
+            for m in list {
+                sumG += m.grams
+                sumKcal += m.kcal
+                sumP += m.protein
+                sumC += m.carb
+                sumF += m.fat
+                sumV += m.veg
+            }
+            let avgGrams = sumG / Double(list.count)
+            // 先按每克营养取平均，再乘平均份量，避免各餐克数差太多时算歪
+            let scale = 1.0 / max(1.0, sumG) * avgGrams
+            return TWTopFood(name: name,
+                             count: list.count,
+                             grams: avgGrams.rounded(),
+                             kcal: (sumKcal * scale).rounded(),
+                             protein: sumP * scale,
+                             carb: sumC * scale,
+                             fat: sumF * scale,
+                             veg: sumV * scale)
+        }
+        return Array(ranked.sorted {
+            $0.count == $1.count ? $0.name < $1.name : $0.count > $1.count
+        }.prefix(limit))
     }
 
     // MARK: - 热量随体重自适应
@@ -1439,10 +1593,11 @@ final class TWStore: ObservableObject {
         lines.append("")
 
         lines.append("【每组明细】")
-        lines.append("日期,动作,重量kg,次数")
+        lines.append("日期,动作,重量kg,次数,类型")
         for s in sessions {
             for r in (s.records ?? []) {
-                lines.append([r.date, q(r.move), String(format: "%.1f", r.weight), "\(r.reps)"].joined(separator: ","))
+                lines.append([r.date, q(r.move), String(format: "%.1f", r.weight), "\(r.reps)",
+                              (r.warmup ?? false) ? "热身" : "正式"].joined(separator: ","))
             }
         }
         lines.append("")
@@ -1788,6 +1943,8 @@ final class TWStore: ObservableObject {
 
         waterCups = 0
         waterExtraML = 0
+        // 跨天不刷角标的话，第二天早上角标还挂着昨天的「还差 3 杯」
+        syncBadge()
 
         lastDayKey = today
         persist()
@@ -1910,7 +2067,7 @@ final class TWStore: ObservableObject {
         var best: [String: E1RMPoint] = [:]
         for s in sessions {
             guard let recs = s.records else { continue }
-            for r in recs where r.move == move && r.weight > 0 && r.reps > 0 {
+            for r in recs where r.move == move && r.weight > 0 && r.reps > 0 && r.warmup != true {
                 let e = r.weight * (1 + Double(r.reps) / 30.0)
                 let d = r.date.isEmpty ? s.date : r.date
                 if let old = best[d], old.kg >= e { continue }
@@ -1945,29 +2102,49 @@ final class TWStore: ObservableObject {
         sessionMoves = moves
         sessionTonnage = 0
         sessionRecords = []
+        sessionWarmupSets = 0
         mood = "train"
         persistSoon()
+        // 手表上「已 0 组 / 训练中」立刻变成开练状态
+        PhoneLink.shared.pushToWatch()
     }
 
-    func addSet(weight: Double = 0, reps: Int = 0, move: String = "", rir: Int? = nil) {
-        sessionSets += 1
-        if weight > 0, reps > 0 {
-            sessionTonnage += weight * Double(reps)
-            // 动作名拿得到才记明细，拿不到就只算总量
-            if !move.isEmpty {
+    /// 记一组。warmup = true 时只留明细，不涨组数、不涨吨位、不判 PR，
+    /// 这样热身组不会把「这周练了 40 组」和吨位曲线一起顶起来。
+    func addSet(weight: Double = 0, reps: Int = 0, move: String = "", rir: Int? = nil,
+                warmup: Bool = false) {
+        if warmup {
+            sessionWarmupSets += 1
+            if weight > 0, reps > 0, !move.isEmpty {
                 sessionRecords.append(SetRecord(move: move,
                                                 weight: weight,
                                                 reps: reps,
                                                 date: DateFormatter.twDay.string(from: Date()),
-                                                rir: rir))
+                                                rir: rir,
+                                                warmup: true))
+            }
+        } else {
+            sessionSets += 1
+            if weight > 0, reps > 0 {
+                sessionTonnage += weight * Double(reps)
+                // 动作名拿得到才记明细，拿不到就只算总量
+                if !move.isEmpty {
+                    sessionRecords.append(SetRecord(move: move,
+                                                    weight: weight,
+                                                    reps: reps,
+                                                    date: DateFormatter.twDay.string(from: Date()),
+                                                    rir: rir))
+                }
+                notePR(move: move, weight: weight, reps: reps)
             }
         }
         exerciseMin += 2.5
         moveKcal += 22
         standHours = min(standHours + 0.15, standTarget)
-        notePR(move: move, weight: weight, reps: reps)
         writePendingSession()
         persistSoon()
+        // 热身组不涨组数，手表上的数字没变，就不必推
+        if !warmup { PhoneLink.shared.pushToWatch() }
     }
 
     @discardableResult
@@ -1987,7 +2164,8 @@ final class TWStore: ObservableObject {
                 moveNames: moveNames,
                 tonnage: sessionTonnage > 0 ? sessionTonnage : nil,
                 records: sessionRecords.isEmpty ? nil : sessionRecords,
-                plannedSets: plannedSets > 0 ? plannedSets : nil
+                plannedSets: plannedSets > 0 ? plannedSets : nil,
+                warmupSets: sessionWarmupSets > 0 ? sessionWarmupSets : nil
             )
             sessions.insert(entry, at: 0)
             added = entry
@@ -1998,22 +2176,28 @@ final class TWStore: ObservableObject {
         sessionStart = nil
         sessionTonnage = 0
         sessionRecords = []
+        sessionWarmupSets = 0
         pendingSession = nil
         TWNotify.resumeAfterTraining()
+        // 练完就重算「本周还差几次」「几天没练」，不然要等下次冷启动才更新
+        refreshReminders()
         TWCalendar.log(plan: plan, day: day, sets: added?.sets ?? 0, minutes: mins,
                        tonnage: added?.tonnage ?? 0)
         d.removeObject(forKey: "tw.pendingSession.v1")
         mood = "win"
         upsertToday()
         persistSoon()
+        // 练完手表上要回到「未开练」，别让它一直停在训练中
+        PhoneLink.shared.pushToWatch()
         return added
     }
 
     /// 某个动作最近一次练到的重量/次数。没有明细的老记录会跳过。
+    /// 热身组不算「上次成绩」，否则渐进建议会拿热身的轻重量当基准。
     func lastRecord(move: String) -> SetRecord? {
         for s in sessions {
             guard let rs = s.records else { continue }
-            if let r = rs.last(where: { $0.move == move }) { return r }
+            if let r = rs.last(where: { $0.move == move && $0.warmup != true }) { return r }
         }
         return nil
     }
@@ -2023,13 +2207,13 @@ final class TWStore: ObservableObject {
     func lastSets(move: String) -> [SetRecord] {
         for s in sessions {
             guard let rs = s.records else { continue }
-            let hit = rs.filter { $0.move == move }
+            let hit = rs.filter { $0.move == move && $0.warmup != true }
             if !hit.isEmpty { return hit }
         }
         return []
     }
 
-    /// 最近 days 天每个肌群做了多少组。动作名去动作库查肌群。
+    /// 最近 days 天每个肌群做了多少组。动作名去动作库查肌群。热身组不计。
     func weeklyGroupSets(days: Int = 7) -> [(group: String, sets: Int)] {
         let cal = Calendar.current
         let from = cal.date(byAdding: .day, value: -(days - 1), to: Date()) ?? Date()
@@ -2037,7 +2221,7 @@ final class TWStore: ObservableObject {
         var map: [String: Int] = [:]
         for s in sessions where s.date >= cutoff {
             guard let rs = s.records else { continue }
-            for r in rs {
+            for r in rs where r.warmup != true {
                 let g = allMoves.first(where: { $0.name == r.move })?.group ?? "其它"
                 map[g, default: 0] += 1
             }

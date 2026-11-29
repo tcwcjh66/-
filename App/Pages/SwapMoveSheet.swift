@@ -69,7 +69,7 @@ struct SwapMoveSheet: View {
                                 .frame(width: 34, height: 34)
                                 .background { Circle().fill(TWColor.glass(0.55)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
 
                     reasonRow
@@ -182,7 +182,7 @@ struct SwapMoveSheet: View {
                                                : AnyShapeStyle(TWColor.glass(0.5)))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
                 Spacer(minLength: 0)
             }
@@ -254,6 +254,6 @@ struct SwapMoveSheet: View {
                     .fill(TWColor.glass(0.46))
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 }

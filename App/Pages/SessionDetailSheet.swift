@@ -40,6 +40,13 @@ struct SessionDetailSheet: View {
                     .padding(.vertical, 14)
                     .twGlass(radius: 18)
 
+                    if let w = session.warmupSets, w > 0 {
+                        Text("这次还有 \(w) 组热身，已经剔出去了，不算在上面的总组数里。")
+                            .font(.tw(11.5))
+                            .foregroundStyle(TWColor.ink3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
                     if let note = session.note, !note.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("当时写的")
@@ -101,7 +108,7 @@ struct SessionDetailSheet: View {
                                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                     .padding(.bottom, 24)
                 }
                 .padding(.horizontal, 18)

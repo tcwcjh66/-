@@ -25,6 +25,8 @@ struct DietPage: View {
     /// 批量整理：勾选后可以一次删、改餐次、挪日期
     @State private var pickMode = false
     @State private var pickedMeals: Set<UUID> = []
+    /// 常吃一键复录后的提示，1.8 秒后自己消失
+    @State private var topFlash: String?
 
     private let slots = ["早餐", "午餐", "晚餐", "加餐"]
 
@@ -79,6 +81,7 @@ struct DietPage: View {
             fixCard
             addCard
             searchCard
+            topFoodCard
             if !store.todayPhotos.isEmpty { photoCard }
             slotSection
             monthCard
@@ -143,7 +146,7 @@ struct DietPage: View {
                         .frame(width: 36, height: 36)
                         .background { Circle().fill(.white.opacity(0.18)) }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 .padding(16)
             }
             .presentationBackground(.black)
@@ -163,6 +166,7 @@ struct DietPage: View {
             guard !newValue.isEmpty else { return }
             analyzing = true
             let boost = eatBoost
+            let slotHint = autoSlot
             let items = Array(newValue.prefix(3))
             Task {
                 var all: [FoodHit] = []
@@ -178,7 +182,7 @@ struct DietPage: View {
                         // 读包装上的字要跑 Vision，放后台，别卡住转圈
                         let t0 = Date()
                         let found = await Task.detached(priority: .userInitiated) {
-                            FoodVision.analyzeDetailed(img, boost: boost)
+                            FoodVision.analyzeDetailed(img, boost: boost, slot: slotHint)
                         }.value
                         TWLog.add("ocr", String(format: "识别 %.2fs · 命中 %d 条 · 读到 %d 个字块",
                                                 Date().timeIntervalSince(t0),
@@ -319,7 +323,7 @@ struct DietPage: View {
                         .foregroundStyle(monthOffset == 0 ? TWColor.ink3.opacity(0.4) : TWColor.ink2)
                         .frame(width: 26, height: 26)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 .disabled(monthOffset == 0)
 
                 Text(monthTitle)
@@ -336,7 +340,7 @@ struct DietPage: View {
                         .foregroundStyle(monthOffset == 0 ? TWColor.ink3.opacity(0.4) : TWColor.ink2)
                         .frame(width: 26, height: 26)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 .disabled(monthOffset == 0)
             }
 
@@ -359,7 +363,7 @@ struct DietPage: View {
                         } label: {
                             dayCell(d)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     } else {
                         Color.clear.frame(height: 34)
                     }
@@ -441,7 +445,7 @@ struct DietPage: View {
             .padding(14)
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
         .twGlass()
     }
 
@@ -637,7 +641,7 @@ struct DietPage: View {
                             .fill(TWColor.blue.opacity(0.07))
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 .disabled(copiedYesterday)
             }
         }
@@ -706,7 +710,7 @@ struct DietPage: View {
                                                              startPoint: .topLeading, endPoint: .bottomTrailing))
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                     .padding(.vertical, 2)
                 }
@@ -900,7 +904,7 @@ struct DietPage: View {
                                              startPoint: .topLeading, endPoint: .bottomTrailing))
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             PhotosPicker(selection: $picks, maxSelectionCount: 3, matching: .images, photoLibrary: .shared()) {
                 VStack(spacing: 4) {
@@ -918,7 +922,83 @@ struct DietPage: View {
                         }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
+        }
+    }
+
+    /// 近 40 天最常吃的几样，点一下按当时那份原样记进今天
+    private var topFoodCard: some View {
+        let foods = store.topFoods(limit: 10)
+        return Group {
+            if foods.isEmpty {
+                EmptyView()
+            } else {
+                VStack(alignment: .leading, spacing: 11) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "arrow.clockwise.circle.fill")
+                            .font(.tw(14, .bold))
+                            .foregroundStyle(TWColor.mint)
+                        Text("常吃 · 一键复录")
+                            .font(.tw(15, .bold))
+                            .foregroundStyle(TWColor.ink)
+                        Spacer(minLength: 0)
+                        Text(topFlash ?? "点一下记进\(autoSlot)")
+                            .font(.tw(10.5, .semibold))
+                            .foregroundStyle(topFlash == nil ? TWColor.ink3 : TWColor.mint)
+                            .lineLimit(1)
+                    }
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 9) {
+                            ForEach(foods) { f in
+                                Button { logTopFood(f) } label: {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        HStack(spacing: 4) {
+                                            Text(f.name)
+                                                .font(.tw(12, .semibold))
+                                                .foregroundStyle(TWColor.ink)
+                                                .lineLimit(1)
+                                            Text("×\(f.count)")
+                                                .font(.tw(9, .bold))
+                                                .foregroundStyle(TWColor.ink3)
+                                        }
+                                        Text("\(Int(f.kcal)) kcal · \(Int(f.grams))g")
+                                            .font(.tw(10))
+                                            .foregroundStyle(TWColor.ink3)
+                                    }
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 9)
+                                    .frame(width: 134, alignment: .leading)
+                                    .background {
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .fill(TWColor.glass(0.5))
+                                    }
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .strokeBorder(TWColor.mint.opacity(0.20), lineWidth: 0.7)
+                                    }
+                                }
+                                .buttonStyle(.twQuiet)
+                            }
+                        }
+                        .padding(.vertical, 1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .twGlass()
+            }
+        }
+    }
+
+    private func logTopFood(_ f: TWTopFood) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        store.addMeal(MealEntry(name: f.name, grams: f.grams, kcal: f.kcal,
+                                protein: f.protein, carb: f.carb, fat: f.fat, veg: f.veg,
+                                slot: autoSlot, time: Date()))
+        withAnimation(.snappy(duration: 0.2)) { topFlash = "已记 \(f.name)" }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+            withAnimation(.snappy(duration: 0.2)) { topFlash = nil }
         }
     }
 
@@ -955,7 +1035,7 @@ struct DietPage: View {
                             .frame(width: 92, height: 92)
                             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                 }
                 .padding(.vertical, 1)
@@ -1001,7 +1081,7 @@ struct DietPage: View {
                         }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             Button {
                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -1023,7 +1103,7 @@ struct DietPage: View {
                                              startPoint: .leading, endPoint: .trailing))
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
     }
 
@@ -1055,7 +1135,7 @@ struct DietPage: View {
                     .padding(.vertical, 5)
                     .background { Capsule().fill(TWColor.purple.opacity(0.10)) }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
 
                 if !store.meals.isEmpty {
                     Button(pickMode ? "完成" : "整理") {
@@ -1152,7 +1232,7 @@ struct DietPage: View {
                     .padding(.vertical, 6)
                     .background { Capsule().fill(TWColor.amber.opacity(0.12)) }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             Button {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -1169,7 +1249,7 @@ struct DietPage: View {
                     .padding(.vertical, 6)
                     .background { Capsule().fill(TWColor.coral) }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(.top, 4)
     }
@@ -1206,7 +1286,7 @@ struct DietPage: View {
                         .frame(width: 30, height: 30)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
         }
         .contentShape(Rectangle())
@@ -1330,7 +1410,7 @@ struct FoodPicker: View {
                             Capsule().fill(TWColor.purple.opacity(0.12))
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
                 .padding(.horizontal, 18)
 
@@ -1353,7 +1433,7 @@ struct FoodPicker: View {
                                               : AnyShapeStyle(TWColor.glass(0.42)))
                                 }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                 }
                 .padding(.horizontal, 18)
@@ -1399,7 +1479,7 @@ struct FoodPicker: View {
                                                 .fill(TWColor.glass(0.5))
                                         }
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(.twQuiet)
                                 }
                             }
                             .padding(.horizontal, 18)
@@ -1480,7 +1560,7 @@ struct FoodPicker: View {
                                                      startPoint: .topLeading, endPoint: .bottomTrailing))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 .padding(.horizontal, 18)
                 .padding(.bottom, 22)
             }
@@ -1523,7 +1603,7 @@ struct FoodPicker: View {
                     .fill(selected.name == f.name ? TWColor.glass(0.82) : TWColor.glass(0.34))
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 }
 
@@ -1618,6 +1698,19 @@ struct ShotResultSheet: View {
                        source: h.source, keyword: h.keyword)
     }
 
+    /// 置信度分级：>=0.85 基本确定，0.62–0.85 大概率，剩下的只是「像」
+    private func confidenceLabel(_ c: Double) -> String {
+        if c >= 0.85 { return "确定" }
+        if c >= 0.62 { return "大概率" }
+        return "待确认"
+    }
+
+    private func confidenceTint(_ c: Double) -> Color {
+        if c >= 0.85 { return TWColor.mint }
+        if c >= 0.62 { return TWColor.amber }
+        return TWColor.ink3
+    }
+
     private func resultRow(_ h: FoodHit) -> some View {
         let on = selected.contains(h.id)
         let g = gramsOf(h)
@@ -1638,10 +1731,19 @@ struct ShotResultSheet: View {
                         Text("蛋白 \(Int(h.protein * r)) · 碳水 \(Int(h.carb * r)) · 脂肪 \(Int(h.fat * r)) g")
                             .font(.tw(11))
                             .foregroundStyle(TWColor.ink3)
-                        Text(h.source)
-                            .font(.tw(10, .semibold))
-                            .foregroundStyle(h.source.contains("读包装") || h.source.contains("读到品牌")
-                                             ? TWColor.mint : TWColor.ink3)
+                        HStack(spacing: 5) {
+                            Text(confidenceLabel(h.confidence))
+                                .font(.tw(9.5, .bold))
+                                .foregroundStyle(confidenceTint(h.confidence))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background { Capsule().fill(confidenceTint(h.confidence).opacity(0.13)) }
+                            Text(h.source)
+                                .font(.tw(10, .semibold))
+                                .foregroundStyle(h.source.contains("读包装") || h.source.contains("读到品牌")
+                                                 ? TWColor.mint : TWColor.ink3)
+                                .lineLimit(1)
+                        }
                     }
                     Spacer(minLength: 0)
                     Image(systemName: on ? "checkmark.circle.fill" : "circle")
@@ -1651,7 +1753,7 @@ struct ShotResultSheet: View {
                 .padding(14)
                 .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             if on {
                 HStack(spacing: 8) {
@@ -1668,7 +1770,7 @@ struct ShotResultSheet: View {
                         Button("还原") { gramsOverride[h.id] = nil }
                             .font(.tw(11, .bold))
                             .foregroundStyle(TWColor.ink3)
-                            .buttonStyle(.plain)
+                            .buttonStyle(.twQuiet)
                     }
                     Spacer(minLength: 0)
                 }
@@ -1690,7 +1792,7 @@ struct ShotResultSheet: View {
                         .padding(.vertical, 5)
                         .background { Capsule().fill(TWColor.blue.opacity(0.12)) }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                     Text("认出品牌却不知道这包多少克，扫包装条码读净含量")
                         .font(.tw(10.5))
                         .foregroundStyle(TWColor.ink3)
@@ -1718,7 +1820,7 @@ struct ShotResultSheet: View {
                         .padding(.vertical, 5)
                         .background { Capsule().fill(TWColor.coral.opacity(0.12)) }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
 
                     Text("改过之后会记住，下次读到同样的字直接命中")
                         .font(.tw(10.5))
@@ -1795,7 +1897,7 @@ struct ShotResultSheet: View {
                                 .fill(TWColor.glass(0.34))
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
             }
         }
@@ -1822,7 +1924,7 @@ struct ShotResultSheet: View {
                 .foregroundStyle(TWColor.ink3)
                 .padding(.vertical, 5)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
 
             if showDiag {
                 Text(diag.isEmpty ? "这一轮没有过程数据" : diag.joined(separator: "\n"))
@@ -1870,7 +1972,7 @@ struct ShotResultSheet: View {
                             .font(.tw(12))
                             .foregroundStyle(TWColor.ink3)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
             }
             .padding(.horizontal, 11)
@@ -1915,7 +2017,7 @@ struct ShotResultSheet: View {
                             .padding(.vertical, 6)
                             .background { Capsule().fill(TWColor.amber.opacity(0.13)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                 } else {
                     ForEach(scored, id: \.food.id) { fs in
@@ -1947,7 +2049,7 @@ struct ShotResultSheet: View {
                                     .fill(TWColor.purple.opacity(0.07))
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                 }
             }
@@ -2076,7 +2178,7 @@ struct ShotResultSheet: View {
                                 .padding(.vertical, 6)
                                 .background { Capsule().fill(TWColor.glass(0.55)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                 }
                 .padding(.vertical, 1)
@@ -2106,7 +2208,7 @@ struct ShotResultSheet: View {
                         .fill(TWColor.glass(0.6))
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private var emptyActions: some View {
@@ -2124,7 +2226,7 @@ struct ShotResultSheet: View {
                     quickRow("barcode.viewfinder", "扫包装上的条码",
                              "条码直接对应厂商申报的营养表，最准", TWColor.mint)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
 
             if let onGoSearch {
@@ -2136,7 +2238,7 @@ struct ShotResultSheet: View {
                     quickRow("magnifyingglass", "按名字搜",
                              "库里已经有魔芋爽、咪咪虾条、卫龙、蜜雪冰城这些", TWColor.blue)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
 
             if !recentMeals.isEmpty {
@@ -2169,7 +2271,7 @@ struct ShotResultSheet: View {
                                     .fill(TWColor.glass(0.5))
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                 }
             }
@@ -2279,7 +2381,7 @@ struct ShotResultSheet: View {
                                                       : AnyShapeStyle(TWColor.glass(0.42)))
                                         }
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.twQuiet)
                             }
                         }
 
@@ -2324,7 +2426,7 @@ struct ShotResultSheet: View {
                                 Capsule().fill(TWColor.glass(0.55))
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 18)
@@ -2349,7 +2451,7 @@ struct ShotResultSheet: View {
                                 .fill(TWColor.glass(0.66))
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
 
                     Button {
                         let picked = shownHits.filter { selected.contains($0.id) }
@@ -2377,7 +2479,7 @@ struct ShotResultSheet: View {
                                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 24)
@@ -2385,7 +2487,9 @@ struct ShotResultSheet: View {
         }
         .ignoresSafeArea(edges: .bottom)
         .onAppear {
-            selected = Set(hits.map { $0.id })
+            // 只默认勾选比较确定的：>=0.62。
+            // 以前全选，颜色猜出来的「白米饭 / 主食」也会被直接记进当天。
+            selected = Set(hits.filter { $0.confidence >= 0.62 }.map { $0.id })
             if slot.isEmpty { slot = defaultSlot }
         }
         .sheet(isPresented: $showAI) {
@@ -2494,7 +2598,7 @@ struct DietDaySheet: View {
                             .frame(width: 34, height: 34)
                             .background { Circle().fill(TWColor.ink3.opacity(0.1)) }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
 
                 ScrollView {

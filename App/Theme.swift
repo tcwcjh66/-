@@ -66,6 +66,11 @@ enum TWColor {
 /// 整块背景：浅色是奶油紫 + 四角光晕；深色是墨蓝底 + 低饱和紫青微光。
 struct AuroraBG: View {
     @Environment(\.colorScheme) private var scheme
+    /// 减弱动态效果时不挪背景
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @ObservedObject private var parallax = TWParallax.shared
+
+    private var tilt: CGPoint { reduce ? .zero : parallax.tilt }
 
     var body: some View {
         ZStack {
@@ -141,7 +146,21 @@ struct AuroraBG: View {
         }
         // 5 层渐变是静态的，栅格成一张位图，滚动时不再逐帧重画
         .drawingGroup()
+        // 整张位图跟着手轻微偏移：远山近水有纵深，但一个像素的渐变都不用重算。
+        // 放大 6% 是为了让偏移之后不露边。
+        .scaleEffect(1.06)
+        .offset(x: reduce ? 0 : tilt.x * 7, y: reduce ? 0 : tilt.y * 5)
+        .animation(reduce ? .linear(duration: 0.18)
+                          : .interpolatingSpring(stiffness: 26, damping: 12),
+                   value: tilt)
         .ignoresSafeArea()
+        // 引用计数：页面和弹层可能同时存在，最后一个消失才真的关掉陀螺仪
+        .onAppear {
+            if !reduce { TWParallax.shared.acquire() }
+        }
+        .onDisappear {
+            if !reduce { TWParallax.shared.release() }
+        }
     }
 }
 

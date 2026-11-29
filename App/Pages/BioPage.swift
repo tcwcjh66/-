@@ -201,7 +201,7 @@ struct BioPage: View {
             }
             .padding(14)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
         .twGlass()
     }
 
@@ -251,7 +251,7 @@ struct BioPage: View {
             .padding(16)
             .twGlass()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private var watchSep: some View {
@@ -409,7 +409,7 @@ struct BioPage: View {
             .padding(16)
             .twGlass()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private func sleepMiniBar(_ log: SleepLog) -> some View {
@@ -821,7 +821,7 @@ struct BioPage: View {
                         .padding(.vertical, 5)
                         .background { Capsule().fill(TWColor.mint.opacity(0.13)) }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 GlassPill(text: "近 6 个月", tint: TWColor.purple)
             }
 
@@ -1036,7 +1036,7 @@ struct BioPage: View {
                                              startPoint: .topLeading, endPoint: .bottomTrailing))
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(18)
         .twGlass()
@@ -1111,7 +1111,7 @@ struct BioPage: View {
             .padding(14)
             .twGlass()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private var girthCard: some View {
@@ -1143,7 +1143,7 @@ struct BioPage: View {
                                           : AnyShapeStyle(TWColor.glass(0.42)))
                             }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.twQuiet)
                 }
             }
 
@@ -1296,7 +1296,7 @@ struct BioPage: View {
                             .foregroundStyle(TWColor.blue)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
 
             HStack(spacing: 6) {
@@ -1331,7 +1331,7 @@ struct BioPage: View {
                                 .fill(TWColor.glass(0.55))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
 
                 Button {
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -1351,7 +1351,7 @@ struct BioPage: View {
                             .fill(TWColor.blue.opacity(0.1))
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
 
                 Button {
                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -1368,7 +1368,7 @@ struct BioPage: View {
                                                      startPoint: .leading, endPoint: .trailing))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
         }
         .padding(18)
@@ -1456,7 +1456,7 @@ struct BioPage: View {
                                                  startPoint: .leading, endPoint: .trailing))
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
 
                 Button {
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -1473,7 +1473,7 @@ struct BioPage: View {
                                 .fill(TWColor.glass(0.55))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
             }
         }
         .padding(18)
@@ -1526,7 +1526,7 @@ struct BioPage: View {
                         Capsule().fill(TWColor.blue.opacity(0.10))
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.twQuiet)
         }
         .padding(18)
         .twGlass()
@@ -1570,7 +1570,7 @@ struct BioPage: View {
             .padding(16)
             .twGlass()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.twQuiet)
     }
 
     private var achTon: String {
@@ -1751,7 +1751,7 @@ struct ManualHeartSheet: View {
                                                      startPoint: .leading, endPoint: .trailing))
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.twQuiet)
                 .padding(.horizontal, 26)
 
                 Spacer()

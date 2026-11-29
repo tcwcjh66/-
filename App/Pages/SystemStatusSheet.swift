@@ -48,7 +48,7 @@ struct SystemStatusSheet: View {
                                 .frame(width: 32, height: 32)
                                 .background { Circle().fill(TWColor.glass(0.6)) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                     }
                     .padding(.top, 10)
 
@@ -86,7 +86,7 @@ struct SystemStatusSheet: View {
                             }
                             .foregroundStyle(TWColor.mint)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
                         .disabled(checking)
                     }
 
@@ -108,7 +108,7 @@ struct SystemStatusSheet: View {
                             }
                             .foregroundStyle(TWColor.blue)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.twQuiet)
 
                         if let exportURL {
                             ShareLink(item: exportURL, subject: Text("Persist数据备份")) {

@@ -9,6 +9,9 @@ struct OCRWord {
     var box: CGRect
     /// 这张是图像旋转 90° 后读出来的竖排字，位置不可靠，单独成组
     var rotated: Bool = false
+    /// Vision 的第 2、3 候选（不是首选）。参与匹配但要扣分，
+    /// 「魔芋爽 / 亲嘴烧 / 呀土豆」这类印刷体首选经常读错，备选里往往有对的。
+    var alt: Bool = false
 }
 
 struct FoodMatch {
@@ -89,7 +92,8 @@ enum FoodOCR {
         let req = VNRecognizeTextRequest()
         req.recognitionLevel = .accurate
         req.recognitionLanguages = ["zh-Hans", "en-US"]
-        req.usesLanguageCorrection = false
+        // 中文印刷体打开语言校正更稳；关掉时「魔芋爽」这类词经常读成别的字
+        req.usesLanguageCorrection = true
         req.minimumTextHeight = 0.006
 
         let handler = VNImageRequestHandler(cgImage: cg, orientation: orient, options: [:])
@@ -98,12 +102,20 @@ enum FoodOCR {
         } catch {
             return []
         }
-        return (req.results ?? []).compactMap { obs in
-            guard let top = obs.topCandidates(1).first else { return nil }
+        var out: [OCRWord] = []
+        for obs in (req.results ?? []) {
+            let cands = obs.topCandidates(3)
+            guard let top = cands.first else { continue }
             let t = top.string.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !t.isEmpty else { return nil }
-            return OCRWord(text: t, box: obs.boundingBox)
+            if !t.isEmpty { out.append(OCRWord(text: t, box: obs.boundingBox)) }
+            // 备选也进候选池：首选读错时它们往往是对的，只是要扣分
+            for c in cands.dropFirst() {
+                let s = c.string.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !s.isEmpty, s != t else { continue }
+                out.append(OCRWord(text: s, box: obs.boundingBox, alt: true))
+            }
         }
+        return out
     }
 
     /// 降低饱和度 + 提对比度：彩印包装上的小字会清楚很多
@@ -120,7 +132,8 @@ enum FoodOCR {
 
     /// 给空态回显用的干净词表：去掉营养表之类的噪音，长词优先
     static func readable(_ words: [OCRWord]) -> [String] {
-        words.map { $0.text }
+        // 只回显首选：备选是给匹配用的，摆出来会让「认出的字」里出现近似重复
+        words.filter { !$0.alt }.map { $0.text }
             .filter { t in
                 let c = clean(t)
                 guard c.count >= 2, c.count <= 12 else { return false }
@@ -244,26 +257,37 @@ enum FoodOCR {
 
     private static func matchGroup(_ group: [OCRWord], boost: [String: Double]) -> [FoodMatch] {
         let ordered = group.sorted { $0.box.midX < $1.box.midX }
-        var texts: [String] = ordered.map { $0.text }
 
-        // 同一行被切成两段（「魔芋」+「爽」），拼起来才算一个整词
+        // 候选一：每个字块本身；Vision 的第 2/3 候选带 10 分惩罚
+        var trials: [(text: String, penalty: Double)] = ordered.map { ($0.text, $0.alt ? 10 : 0) }
+
+        // 候选二：同一行被切成两段（「魔芋」+「爽」），拼起来才算一个整词
         if ordered.count > 1 {
             for i in 0..<(ordered.count - 1) {
                 let a = clean(ordered[i].text)
                 let b = clean(ordered[i + 1].text)
                 if a.count >= 2, a.count <= 7, b.count >= 2, b.count <= 7 {
-                    texts.append(a + b)
+                    trials.append((a + b, (ordered[i].alt || ordered[i + 1].alt) ? 10 : 0))
                 }
             }
         }
 
-        let net = netWeight(texts)
+        // 候选三：长字块里按规格/成分词切段，再放 3–8 字滑窗；
+        // 「乐事薯片原味净含量70克」这样整串只能拿「名字被包含」的分，切出「乐事薯片原味」才能精确命中。
+        for seed in trials.map({ $0.text }) {
+            let c = clean(seed)
+            guard c.count >= 8 else { continue }
+            for w in candidates(from: c) { trials.append((w, 8)) }
+        }
+
+        let net = netWeight(trials.map { $0.text })
         let learned = FoodLearn.snapshot()
         var best: [String: FoodMatch] = [:]
 
-        func offer(_ f: LocalFood, _ score: Double, _ key: String) {
-            // 你近一个月常吃的东西，模糊时优先给它；上限 6 分，不越级抢确定结果
-            var s = score + min(6, boost[f.name] ?? 0)
+        func offer(_ f: LocalFood, _ score: Double, _ key: String, boosted: Bool = false) {
+            // 你近一个月常吃的东西，模糊时优先给它；上限 6 分，不越级抢确定结果。
+            // 走 FoodRank 的结果已经在 rank 里加过 boost，这里不能再加一遍。
+            var s = score + (boosted ? 0 : min(6, boost[f.name] ?? 0))
             if flavors.contains(where: { key.contains($0) && f.name.contains($0) }) { s += 6 }
             if let old = best[f.name], old.score >= s { return }
             let isBrandOnly = s < 60
@@ -273,36 +297,41 @@ enum FoodOCR {
             best[f.name] = FoodMatch(food: f, score: s, keyword: key, grams: f.portion, note: note)
         }
 
-        for raw in texts {
-            let c = clean(raw)
+        for trial in trials {
+            let c = clean(trial.text)
             guard c.count >= 2, c.count <= 16 else { continue }
             guard !noise.contains(where: { c.contains($0) }) else { continue }
             guard han(c) >= 2 else { continue }
             if c.count > 10 && !looksLikeProduct(c) { continue }
 
             if let name = learned[c], let f = FoodBase.byName[name] {
-                offer(f, 97, c)
+                offer(f, max(85, FoodLearn.score(c)) - trial.penalty, c, boosted: true)
                 continue
             }
 
             // 整串交给统一匹配。库里常没有同名条目（读到「乐事原味薯片」，库里叫「乐事薯片原味」），
             // 只按名字包含去比就只剩品牌级结果，用户看到的永远是「同品牌里选一款」。
-            for fs in FoodRank.rank(c, limit: 3) where fs.score >= 72 {
-                offer(fs.food, min(96, fs.score), c)
+            // 门槛从 72 降到 62：常吃加权现在算在 rank 里，不降门槛的话 62–72 这段永远进不来。
+            for fs in FoodRank.rank(c, limit: 3, boost: boost)
+            where fs.score - trial.penalty >= 62 {
+                offer(fs.food, min(96, fs.score - trial.penalty), c, boosted: true)
             }
 
             for f in FoodBase.items {
-                if f.name == c { offer(f, 100, c); continue }
-                if f.aliases.contains(where: { $0 == c }) { offer(f, 94, c); continue }
-                if f.name.contains(c) { offer(f, 76, c); continue }
+                if f.name == c { offer(f, 100 - trial.penalty, c); continue }
+                if f.aliases.contains(where: { FoodLex.normalize($0) == c }) {
+                    offer(f, 94 - trial.penalty, c); continue
+                }
+                if f.name.contains(c) { offer(f, 76 - trial.penalty, c); continue }
                 if !f.brand.isEmpty, c.contains(f.brand) { offer(f, 46, f.brand); continue }
                 if f.aliases.contains(where: { clean($0).contains(c) && c.count >= 3 }) {
-                    offer(f, 68, c); continue
+                    offer(f, 68 - trial.penalty, c); continue
                 }
             }
         }
 
-        var picked = Array(best.values.sorted { $0.score > $1.score }.prefix(2))
+        // 留三条候选：结果页现在会把「不太确定」的两条也摆出来让用户挑
+        var picked = Array(best.values.sorted { $0.score > $1.score }.prefix(3))
 
         // 净含量只算这一包自己的，不跨包乱套
         if let net, net >= 5, net <= 800, !picked.isEmpty {
@@ -318,13 +347,63 @@ enum FoodOCR {
         for t in texts {
             let c = clean(t)
             guard c.contains("净含") || c.contains("净重") || c.contains("规格") else { continue }
+            let ns = c as NSString
+
+            // 带单位的先认：120g / 1.5kg / 330ml。
+            // 原来把范围限死在 5…800 而且特判排除 100，导致「净含量 100g」「1kg」都被丢掉。
+            if let re = try? NSRegularExpression(
+                pattern: "(\\d+(?:\\.\\d+)?)(kg|千克|公斤|g|克|ml|毫升|l|升)",
+                options: [.caseInsensitive]) {
+                for m in re.matches(in: c, range: NSRange(location: 0, length: ns.length)) {
+                    let num = Double(ns.substring(with: m.range(at: 1))) ?? 0
+                    let unit = ns.substring(with: m.range(at: 2)).lowercased()
+                    let mult: Double
+                    if ["kg", "千克", "公斤", "l", "升"].contains(unit) { mult = 1000 } else { mult = 1 }
+                    let v = num * mult
+                    if v >= 5, v <= 2000 { return v }
+                }
+            }
+
+            // 只读到数字（国产包装很常见）
             let nums = c.split(whereSeparator: { !"0123456789.".contains($0) })
                 .compactMap { Double($0) }
-            if let v = nums.first(where: { $0 >= 5 && $0 <= 800 && $0 != 100 }) {
+            if let v = nums.first(where: { $0 >= 5 && $0 <= 2000 }) {
                 return v
             }
         }
         return nil
+    }
+
+    /// 长字块里可能的品名：先按规格/成分词切段，再放 3–8 字的滑窗（从长到短）。
+    /// 只在 ≥8 字的块上跑，条数封顶，避免 900 多条库上的无谓开销。
+    private static func candidates(from c: String, limit: Int = 6) -> [String] {
+        var pieces = [c]
+        for sep in ["净含量", "净重", "规格", "配料", "营养成分", "能量", "保质期", "生产日期", "贮存方法"] {
+            pieces = pieces.flatMap { $0.components(separatedBy: sep) }
+        }
+        var out: [String] = []
+        var seen = Set<String>()
+        for piece in pieces {
+            let p = clean(piece)
+            guard p.count >= 2 else { continue }
+            if p.count <= 10, seen.insert(p).inserted { out.append(p) }
+            guard p.count > 4 else { continue }
+            let chars = Array(p)
+            let longest = min(8, chars.count)
+            if longest >= 3 {
+                for len in stride(from: longest, through: 3, by: -1) {
+                    var i = 0
+                    while i + len <= chars.count {
+                        let w = String(chars[i..<(i + len)])
+                        if seen.insert(w).inserted { out.append(w) }
+                        i += 1
+                        if out.count >= limit { return Array(out.prefix(limit)) }
+                    }
+                }
+            }
+            if out.count >= limit { break }
+        }
+        return Array(out.prefix(limit))
     }
 
     private static func looksLikeProduct(_ c: String) -> Bool {
