@@ -9,8 +9,8 @@ struct LogWaterIntent: AppIntent {
     static var openAppWhenRun: Bool = false
 
     // 有默认值：说「记一杯水」Siri 不会再追问「几杯」
-    @Parameter(title: "杯数")
-    var cups: Int = 1
+    @Parameter(title: "杯数", default: 1)
+    var cups: Int
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let left = await MainActor.run { () -> Int in
