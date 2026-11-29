@@ -54,8 +54,17 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
         }
     }
 
-    // watchOS 上这两个委托方法被 SDK 标记为 unavailable（多设备切换是 iOS 概念）
-    // 早期版本靠空实现绕过，Xcode 26.3 起直接报错，故移除。
+    // 同一个文件会被两个 SDK 各编一遍：watchos 把这两个方法标成 unavailable，
+    // iphoneos（嵌入阶段生成 swiftmodule）却要求必须实现。只能按平台分支。
+    #if os(watchOS)
+    // watchOS 不实现
+    #else
+    func sessionDidBecomeInactive(_ session: WCSession) {}
+
+    func sessionDidDeactivate(_ session: WCSession) {
+        WCSession.default.activate()
+    }
+    #endif
 
     func sessionReachabilityDidChange(_ session: WCSession) {
         DispatchQueue.main.async { self.reachable = session.isReachable }
