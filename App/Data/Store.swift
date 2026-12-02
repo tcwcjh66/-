@@ -2100,6 +2100,8 @@ final class TWStore: ObservableObject {
         sessionStart = Date()
         sessionSets = 0
         sessionMoves = moves
+        // 开练顺手把今天的动作写进系统「提醒事项」，练完自动勾掉（设置里可关）
+        TWReminders.sync(moves: moves)
         sessionTonnage = 0
         sessionRecords = []
         sessionWarmupSets = 0
@@ -2179,6 +2181,8 @@ final class TWStore: ObservableObject {
         sessionWarmupSets = 0
         pendingSession = nil
         TWNotify.resumeAfterTraining()
+        // 练完把「Persist 训练」里这一轮的条目标完成
+        TWReminders.complete()
         // 练完就重算「本周还差几次」「几天没练」，不然要等下次冷启动才更新
         refreshReminders()
         TWCalendar.log(plan: plan, day: day, sets: added?.sets ?? 0, minutes: mins,

@@ -248,6 +248,17 @@ struct SettingsSheet: View {
                             if on { Task { _ = await TWCalendar.requestAccess() } }
                         }))
 
+            toggleLine(icon: "checklist",
+                       tint: TWColor.coral,
+                       title: "训练写进提醒事项",
+                       detail: "开练时把动作放进「Persist 训练」清单，练完自动勾掉",
+                       on: Binding(
+                        get: { TWReminders.isOn },
+                        set: { on in
+                            TWReminders.isOn = on
+                            if on { Task { _ = await TWReminders.requestAccess() } }
+                        }))
+
             Text("本地通知，不联网。关了就不会再响。")
                 .font(.tw(11))
                 .foregroundStyle(TWColor.ink3)
