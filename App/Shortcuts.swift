@@ -85,7 +85,9 @@ extension TWAppDelegate: UNUserNotificationCenterDelegate {
             TWNotify.clearDelivered(["tw.notif.req.train"])
 
         default:
-            break
+            if let route = response.notification.request.content.userInfo["route"] as? String {
+                postDeep(route)
+            }
         }
         completionHandler()
     }

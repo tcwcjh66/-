@@ -119,6 +119,16 @@ struct WaterSheet: View {
         .twGlass()
     }
 
+    /// 推荐饮水量按最新体重 × 35ml 算，再换算成当前杯容量
+    private var waterWeight: Double {
+        store.bodyWeight > 0 ? store.bodyWeight : (store.weightLogs.last?.kg ?? 0)
+    }
+
+    private var recommendedCups: Int {
+        guard waterWeight > 0 else { return 8 }
+        return min(16, max(4, Int((waterWeight * 35 / Double(max(cup, 50))).rounded())))
+    }
+
     private var targetCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -133,6 +143,32 @@ struct WaterSheet: View {
                     .font(.tw(15, .heavy, .rounded))
                     .foregroundStyle(TWColor.purple)
                     .contentTransition(.numericText())
+            }
+
+            if waterWeight > 0 {
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    withAnimation(.snappy(duration: 0.2)) { target = recommendedCups }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "wand.and.stars")
+                            .font(.tw(11, .bold))
+                        Text("按体重 \(Int(waterWeight))kg 推荐 \(recommendedCups) 杯")
+                            .font(.tw(12, .bold))
+                        Spacer(minLength: 0)
+                        Text("\(recommendedCups * cup) ml")
+                            .font(.tw(11, .semibold))
+                            .foregroundStyle(TWColor.ink3)
+                    }
+                    .foregroundStyle(TWColor.blue)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 8)
+                    .background {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(TWColor.blue.opacity(0.10))
+                    }
+                }
+                .buttonStyle(.twQuiet)
             }
 
             HStack(spacing: 14) {

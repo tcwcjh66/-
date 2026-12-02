@@ -26,6 +26,7 @@ struct BioPage: View {
     @State private var showWater = false
     @State private var showWaterLog = false
     @State private var showWeekly = false
+    @State private var showYear = false
     @State private var showAch = false
     @State private var showProgress = false
     @State private var showBackfill = false
@@ -36,6 +37,7 @@ struct BioPage: View {
             PageHeader(title: "身体", subtitle: "本机实测 · 不含模拟数据")
 
             weeklyCard
+            yearCard
             heatmapCard
             hrCard
             watchSyncCard
@@ -92,6 +94,7 @@ struct BioPage: View {
         .onAppear { loadSteps() }
         .onReceive(NotificationCenter.default.publisher(for: .twDeepLink)) { note in
             if (note.object as? String) == "bio:weight" { showBody = true }
+            if (note.object as? String) == "bio:weekly" { showWeekly = true }
         }
         .sheet(isPresented: $showBody) {
             BodySheet(w: $wText, h: $hText, waist: $waistText, goal: $goalText,
@@ -134,6 +137,12 @@ struct BioPage: View {
         }
         .sheet(isPresented: $showWeekly) {
             WeeklyReportPage()
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
+        }
+        .sheet(isPresented: $showYear) {
+            YearReviewPage()
+                .environmentObject(store)
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
         }
@@ -190,6 +199,41 @@ struct BioPage: View {
                         .font(.tw(15, .bold))
                         .foregroundStyle(TWColor.ink)
                     Text("训练 · 步数 · 蛋白 · 体重，最近 7 天一次算完")
+                        .font(.tw(11.5))
+                        .foregroundStyle(TWColor.ink3)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.tw(12, .bold))
+                    .foregroundStyle(TWColor.ink3)
+            }
+            .padding(14)
+        }
+        .buttonStyle(.twQuiet)
+        .twGlass()
+    }
+
+    private var yearCard: some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            showYear = true
+        } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(LinearGradient(colors: [TWColor.pink.opacity(0.9), TWColor.purple.opacity(0.8)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: 42, height: 42)
+                    Image(systemName: "sparkles")
+                        .font(.tw(18, .bold))
+                        .foregroundStyle(.white)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(Calendar.current.component(.year, from: Date())) 年度回顾")
+                        .font(.tw(15, .bold))
+                        .foregroundStyle(TWColor.ink)
+                    Text("练了多少天、举起多少吨，生成一张长图")
                         .font(.tw(11.5))
                         .foregroundStyle(TWColor.ink3)
                         .lineLimit(1)

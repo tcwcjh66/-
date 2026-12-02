@@ -102,6 +102,11 @@ struct RootView: View {
             withAnimation(.snappy(duration: 0.26)) { tab = .flow }
         case "weight":
             withAnimation(.snappy(duration: 0.26)) { tab = .bio }
+        case "weekly", "bio:weekly":
+            withAnimation(.snappy(duration: 0.26)) { tab = .bio }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                NotificationCenter.default.post(name: .twDeepLink, object: "bio:weekly")
+            }
         case "tw.shortcut.water":
             store.addWater(1)
             withAnimation(.snappy(duration: 0.26)) { tab = .diet }

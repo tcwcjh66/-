@@ -9,6 +9,11 @@ struct TodayPage: View {
     @State private var showSearch = false
     @State private var showWaterLog = false
     @State private var showRingInfo = false
+    /// 首页卡片显隐：设置里能关掉不想看的那几张
+    @AppStorage("tw.home.hidePlateau") private var hidePlateau = false
+    @AppStorage("tw.home.hideWeek") private var hideWeek = false
+    @AppStorage("tw.home.hideTrend") private var hideTrend = false
+    @AppStorage("tw.home.hideTip") private var hideTip = false
     var onOpenFlow: () -> Void = {}
 
     private var dateText: String {
@@ -44,24 +49,30 @@ struct TodayPage: View {
                 todayTrainCard
                     .twGlass(radius: 20)
 
-                if let p = store.plateau, !store.isDeloadWeek {
+                if !hidePlateau, let p = store.plateau, !store.isDeloadWeek {
                     plateauCard(p)
                         .twGlass(radius: 20)
                 }
 
-                weekGridCard
-                    .twGlass(radius: 20)
+                if !hideWeek {
+                    weekGridCard
+                        .twGlass(radius: 20)
+                }
 
                 statsRow
 
                 waterQuick
                     .twGlass(radius: 18)
 
-                trendCard
-                    .twGlass(radius: 20)
+                if !hideTrend {
+                    trendCard
+                        .twGlass(radius: 20)
+                }
 
-                tipCard
-                    .twGlass(radius: 20)
+                if !hideTip {
+                    tipCard
+                        .twGlass(radius: 20)
+                }
 
                 moodRow
                     .twGlass(radius: 20)

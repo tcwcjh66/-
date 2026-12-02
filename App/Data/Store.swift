@@ -142,6 +142,8 @@ struct SessionLog: Codable, Identifiable, Hashable {
     var note: String? = nil
     /// 这次热身了几组（已经剥离出 sets / tonnage，单独立着给结算页看）
     var warmupSets: Int? = nil
+    /// 这次主动跳过的动作，结算时能看到「哪些没练」
+    var skippedMoves: [String]? = nil
 }
 
 struct GirthLog: Codable, Identifiable, Hashable {
@@ -472,6 +474,8 @@ final class TWStore: ObservableObject {
     @Published var sessionStart: Date?
     @Published var sessionSets: Int = 0
     @Published var sessionMoves: [String] = []
+    /// 本次训练跳过、不打算练的动作（不影响计划本身）
+    @Published var sessionSkipped: [String] = []
     @Published var sessionTonnage: Double = 0
     /// 本次训练每一组的明细，结束训练时写进 SessionLog.records
     @Published var sessionRecords: [SetRecord] = []
@@ -547,6 +551,8 @@ final class TWStore: ObservableObject {
     @Published var customPlans: [CustomPlan] = []
     /// 休息秒数覆盖：0 = 用动作自带，>0 = 全局强制这个数
     @Published var restOverride: Int = 0
+    /// 动作名 → 这个动作单独记住的休息秒数；优先级高于全局覆盖
+    @Published var restByMove: [String: Int] = [:]
     /// 跨天游标（yyyy-MM-dd），用于每日自动归零
     @Published var lastDayKey: String = ""
 
@@ -600,6 +606,7 @@ final class TWStore: ObservableObject {
         static let spo2At = "tw.spo2At.v3"
         static let cplans = "tw.cplans.v3"
         static let restOv = "tw.restOv.v3"
+        static let restByMove = "tw.restByMove.v1"
         static let dayKey = "tw.dayKey.v3"
         static let wextra = "tw.wextra.v2"
         static let cupsize = "tw.cupsize.v2"
@@ -1877,6 +1884,72 @@ final class TWStore: ObservableObject {
         persistSoon()
     }
 
+    /// 复制任意方案（内置模板也能复制成可编辑的自定义方案）。
+    /// 返回新方案在 allPlans 里的下标。
+    @discardableResult
+    func duplicatePlan(at index: Int) -> Int {
+        guard index >= 0, index < allPlans.count else { return planPick }
+        let tpl = allPlans[index]
+        var copy = CustomPlan()
+        copy.name = tpl.name + " 副本"
+        copy.tag = "自定义"
+        copy.cycle = tpl.cycle
+        copy.days = tpl.days.enumerated().map { di, d in
+            CustomDay(title: d.title, sets: d.items.map { item in
+                CustomSet(name: item.name,
+                          sets: firstNumber(item.sets, fallback: 3),
+                          reps: item.reps,
+                          weight: "",
+                          restSec: parseRestSeconds(item.rest))
+            })
+        }
+        if copy.days.isEmpty { copy.days = [CustomDay(title: "第 1 天")] }
+        customPlans.append(copy)
+        let newIndex = planTemplates.count + customPlans.count - 1
+        planPick = newIndex
+        dayPick = 0
+        persist()
+        return newIndex
+    }
+
+    /// 删除自定义方案；如果删的是当前方案，自动落到第一个方案，避免空指针
+    func deletePlan(at index: Int) {
+        let customIndex = index - planTemplates.count
+        guard customIndex >= 0, customIndex < customPlans.count else { return }
+        customPlans.remove(at: customIndex)
+        if planPick == index {
+            planPick = 0
+            dayPick = 0
+        } else if planPick > index {
+            planPick -= 1
+        }
+        planPick = min(max(planPick, 0), max(allPlans.count - 1, 0))
+        dayPick = 0
+        persist()
+    }
+
+    /// 把 "3 组" / "8–12" 里的第一个数字取出来，用于复制方案
+    private func firstNumber(_ s: String, fallback: Int) -> Int {
+        var digits = ""
+        for ch in s {
+            if ch.isNumber { digits.append(ch) }
+            else if !digits.isEmpty { break }
+        }
+        return Int(digits) ?? fallback
+    }
+
+    /// "45 秒" / "2 分钟" → 秒
+    private func parseRestSeconds(_ s: String) -> Int {
+        let t = s.replacingOccurrences(of: " ", with: "")
+        let isMin = t.contains("分钟")
+        let raw = t.replacingOccurrences(of: "分钟", with: "")
+            .replacingOccurrences(of: "秒", with: "")
+        let head = raw.replacingOccurrences(of: "–", with: "-")
+            .split(separator: "-").first.map(String.init) ?? ""
+        let v = Double(head) ?? (isMin ? 2 : 45)
+        return max(10, Int((isMin ? v * 60 : v).rounded()))
+    }
+
     func logGirth() {
         guard waistCM > 0 || chestCM > 0 || armCM > 0 || thighCM > 0 || hipCM > 0 else { return }
         let key = DateFormatter.twDay.string(from: Date())
@@ -2093,22 +2166,46 @@ final class TWStore: ObservableObject {
         persistSoon()
     }
 
-    func startSession(moves: [String]) {
+    func startSession(moves: [String], skipped: [String] = []) {
         discardPendingSession()
         // 训练中先把喝水/称重的定时提醒撤掉，别在组间弹
         TWNotify.suspendForTraining()
         sessionStart = Date()
         sessionSets = 0
         sessionMoves = moves
+        sessionSkipped = skipped
         // 开练顺手把今天的动作写进系统「提醒事项」，练完自动勾掉（设置里可关）
-        TWReminders.sync(moves: moves)
+        TWReminders.sync(moves: moves.filter { !skipped.contains($0) })
         sessionTonnage = 0
         sessionRecords = []
         sessionWarmupSets = 0
         mood = "train"
+        // 两小时还没点结束，提醒一次，免得 Live Activity 和记录一直挂着
+        TWNotify.scheduleSessionOvertime(after: 2 * 60 * 60)
         persistSoon()
         // 手表上「已 0 组 / 训练中」立刻变成开练状态
         PhoneLink.shared.pushToWatch()
+    }
+
+    /// 这次先不练这个动作：从「已安排」里挪进「跳过」，会话仍然继续
+    func skipMove(_ name: String) {
+        guard !name.isEmpty else { return }
+        if !sessionSkipped.contains(name) { sessionSkipped.append(name) }
+        sessionMoves.removeAll { $0 == name }
+        persistSoon()
+    }
+
+    func unskipMove(_ name: String) {
+        sessionSkipped.removeAll { $0 == name }
+        if !sessionMoves.contains(name) { sessionMoves.append(name) }
+        persistSoon()
+    }
+
+    /// 某个动作该歇多久：单独记住的 > 全局覆盖 > 方案自带
+    func restFor(move: String, base: Int) -> Int {
+        if let v = restByMove[move], v > 0 { return v }
+        if restOverride > 0 { return restOverride }
+        return base
     }
 
     /// 记一组。warmup = true 时只留明细，不涨组数、不涨吨位、不判 PR，
@@ -2167,7 +2264,8 @@ final class TWStore: ObservableObject {
                 tonnage: sessionTonnage > 0 ? sessionTonnage : nil,
                 records: sessionRecords.isEmpty ? nil : sessionRecords,
                 plannedSets: plannedSets > 0 ? plannedSets : nil,
-                warmupSets: sessionWarmupSets > 0 ? sessionWarmupSets : nil
+                warmupSets: sessionWarmupSets > 0 ? sessionWarmupSets : nil,
+                skippedMoves: sessionSkipped.isEmpty ? nil : sessionSkipped
             )
             sessions.insert(entry, at: 0)
             added = entry
@@ -2179,7 +2277,9 @@ final class TWStore: ObservableObject {
         sessionTonnage = 0
         sessionRecords = []
         sessionWarmupSets = 0
+        sessionSkipped = []
         pendingSession = nil
+        TWNotify.cancelSessionOvertime()
         TWNotify.resumeAfterTraining()
         // 练完把「Persist 训练」里这一轮的条目标完成
         TWReminders.complete()
@@ -2531,6 +2631,9 @@ final class TWStore: ObservableObject {
             d.set(v, forKey: Key.cplans)
         }
         d.set(restOverride, forKey: Key.restOv)
+        if let v = try? JSONEncoder().encode(restByMove) {
+            d.set(v, forKey: Key.restByMove)
+        }
         d.set(lastDayKey, forKey: Key.dayKey)
         if let v = try? JSONEncoder().encode(mealHistory) {
             d.set(v, forKey: Key.mhist)
@@ -2689,6 +2792,10 @@ final class TWStore: ObservableObject {
             customPlans = decoded
         }
         restOverride = d.integer(forKey: Key.restOv)
+        if let v = d.data(forKey: Key.restByMove),
+           let decoded = try? JSONDecoder().decode([String: Int].self, from: v) {
+            restByMove = decoded
+        }
         lastDayKey = d.string(forKey: Key.dayKey) ?? ""
         mindfulMin = d.integer(forKey: Key.mindmin)
         let mindTs = d.double(forKey: Key.mindat)
