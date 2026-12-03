@@ -684,7 +684,7 @@ final class TWStore: ObservableObject {
     var ringExercise: Double { exerciseTarget > 0 ? min(exerciseMin / exerciseTarget, 1) : 0 }
     var ringStand: Double { standTarget > 0 ? min(standHours / standTarget, 1) : 0 }
     var ringHrv: Double {
-        guard hrv > 0 else { return 0.18 }
+        guard hrv > 0 else { return 0 }
         return min(Double(hrv) / 100.0, 1.0)
     }
 

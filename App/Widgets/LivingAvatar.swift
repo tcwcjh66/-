@@ -37,7 +37,7 @@ struct LivingAvatar: View {
     /// 横版躺姿整体压到地面附近
     private var baseY: CGFloat { isWide ? 26 : 8 }
     /// 落影位置跟着外层高度走，紧凑卡里不会掉出卡片
-    private var groundY: CGFloat { isWide ? 26 : (boxHeight ?? 322) * 0.435 }
+    private var groundY: CGFloat { isWide ? 26 : max(0, (boxHeight ?? 322) - 12) }
 
     /// 按时段给光晕换色温：清晨偏暖、白天偏紫、黄昏偏橙、夜里偏冷
     private var lightTint: Color {
@@ -184,7 +184,8 @@ struct LivingAvatar: View {
     }
 
     private func particles(t: CGFloat, tint: Color, tx: CGFloat, ty: CGFloat, near: Bool) -> some View {
-        ZStack {
+        let h = boxHeight ?? 322
+        return ZStack {
             ForEach(0..<4, id: \.self) { k in
                 let idx = (near ? 4 : 0) + k
                 let seed = CGFloat(idx)
@@ -199,7 +200,7 @@ struct LivingAvatar: View {
                     .frame(width: ParticleSpec.size[idx])
                     .offset(
                         x: baseX + wobble + tx * 30 * depth,
-                        y: 118 - p * 236 + ty * 12 * depth
+                        y: h * 0.37 - p * h * 0.73 + ty * 12 * depth
                     )
                     .blur(radius: near ? 1.6 : 0.5)
             }

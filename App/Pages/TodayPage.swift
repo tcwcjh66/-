@@ -47,10 +47,10 @@ struct TodayPage: View {
                     HStack(alignment: .center, spacing: 8) {
                         heroDial
                         ringsCard
+                        heroMetrics
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.top, 6)
-                    .padding(.bottom, 4)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
 
                     recoveryBar
                 }
@@ -340,21 +340,29 @@ struct TodayPage: View {
 
     private var heroDial: some View {
         let isSleep = store.avatarAsset.hasSuffix("sleep")
-        let h: CGFloat = isSleep ? 186 : 230
+        let h: CGFloat = isSleep ? 150 : 168
         return GeometryReader { geo in
-            let w = max(116, geo.size.width - 6)
+            let w = max(96, geo.size.width - 4)
             ZStack {
+                // 一层很淡的紫粉光晕，把立绘从玻璃卡里托起来，避免白底上发飘
+                Ellipse()
+                    .fill(LinearGradient(colors: [TWColor.purple.opacity(0.13),
+                                                  TWColor.pink.opacity(0.07)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: w * 0.92, height: h * 0.72)
+                    .blur(radius: 16)
+                    .offset(y: h * 0.06)
                 LivingAvatar(asset: store.avatarAsset, mood: store.mood,
                              hour: Calendar.current.component(.hour, from: Date()),
                              boxWidth: w,
                              boxHeight: h,
-                             artHeight: h)
+                             artHeight: h - 16)
                     .id(store.avatarAsset)
                     .transition(.opacity)
             }
             .frame(width: geo.size.width, height: h)
         }
-        .frame(width: 146, height: h)
+        .frame(width: 108, height: h)
         .animation(.easeInOut(duration: 0.42), value: store.avatarAsset)
     }
 
@@ -392,31 +400,14 @@ struct TodayPage: View {
     }
 
     private var ringsCard: some View {
-        VStack(spacing: 8) {
-            FourRings(
-                move: store.ringMove,
-                exercise: store.ringExercise,
-                stand: store.ringStand,
-                hrv: store.ringHrv,
-                size: 122
-            )
-
-            Grid(horizontalSpacing: 8, verticalSpacing: 6) {
-                GridRow {
-                    ringMetric(color: TWColor.purple, label: "活动 · kcal",
-                               value: "\(Int(store.moveKcal))", unit: "/\(Int(store.moveTarget))")
-                    ringMetric(color: TWColor.pink, label: "锻炼 · 分",
-                               value: "\(Int(store.exerciseMin))", unit: "/\(Int(store.exerciseTarget))")
-                }
-                GridRow {
-                    ringMetric(color: TWColor.mint, label: "站立 · 时",
-                               value: "\(Int(store.standHours))", unit: "/\(Int(store.standTarget))")
-                    ringMetric(color: TWColor.amber, label: "HRV · ms",
-                               value: "\(store.hrv)", unit: "")
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
+        FourRings(
+            move: store.ringMove,
+            exercise: store.ringExercise,
+            stand: store.ringStand,
+            hrv: store.ringHrv,
+            size: 116
+        )
+        .frame(width: 116, height: 116)
         .contentShape(Rectangle())
         .onTapGesture {
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -427,52 +418,43 @@ struct TodayPage: View {
         .accessibilityHint("轻点查看每一项怎么算出来的")
     }
 
-    /// 紧凑版指标：两列四行，避免把首页第一张卡撑成两屏
-    private func ringMetric(color: Color, label: String, value: String, unit: String) -> some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(color)
-                .frame(width: 6, height: 6)
-                .shadow(color: color.opacity(0.45), radius: 2)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(label)
-                    .font(.tw(9.5, .semibold))
-                    .foregroundStyle(TWColor.ink3)
-                    .lineLimit(1)
-                HStack(alignment: .firstTextBaseline, spacing: 1) {
-                    Text(value)
-                        .font(.tw(14, .heavy))
-                        .foregroundStyle(TWColor.ink)
-                        .monospacedDigit()
-                    if !unit.isEmpty {
-                        Text(unit)
-                            .font(.tw(8.5, .medium))
-                            .foregroundStyle(TWColor.ink3)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                    }
-                }
-            }
-            Spacer(minLength: 0)
+    /// 四项指标与四环同高：每行左标签、右数值，整体和立绘、圆环对齐到一条中轴。
+    private var heroMetrics: some View {
+        VStack(spacing: 7) {
+            heroMetric(color: TWColor.purple, label: "活动",
+                       value: "\(Int(store.moveKcal))", unit: "/\(Int(store.moveTarget)) kcal")
+            heroMetric(color: TWColor.pink, label: "锻炼",
+                       value: "\(Int(store.exerciseMin))", unit: "/\(Int(store.exerciseTarget)) 分")
+            heroMetric(color: TWColor.mint, label: "站立",
+                       value: "\(Int(store.standHours))", unit: "/\(Int(store.standTarget)) 时")
+            heroMetric(color: TWColor.amber, label: "HRV",
+                       value: "\(store.hrv)", unit: "ms")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func ringRow(color: Color, label: String, value: String, unit: String) -> some View {
-        HStack(spacing: 7) {
+    private func heroMetric(color: Color, label: String, value: String, unit: String) -> some View {
+        HStack(spacing: 5) {
             Circle()
                 .fill(color)
-                .frame(width: 7, height: 7)
-                .shadow(color: color.opacity(0.5), radius: 3)
+                .frame(width: 5.5, height: 5.5)
+                .shadow(color: color.opacity(0.40), radius: 2)
             Text(label)
-                .font(.tw(13.5, .semibold))
+                .font(.tw(10.5, .semibold))
                 .foregroundStyle(TWColor.ink2)
-            Text(value)
-                .font(.tw(16, .heavy))
-                .foregroundStyle(TWColor.ink)
-            Text(unit)
-                .font(.tw(12, .medium))
-                .foregroundStyle(TWColor.ink3)
+                .lineLimit(1)
+            Spacer(minLength: 2)
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
+                Text(value)
+                    .font(.tw(14, .heavy))
+                    .foregroundStyle(TWColor.ink)
+                    .monospacedDigit()
+                Text(unit)
+                    .font(.tw(8.5, .medium))
+                    .foregroundStyle(TWColor.ink3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+            }
         }
     }
 

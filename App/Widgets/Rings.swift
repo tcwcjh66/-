@@ -51,7 +51,7 @@ struct ProgressRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(TWColor.glass(0.34), lineWidth: lineWidth)
+                .stroke(TWColor.ink3.opacity(0.16), lineWidth: lineWidth)
                 .frame(width: size, height: size)
 
             ArcShape(progress: shown)
