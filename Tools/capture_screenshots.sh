@@ -35,29 +35,24 @@ xcrun simctl boot "$DEVICE" 2>/dev/null || true
 xcrun simctl bootstatus "$DEVICE" -b
 xcrun simctl install "$DEVICE" "$APP"
 
-# 跳过引导，直接进入主界面；RootView 识别 -twSkipOnboarding
-xcrun simctl launch "$DEVICE" com.tiancaiwei.app -twSkipOnboarding >/dev/null
-sleep 4
-
 # 状态栏统一成 9:41，截图看起来像成品而不是随机时间
 xcrun simctl status_bar "$DEVICE" override \
   --time "9:41" --batteryState charged --batteryLevel 100 \
   --wifiBars 3 --cellularBars 4 2>/dev/null || true
 
 mkdir -p screenshots
-xcrun simctl io "$DEVICE" screenshot screenshots/01-home.png
 
-xcrun simctl openurl "$DEVICE" 'twfit://lib'
-sleep 3
-xcrun simctl io "$DEVICE" screenshot screenshots/02-library.png
+# 用启动参数直达页面：custom URL 在模拟器里会弹「Open in Persist?」，截不进干净的图。
+shoot() {
+  local out="$1"; shift
+  xcrun simctl terminate "$DEVICE" com.tiancaiwei.app 2>/dev/null || true
+  xcrun simctl launch "$DEVICE" com.tiancaiwei.app -twSkipOnboarding "$@" >/dev/null
+  sleep 4
+  xcrun simctl io "$DEVICE" screenshot "$out"
+}
 
-MOVE=$(python3 - <<'PY'
-from urllib.parse import quote
-print(quote('杠铃深蹲'))
-PY
-)
-xcrun simctl openurl "$DEVICE" "twfit://lib?move=$MOVE"
-sleep 3
-xcrun simctl io "$DEVICE" screenshot screenshots/03-move-detail.png
+shoot screenshots/01-home.png
+shoot screenshots/02-library.png -twTab lib
+shoot screenshots/03-move-detail.png -twMove "杠铃深蹲"
 
 ls -lh screenshots

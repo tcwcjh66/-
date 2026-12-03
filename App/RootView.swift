@@ -41,6 +41,7 @@ struct RootView: View {
         }
         .onAppear {
             if store.lockEnabled { locked = true; askUnlock() }
+            applyLaunchDestination()
         }
     }
 
@@ -89,6 +90,17 @@ struct RootView: View {
         TWLock.unlock { ok in
             unlocking = false
             if ok { locked = false }
+        }
+    }
+
+    /// 模拟器截图专用：用启动参数直接落到指定页，绕开自定义 URL 的系统确认框。
+    /// 正常用户不会带这些参数，行为不变。
+    private func applyLaunchDestination() {
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-twMove"), args.count > i + 1 {
+            go(to: "lib:move:\(args[i + 1])")
+        } else if let i = args.firstIndex(of: "-twTab"), args.count > i + 1 {
+            go(to: args[i + 1])
         }
     }
 
