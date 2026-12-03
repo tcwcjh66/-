@@ -97,10 +97,18 @@ struct RootView: View {
     /// 正常用户不会带这些参数，行为不变。
     private func applyLaunchDestination() {
         let args = ProcessInfo.processInfo.arguments
+        let destination: String?
         if let i = args.firstIndex(of: "-twMove"), args.count > i + 1 {
-            go(to: "lib:move:\(args[i + 1])")
+            destination = "lib:move:\(args[i + 1])"
         } else if let i = args.firstIndex(of: "-twTab"), args.count > i + 1 {
-            go(to: args[i + 1])
+            destination = args[i + 1]
+        } else {
+            destination = nil
+        }
+        guard let destination else { return }
+        // 等首帧落稳再切页，避免在 onAppear 里改 tab 触发黑屏/布局竞态
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            go(to: destination)
         }
     }
 

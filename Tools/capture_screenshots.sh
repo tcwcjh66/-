@@ -43,12 +43,25 @@ xcrun simctl status_bar "$DEVICE" override \
 mkdir -p screenshots
 
 # 用启动参数直达页面：custom URL 在模拟器里会弹「Open in Persist?」，截不进干净的图。
+snap() {
+  local out="$1"
+  for _ in 1 2 3; do
+    sleep 4
+    xcrun simctl io "$DEVICE" screenshot "$out" 2>/dev/null || true
+    local size
+    size=$(stat -f%z "$out" 2>/dev/null || echo 0)
+    if [ "$size" -gt 200000 ]; then return 0; fi
+    echo "screenshot looks blank ($size bytes), retrying: $out"
+  done
+  echo "::warning::截图可能还是黑屏：$out"
+}
+
 shoot() {
   local out="$1"; shift
   xcrun simctl terminate "$DEVICE" com.tiancaiwei.app 2>/dev/null || true
+  sleep 1
   xcrun simctl launch "$DEVICE" com.tiancaiwei.app -twSkipOnboarding "$@" >/dev/null
-  sleep 4
-  xcrun simctl io "$DEVICE" screenshot "$out"
+  snap "$out"
 }
 
 shoot screenshots/01-home.png
