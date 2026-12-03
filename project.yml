@@ -36,7 +36,7 @@ targets:
       - path: App/PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:
-      - target: TianCaiWeiWatch
+      # 手表包由 CI 单独编译后手动嵌入，主 App 不把 watchOS 源码拖进 iOS 编译
       - target: TianCaiWeiWidget
     info:
       path: App/Info.plist
