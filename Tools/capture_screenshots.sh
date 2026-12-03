@@ -70,6 +70,6 @@ shoot() {
 
 shoot screenshots/01-home.png
 shoot screenshots/02-library.png -twTab lib
-shoot screenshots/03-move-detail.png -twMove "杠铃深蹲"
+shoot screenshots/03-move-detail.png -twMoveCode mv_01
 
 ls -lh screenshots

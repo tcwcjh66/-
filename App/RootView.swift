@@ -98,7 +98,10 @@ struct RootView: View {
     private func applyLaunchDestination() {
         let args = ProcessInfo.processInfo.arguments
         let destination: String?
-        if let i = args.firstIndex(of: "-twMove"), args.count > i + 1 {
+        if let i = args.firstIndex(of: "-twMoveCode"), args.count > i + 1,
+           let move = MoveRepository.all.first(where: { $0.code == args[i + 1] }) {
+            destination = "lib:move:\(move.name)"
+        } else if let i = args.firstIndex(of: "-twMove"), args.count > i + 1 {
             destination = "lib:move:\(args[i + 1])"
         } else if let i = args.firstIndex(of: "-twTab"), args.count > i + 1 {
             destination = args[i + 1]
