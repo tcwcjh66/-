@@ -5,3 +5,5 @@ ios/App/DerivedData/
 *.xcuserstate
 *.xcworkspace/xcuserdata/
 .DS_Store
+
+Tools/.cache/

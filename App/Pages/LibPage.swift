@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Combine
 
 struct LibPage: View {
     @EnvironmentObject var store: TWStore
@@ -8,45 +9,43 @@ struct LibPage: View {
     @State private var gearFilter: String = "全部"
     @State private var detail: MoveItem?
 
-    private let groups = ["全部", "收藏", "胸", "背", "腿", "肩", "手臂", "核心"]
-
     private var filtered: [MoveItem] {
-        let base = allMoves.filter { m in
-            if group == "收藏" {
-                guard store.favoriteMoves.contains(m.name) else { return false }
-            } else if group != "全部" {
-                guard m.group == group else { return false }
-            }
-            if gearFilter != "全部", m.equipment != gearFilter { return false }
-            guard !query.isEmpty else { return true }
-            return m.name.contains(query) || m.equipment.contains(query) || m.group.contains(query)
-        }
-        let fav = base.filter { store.favoriteMoves.contains($0.name) }
-        let rest = base.filter { !store.favoriteMoves.contains($0.name) }
-        return fav + rest
+        MoveRepository.search(MoveFilter(group: group,
+                                         equipment: gearFilter,
+                                         query: query,
+                                         favorites: Set(store.favoriteMoves)))
+    }
+
+    private var picks: [MovePick] {
+        TrainingEcosystem.todayPicks(store: store)
+    }
+
+    private var showingPicks: Bool {
+        group == "全部" && gearFilter == "全部" && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
         VStack(spacing: 14) {
-            PageHeader(title: "动作库", subtitle: "\(allMoves.count) 个动作 · 收藏 \(store.favoriteMoves.count)")
+            PageHeader(title: "动作库",
+                       subtitle: "\(MoveRepository.all.count) 个动作 · 全部配图 · 收藏 \(store.favoriteMoves.count)")
 
             searchBar
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(groups, id: \.self) { g in
+                    ForEach(MoveRepository.groups, id: \.self) { item in
                         Button {
                             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-                            withAnimation(.snappy(duration: 0.22)) { group = g }
+                            withAnimation(.snappy(duration: 0.22)) { group = item }
                         } label: {
-                            Text(g)
-                                .font(.tw(14, group == g ? .bold : .medium))
-                                .foregroundStyle(group == g ? .white : TWColor.ink2)
+                            Text(item)
+                                .font(.tw(14, group == item ? .bold : .medium))
+                                .foregroundStyle(group == item ? .white : TWColor.ink2)
                                 .padding(.horizontal, 15)
                                 .padding(.vertical, 9)
                                 .background {
                                     Capsule(style: .continuous)
-                                        .fill(group == g
+                                        .fill(group == item
                                               ? AnyShapeStyle(LinearGradient(colors: [TWColor.purple, TWColor.violet],
                                                                              startPoint: .topLeading, endPoint: .bottomTrailing))
                                               : AnyShapeStyle(TWColor.glass(0.60)))
@@ -61,19 +60,20 @@ struct LibPage: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 7) {
-                    ForEach(["全部"] + ["哑铃", "杠铃", "器械", "自重", "弹力带"].filter { store.ownedGear.contains($0) },
-                            id: \.self) { g in
+                    ForEach(MoveRepository.equipmentOptions.filter {
+                        $0 == "全部" || store.ownedGear.contains($0)
+                    }, id: \.self) { item in
                         Button {
                             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-                            withAnimation(.snappy(duration: 0.2)) { gearFilter = g }
+                            withAnimation(.snappy(duration: 0.2)) { gearFilter = item }
                         } label: {
-                            Text(g)
-                                .font(.tw(12.5, gearFilter == g ? .bold : .medium))
-                                .foregroundStyle(gearFilter == g ? TWColor.purple : TWColor.ink3)
+                            Text(item)
+                                .font(.tw(12.5, gearFilter == item ? .bold : .medium))
+                                .foregroundStyle(gearFilter == item ? TWColor.purple : TWColor.ink3)
                                 .padding(.horizontal, 11)
                                 .padding(.vertical, 6)
                                 .background {
-                                    Capsule().fill(gearFilter == g ? TWColor.purple.opacity(0.13) : TWColor.glass(0.45))
+                                    Capsule().fill(gearFilter == item ? TWColor.purple.opacity(0.13) : TWColor.glass(0.45))
                                 }
                         }
                         .buttonStyle(.twQuiet)
@@ -82,9 +82,13 @@ struct LibPage: View {
                 }
             }
 
+            if showingPicks, !picks.isEmpty {
+                todayPicksSection
+            }
+
             VStack(spacing: 10) {
-                ForEach(filtered) { m in
-                    moveRow(m)
+                ForEach(filtered) { move in
+                    moveRow(move)
                 }
             }
 
@@ -95,12 +99,95 @@ struct LibPage: View {
                     .padding(.top, 40)
             }
         }
-        .sheet(item: $detail) { m in
-            MoveDetailSheet(move: m)
+        .sheet(item: $detail) { move in
+            MoveDetailSheet(move: move)
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .twDeepLink)) { note in
+            guard let command = note.object as? String, command.hasPrefix("lib:move:") else { return }
+            let name = String(command.dropFirst("lib:move:".count))
+            if let move = MoveRepository.all.first(where: { $0.name == name }) {
+                detail = move
+            }
+        }
     }
+
+    // MARK: - 今日推荐
+
+    private var todayPicksSection: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("今天练什么")
+                        .font(.tw(18, .heavy))
+                        .foregroundStyle(TWColor.ink)
+                    Text("按恢复度、最近训练和手头器械挑的")
+                        .font(.tw(11.5, .medium))
+                        .foregroundStyle(TWColor.ink3)
+                }
+                Spacer(minLength: 0)
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    openPicks()
+                } label: {
+                    Text(store.sessionStart == nil ? "开练" : "加入训练")
+                        .font(.tw(12, .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 8)
+                        .background {
+                            Capsule().fill(LinearGradient(colors: [TWColor.purple, TWColor.violet],
+                                                          startPoint: .leading, endPoint: .trailing))
+                        }
+                }
+                .buttonStyle(.twQuiet)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(picks) { pick in
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            detail = pick.move
+                        } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                MoveFigure(name: pick.move.name, size: 104)
+                                Text(pick.move.name)
+                                    .font(.tw(14, .bold))
+                                    .foregroundStyle(TWColor.ink)
+                                    .lineLimit(1)
+                                Text(pick.reason)
+                                    .font(.tw(11, .medium))
+                                    .foregroundStyle(TWColor.ink3)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                                    .frame(height: 30, alignment: .top)
+                            }
+                            .frame(width: 128, alignment: .leading)
+                            .padding(10)
+                            .twGlass(radius: 18)
+                        }
+                        .buttonStyle(.twQuiet)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        }
+        .padding(14)
+        .twGlass(radius: 22)
+    }
+
+    private func openPicks() {
+        guard !picks.isEmpty else { return }
+        if store.sessionStart == nil {
+            store.startSession(moves: picks.map(\.move.name))
+        } else {
+            for pick in picks { store.addMoveToSession(pick.move.name) }
+        }
+    }
+
+    // MARK: - 搜索与行
 
     private var searchBar: some View {
         HStack(spacing: 9) {
@@ -127,17 +214,17 @@ struct LibPage: View {
         .twGlass(radius: 16, shadow: false)
     }
 
-    private func moveRow(_ m: MoveItem) -> some View {
-        let fav = store.favoriteMoves.contains(m.name)
+    private func moveRow(_ move: MoveItem) -> some View {
+        let favorite = store.favoriteMoves.contains(move.name)
         return HStack(spacing: 11) {
-            MoveFigure(name: m.name, size: 48)
+            MoveFigure(name: move.name, size: 54)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(m.name)
+                Text(move.name)
                     .font(.tw(16, .bold))
                     .foregroundStyle(TWColor.ink)
                     .lineLimit(1)
-                Text("\(m.group) · \(m.equipment) · \(m.level)")
+                Text("\(move.group) · \(move.equipment) · \(move.level)")
                     .font(.tw(12.5, .medium))
                     .foregroundStyle(TWColor.ink3)
                     .lineLimit(1)
@@ -145,18 +232,18 @@ struct LibPage: View {
 
             Spacer(minLength: 0)
 
-            Text(store.prs[m.name] ?? "未记录")
-                .font(.tw(11.5, store.prs[m.name] == nil ? .medium : .semibold))
-                .foregroundStyle(store.prs[m.name] == nil ? TWColor.ink3 : TWColor.ink2)
+            Text(store.prs[move.name] ?? "未记录")
+                .font(.tw(11.5, store.prs[move.name] == nil ? .medium : .semibold))
+                .foregroundStyle(store.prs[move.name] == nil ? TWColor.ink3 : TWColor.ink2)
                 .lineLimit(1)
 
             Button {
                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-                withAnimation(.snappy(duration: 0.2)) { store.toggleFav(m.name) }
+                withAnimation(.snappy(duration: 0.2)) { store.toggleFav(move.name) }
             } label: {
-                Image(systemName: fav ? "heart.fill" : "heart")
+                Image(systemName: favorite ? "heart.fill" : "heart")
                     .font(.tw(18, .semibold))
-                    .foregroundStyle(fav ? TWColor.pink : TWColor.ink3.opacity(0.55))
+                    .foregroundStyle(favorite ? TWColor.pink : TWColor.ink3.opacity(0.55))
                     .frame(width: 36, height: 36)
                     .contentShape(Rectangle())
             }
@@ -168,41 +255,37 @@ struct LibPage: View {
         .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
         .onTapGesture {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            detail = m
-        }
-    }
-
-    private func iconFor(_ g: String) -> String {
-        switch g {
-        case "胸": return "figure.strengthtraining.traditional"
-        case "背": return "figure.rower"
-        case "腿": return "figure.run"
-        case "肩": return "figure.dance"
-        case "手臂": return "figure.boxing"
-        case "核心": return "figure.core.training"
-        default: return "figure.mixed.cardio"
+            detail = move
         }
     }
 }
 
 struct MoveDetailSheet: View {
-    let move: MoveItem
     @EnvironmentObject var store: TWStore
     @Environment(\.dismiss) private var dismiss
+    @State private var move: MoveItem
     @State private var showPR = false
     /// 叠加对比选中的第二个动作，空 = 不对比
     @State private var compareMove: String = ""
 
-    private var fav: Bool {
+    init(move: MoveItem) {
+        _move = State(initialValue: move)
+    }
+
+    private var favorite: Bool {
         store.favoriteMoves.contains(move.name)
+    }
+
+    private var media: MoveMedia? {
+        MoveMediaLibrary.media(for: move.name)
     }
 
     /// 最近练过的其它动作，最多 8 个，拿来叠曲线比
     private var compareCandidates: [String] {
         var seen: [String] = []
-        for s in store.sessions {
-            for r in (s.records ?? []) where r.warmup != true && r.move != move.name && !seen.contains(r.move) {
-                seen.append(r.move)
+        for session in store.sessions {
+            for record in (session.records ?? []) where record.warmup != true && record.move != move.name && !seen.contains(record.move) {
+                seen.append(record.move)
                 if seen.count >= 8 { return seen }
             }
         }
@@ -220,6 +303,8 @@ struct MoveDetailSheet: View {
                         .frame(maxWidth: .infinity)
                         .padding(.top, 8)
 
+                    MoveHero(name: move.name)
+
                     HStack(alignment: .top, spacing: 12) {
                         Text(move.name)
                             .font(.tw(27, .heavy))
@@ -230,9 +315,9 @@ struct MoveDetailSheet: View {
                             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                             withAnimation(.snappy(duration: 0.2)) { store.toggleFav(move.name) }
                         } label: {
-                            Image(systemName: fav ? "heart.fill" : "heart")
+                            Image(systemName: favorite ? "heart.fill" : "heart")
                                 .font(.tw(22, .semibold))
-                                .foregroundStyle(fav ? TWColor.pink : TWColor.ink3)
+                                .foregroundStyle(favorite ? TWColor.pink : TWColor.ink3)
                                 .frame(width: 42, height: 42)
                                 .background {
                                     Circle().fill(TWColor.glass(0.55))
@@ -245,6 +330,10 @@ struct MoveDetailSheet: View {
                         GlassPill(text: move.group, tint: TWColor.purple)
                         GlassPill(text: move.equipment, tint: TWColor.blue)
                         GlassPill(text: move.level, tint: TWColor.amber)
+                    }
+
+                    if let media {
+                        muscleBlock(media)
                     }
 
                     HStack(spacing: 11) {
@@ -321,30 +410,18 @@ struct MoveDetailSheet: View {
                     .padding(16)
                     .twGlass()
 
-                    if !move.alt.isEmpty {
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: "arrow.triangle.2.circlepath")
-                                .font(.tw(15, .semibold))
-                                .foregroundStyle(TWColor.blue)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("替代动作")
-                                    .font(.tw(15, .bold))
-                                    .foregroundStyle(TWColor.ink)
-                                Text(move.alt)
-                                    .font(.tw(14))
-                                    .foregroundStyle(TWColor.ink2)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                        .twGlass()
-                    }
+                    alternativesBlock
 
                     Button {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        if store.sessionStart == nil {
+                            store.startSession(moves: [move.name])
+                        } else {
+                            store.addMoveToSession(move.name)
+                        }
                         dismiss()
                     } label: {
-                        Text("知道了")
+                        Text(store.sessionStart == nil ? "用这个动作开练" : "加入本次训练")
                             .font(.tw(16, .bold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
@@ -353,6 +430,21 @@ struct MoveDetailSheet: View {
                                 RoundedRectangle(cornerRadius: 15, style: .continuous)
                                     .fill(LinearGradient(colors: [TWColor.purple, TWColor.violet],
                                                          startPoint: .topLeading, endPoint: .bottomTrailing))
+                            }
+                    }
+                    .buttonStyle(.twQuiet)
+
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("知道了")
+                            .font(.tw(16, .bold))
+                            .foregroundStyle(TWColor.ink2)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background {
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .fill(TWColor.glass(0.45))
                             }
                     }
                     .buttonStyle(.twQuiet)
@@ -371,7 +463,43 @@ struct MoveDetailSheet: View {
         }
     }
 
-    /// 曲线叠加对比：选一个最近练过的动作，两条线放一张图比涨幅
+    // MARK: - 肌群
+
+    private func muscleBlock(_ media: MoveMedia) -> some View {
+        var tags: [String] = []
+        for muscle in media.primary + media.secondary where !tags.contains(muscle) {
+            tags.append(muscle)
+        }
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                Image(systemName: "figure.strengthtraining.traditional")
+                    .font(.tw(14, .semibold))
+                    .foregroundStyle(TWColor.purple)
+                Text("参与肌群")
+                    .font(.tw(16, .bold))
+                    .foregroundStyle(TWColor.ink)
+                Spacer(minLength: 0)
+                Text("图示：Free Exercise DB")
+                    .font(.tw(9.5, .medium))
+                    .foregroundStyle(TWColor.ink3)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 7) {
+                    ForEach(Array(tags.enumerated()), id: \.offset) { index, muscle in
+                        GlassPill(text: muscle,
+                                  tint: index < media.primary.count ? TWColor.purple : TWColor.blue)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .twGlass(radius: 18)
+    }
+
+    // MARK: - 曲线叠加对比
+
     @ViewBuilder
     private var compareBlock: some View {
         let candidates = compareCandidates
@@ -429,6 +557,8 @@ struct MoveDetailSheet: View {
             }
     }
 
+    // MARK: - 视频与替代动作
+
     private var videoBlock: some View {
         Button {
             let target = move.video.isEmpty ? moveSearchURL(move.name) : move.video
@@ -465,6 +595,61 @@ struct MoveDetailSheet: View {
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(.twQuiet)
+    }
+
+    @ViewBuilder
+    private var alternativesBlock: some View {
+        let alternatives = MoveRepository.alternatives(for: move)
+        if !alternatives.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.tw(14, .semibold))
+                        .foregroundStyle(TWColor.blue)
+                    Text("替代动作")
+                        .font(.tw(16, .bold))
+                        .foregroundStyle(TWColor.ink)
+                    Spacer(minLength: 0)
+                    Text("点一下直接换")
+                        .font(.tw(10.5, .medium))
+                        .foregroundStyle(TWColor.ink3)
+                }
+                ForEach(alternatives) { alternative in
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        withAnimation(.snappy(duration: 0.22)) {
+                            compareMove = ""
+                            move = alternative
+                        }
+                    } label: {
+                        HStack(spacing: 10) {
+                            MoveFigure(name: alternative.name, size: 38)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(alternative.name)
+                                    .font(.tw(14, .bold))
+                                    .foregroundStyle(TWColor.ink)
+                                Text("\(alternative.group) · \(alternative.equipment) · \(alternative.level)")
+                                    .font(.tw(11, .medium))
+                                    .foregroundStyle(TWColor.ink3)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .font(.tw(11, .bold))
+                                .foregroundStyle(TWColor.ink3)
+                        }
+                        .padding(10)
+                        .background {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(TWColor.glass(0.35))
+                        }
+                    }
+                    .buttonStyle(.twQuiet)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .twGlass(radius: 18)
+        }
     }
 
     private func cardBlock(title: String, body: String, tint: Color, icon: String) -> some View {

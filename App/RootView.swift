@@ -124,7 +124,17 @@ struct RootView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 NotificationCenter.default.post(name: .twDeepLink, object: "train:log")
             }
+        case "lib":
+            withAnimation(.snappy(duration: 0.26)) { tab = .lib }
         default:
+            if key.hasPrefix("lib:move:") {
+                let name = String(key.dropFirst("lib:move:".count))
+                withAnimation(.snappy(duration: 0.26)) { tab = .lib }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    NotificationCenter.default.post(name: .twDeepLink, object: "lib:move:\(name)")
+                }
+                return
+            }
             // 未知 host（比如快捷指令回传）不抢导航，留在当前页
             break
         }

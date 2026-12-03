@@ -2187,6 +2187,20 @@ final class TWStore: ObservableObject {
         PhoneLink.shared.pushToWatch()
     }
 
+    /// 从动作库把动作加进当前训练；还没开练就直接开一场。
+    func addMoveToSession(_ name: String) {
+        guard !name.isEmpty else { return }
+        if sessionStart == nil {
+            startSession(moves: [name])
+            return
+        }
+        if !sessionMoves.contains(name) { sessionMoves.append(name) }
+        sessionSkipped.removeAll { $0 == name }
+        TWReminders.sync(moves: sessionMoves.filter { !sessionSkipped.contains($0) })
+        persistSoon()
+        PhoneLink.shared.pushToWatch()
+    }
+
     /// 这次先不练这个动作：从「已安排」里挪进「跳过」，会话仍然继续
     func skipMove(_ name: String) {
         guard !name.isEmpty else { return }
