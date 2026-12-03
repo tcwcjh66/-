@@ -45,8 +45,10 @@ mkdir -p screenshots
 # 用启动参数直达页面：custom URL 在模拟器里会弹「Open in Persist?」，截不进干净的图。
 snap() {
   local out="$1"
+  # 冷启动要先解码图片、恢复数据；4 秒只够看到背景和底栏，等 10 秒再截。
+  sleep 10
   for _ in 1 2 3; do
-    sleep 4
+    sleep 3
     xcrun simctl io "$DEVICE" screenshot "$out" 2>/dev/null || true
     local size
     size=$(stat -f%z "$out" 2>/dev/null || echo 0)
