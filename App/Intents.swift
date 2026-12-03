@@ -481,23 +481,5 @@ struct TWAppShortcuts: AppShortcutsProvider {
             shortTitle: "训练进度",
             systemImageName: "chart.bar.fill"
         )
-        AppShortcut(
-            intent: LogMealIntent(),
-            phrases: [
-                "用\(.applicationName)记一餐",
-                "\(.applicationName)记一餐"
-            ],
-            shortTitle: "记一餐",
-            systemImageName: "fork.knife"
-        )
-        AppShortcut(
-            intent: CaloriesLeftIntent(),
-            phrases: [
-                "\(.applicationName)今天还能吃多少",
-                "\(.applicationName)还剩多少热量"
-            ],
-            shortTitle: "还能吃多少",
-            systemImageName: "flame.fill"
-        )
     }
 }
