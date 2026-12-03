@@ -13,10 +13,14 @@ struct RootView: View {
     /// 应用锁：开启后切后台就上锁，回来先过 Face ID
     @State private var locked = false
     @State private var unlocking = false
+    /// 模拟器视觉验收用：`-twSkipOnboarding` 直接进主界面，不污染用户默认值
+    private var skipsOnboarding: Bool {
+        ProcessInfo.processInfo.arguments.contains("-twSkipOnboarding")
+    }
 
     var body: some View {
         Group {
-            if onboarded {
+            if onboarded || skipsOnboarding {
                 content
             } else {
                 OnboardingView {

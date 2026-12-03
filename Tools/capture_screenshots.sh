@@ -11,7 +11,7 @@ fi
 echo "simulator udid: $DEVICE"
 
 xcodebuild -project TianCaiWei.xcodeproj \
-  -target TianCaiWei \
+  -scheme TianCaiWei \
   -sdk iphonesimulator \
   -configuration Debug \
   -destination "platform=iOS Simulator,id=$DEVICE" \
@@ -21,7 +21,10 @@ xcodebuild -project TianCaiWei.xcodeproj \
   CODE_SIGN_IDENTITY="" \
   build 2>&1 | tee sim-build.log | tail -40
 
-APP=$(find out-sim -type d -name 'TianCaiWei.app' | head -1)
+APP="out-sim/Build/Products/Debug-iphonesimulator/TianCaiWei.app"
+if [ ! -d "$APP" ]; then
+  APP=$(find out-sim -type d -name 'TianCaiWei.app' | head -1)
+fi
 if [ -z "${APP:-}" ]; then
   echo "::warning::模拟器构建产物没找到"
   exit 1
@@ -32,10 +35,14 @@ xcrun simctl boot "$DEVICE" 2>/dev/null || true
 xcrun simctl bootstatus "$DEVICE" -b
 xcrun simctl install "$DEVICE" "$APP"
 
-# 跳过引导，直接进入主界面；启动参数和 defaults 双保险
-xcrun simctl spawn "$DEVICE" defaults write com.tiancaiwei.app tw.onboarded.v3 -bool true 2>/dev/null || true
-xcrun simctl launch "$DEVICE" com.tiancaiwei.app -tw.onboarded.v3 YES >/dev/null
+# 跳过引导，直接进入主界面；RootView 识别 -twSkipOnboarding
+xcrun simctl launch "$DEVICE" com.tiancaiwei.app -twSkipOnboarding >/dev/null
 sleep 4
+
+# 状态栏统一成 9:41，截图看起来像成品而不是随机时间
+xcrun simctl status_bar "$DEVICE" override \
+  --time "9:41" --batteryState charged --batteryLevel 100 \
+  --wifiBars 3 --cellularBars 4 2>/dev/null || true
 
 mkdir -p screenshots
 xcrun simctl io "$DEVICE" screenshot screenshots/01-home.png

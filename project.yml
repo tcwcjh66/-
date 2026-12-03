@@ -154,6 +154,12 @@ targets:
         CODE_SIGNING_ALLOWED: "NO"
 
 schemes:
+  TianCaiWei:
+    build:
+      targets:
+        TianCaiWei: all
+    run:
+      config: Debug
   TianCaiWeiTests:
     build:
       targets:
