@@ -28,7 +28,7 @@ targets:
       - path: App
       - path: Shared
     dependencies:
-      - target: TianCaiWeiWatch
+      # 手表包由 CI 单独编译后手动放进 Watch/，主 App 不再把 watchOS 源码拖进 iOS 编译
       - target: TianCaiWeiWidget
     info:
       path: App/Info.plist
