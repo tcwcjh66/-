@@ -116,7 +116,7 @@ jobs:
           ls -la "$W" || (echo "no watch bundle" && exit 1)
           /usr/libexec/PlistBuddy -c "Print :WKCompanionAppBundleIdentifier" "$W/Info.plist"
           # 图标是手表桌面能不能看的前提，缺了当场失败，别到手机上才发现是灰方块
-          if [ ! -d "$W/Assets.car" ] && [ ! -f "$W/AppIcon.png" ]; then
+          if [ ! -f "$W/Assets.car" ] && [ ! -f "$W/AppIcon.png" ]; then
             echo "::error::手表 bundle 里没有 Assets.car，图标没编进去"
             ls -la "$W"
             exit 1
