@@ -42,7 +42,7 @@ final class TWComplicationDataSource: NSObject, CLKComplicationDataSource {
         case .graphicRectangular:
             template = CLKComplicationTemplateGraphicRectangularStandardBody(
                 headerTextProvider: CLKSimpleTextProvider(text: link.localActive ? "独立训练" : "Persist"),
-                line1TextProvider: CLKSimpleTextProvider(text: "\(line1) · \(line2)"))
+                body1TextProvider: CLKSimpleTextProvider(text: "\(line1) · \(line2)"))
         default:
             template = nil
         }
