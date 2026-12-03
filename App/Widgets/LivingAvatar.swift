@@ -16,6 +16,8 @@ struct LivingAvatar: View {
     var boxWidth: CGFloat? = nil
     /// 外层给的高度。睡眠态首页只给 252，这里不能写死 322，否则底边会被卡片切掉
     var boxHeight: CGFloat? = nil
+    /// 竖版立绘自身的高度。首页紧凑卡会传更小的值，默认仍是 286。
+    var artHeight: CGFloat? = nil
 
     @StateObject private var gyro = Gyro3D()
     /// 屏幕刷新能力：ProMotion（≥100Hz）与 60Hz 屏的拖影权重不同
@@ -31,9 +33,11 @@ struct LivingAvatar: View {
     /// 睡眠态是横版构图（侧卧），按宽度适配；其余竖版按高度适配
     private var isWide: Bool { asset.hasSuffix("sleep") }
     private var artW: CGFloat? { isWide ? (boxWidth ?? 348) : nil }
-    private var artH: CGFloat? { isWide ? nil : 286 }
+    private var artH: CGFloat? { isWide ? nil : (artHeight ?? 286) }
     /// 横版躺姿整体压到地面附近
     private var baseY: CGFloat { isWide ? 26 : 8 }
+    /// 落影位置跟着外层高度走，紧凑卡里不会掉出卡片
+    private var groundY: CGFloat { isWide ? 26 : (boxHeight ?? 322) * 0.435 }
 
     /// 按时段给光晕换色温：清晨偏暖、白天偏紫、黄昏偏橙、夜里偏冷
     private var lightTint: Color {
@@ -90,7 +94,7 @@ struct LivingAvatar: View {
                 .fill(Color(red: 0.34, green: 0.27, blue: 0.50).opacity(0.14))
                 .frame(width: isWide ? 236 : 132 - 7 * breath, height: isWide ? 24 : 17 + 1.5 * breath)
                 .blur(radius: 9)
-                .offset(x: -tx * 6, y: 140 + c.sink)
+                .offset(x: -tx * 6, y: groundY + c.sink)
 
             // 第 1 层：背衬厚度影 —— 与主图反向偏移，倾斜时露出"厚度"
             Image(asset)

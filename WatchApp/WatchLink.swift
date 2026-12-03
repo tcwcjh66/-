@@ -1,5 +1,7 @@
 import Foundation
 import WatchConnectivity
+import ClockKit
+import WatchKit
 
 /// 手表侧：接收手机推来的心率，回传自己的步数。不依赖 HealthKit。
 final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
@@ -18,11 +20,75 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published var activated = false
     @Published var reachable = false
 
+    // 手表本地独立训练：不依赖手机也能开练、记组、计时
+    @Published var localActive = false
+    @Published var localSets = 0
+    @Published var localStartedAt: Date?
+    @Published var localRestEnd: Date?
+    @Published var localMove = ""
+    private var localSessionID = ""
+
     override init() {
         super.init()
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
+    }
+
+    // MARK: - 手表独立训练
+
+    func startLocal(move: String = "") {
+        localActive = true
+        localSets = 0
+        localStartedAt = Date()
+        localRestEnd = nil
+        localMove = move.isEmpty ? (picks.first ?? "自由训练") : move
+        localSessionID = UUID().uuidString
+        WKInterfaceDevice.current().play(.click)
+        refreshComplications()
+    }
+
+    func addLocalSet() {
+        guard localActive else { return }
+        localSets += 1
+        localRestEnd = Date().addingTimeInterval(60)
+        WKInterfaceDevice.current().play(.success)
+        refreshComplications()
+    }
+
+    func endLocal() {
+        guard localActive else { return }
+        let minutes = max(1, Int(Date().timeIntervalSince(localStartedAt ?? Date()) / 60))
+        let payload: [String: Any] = [
+            "watchSessionEnd": [
+                "id": localSessionID,
+                "sets": localSets,
+                "minutes": minutes,
+                "moves": localMove.isEmpty ? [] : [localMove],
+                "start": (localStartedAt ?? Date()).timeIntervalSince1970
+            ]
+        ]
+        let wc = WCSession.default
+        if wc.activationState == .activated {
+            if wc.isReachable {
+                wc.sendMessage(payload, replyHandler: nil) { _ in }
+            }
+            try? wc.updateApplicationContext(payload)
+        }
+        localActive = false
+        localRestEnd = nil
+        localMove = ""
+        refreshComplications()
+        WKInterfaceDevice.current().play(.success)
+    }
+
+    func refreshComplications() {
+        #if os(watchOS)
+        let server = CLKComplicationServer.sharedInstance()
+        for c in server.activeComplications ?? [] {
+            server.reloadTimeline(for: c)
+        }
+        #endif
     }
 
     /// 训练中抬手点一下，手机补记一组
@@ -100,7 +166,13 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
             if let v = d["active"] as? Int { self.active = v > 0 }
             if let v = d["water"] as? Int { self.water = v }
             if let v = d["waterTarget"] as? Int { self.waterTarget = v }
-            if let v = d["picks"] as? [String] { self.picks = v }
+            if let v = d["picks"] as? [String] {
+                self.picks = v
+                if self.localMove.isEmpty, self.localActive, let first = v.first { self.localMove = first }
+            }
+            if let active = d["active"] as? Int, active == 0, self.localActive == false {
+                self.localSets = 0
+            }
         }
     }
 }

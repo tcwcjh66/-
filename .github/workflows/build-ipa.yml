@@ -64,6 +64,18 @@ jobs:
             -destination "platform=iOS Simulator,name=$DEVICE" \
             2>&1 | tee test.log | tail -50
 
+      - name: Run UI test
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices available | awk -F'(' '/iPhone/ {print $1}' | head -1 | sed 's/^ *//;s/ *$//')
+          echo "simulator: [$DEVICE]"
+          xcodebuild test -project TianCaiWei.xcodeproj \
+            -scheme TianCaiWei \
+            -destination "platform=iOS Simulator,name=$DEVICE" \
+            -only-testing:TianCaiWeiUITests \
+            2>&1 | tee ui-test.log | tail -60
+
       # 手表 App 必须先编：主 App 的 Embed Watch Content 阶段要找
       # $(BUILT_PRODUCTS_DIR)/TianCaiWeiWatch.app，文件不在就直接报错。
       # 先单独编 watchos，再把产物摆进 iphoneos 的产品目录，让原生嵌入阶段自己搬——
@@ -76,7 +88,7 @@ jobs:
             -sdk watchos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.74 \
+            MARKETING_VERSION=3.75 \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -102,7 +114,7 @@ jobs:
             -sdk iphoneos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.74 \
+            MARKETING_VERSION=3.75 \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -170,6 +182,7 @@ jobs:
             build.log
             watch.log
             test.log
+            ui-test.log
             sim-build.log
           if-no-files-found: ignore
           retention-days: 7

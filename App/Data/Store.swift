@@ -487,8 +487,27 @@ final class TWStore: ObservableObject {
     @Published var sessionWarmupSets: Int = 0
     @Published var logs: [DayLog] = []
 
-    // 收藏
-    @Published var favoriteMoves: [String] = []
+    // 收藏 / PR：底层一律存稳定 code，界面继续按中文名读写。
+    // 这样以后动作改名、换图、甚至换语言，收藏和纪录都还能对上。
+    @Published private(set) var favoriteCodes: [String] = []
+    @Published private(set) var prsByCode: [String: String] = [:]
+    @Published private(set) var prBestByCode: [String: Double] = [:]
+
+    /// 收藏动作的中文名（按收藏顺序）
+    var favoriteMoves: [String] { favoriteCodes.map { moveName(forCode: $0) } }
+    /// 动作名 → PR 文案；只读视图，写入走 setPR / clearPR
+    var prs: [String: String] {
+        var out: [String: String] = [:]
+        for (code, text) in prsByCode { out[moveName(forCode: code)] = text }
+        return out
+    }
+    /// 动作名 → 历史最好 e1RM；只读视图，写入走 notePR
+    var prBest: [String: Double] {
+        var out: [String: Double] = [:]
+        for (code, kg) in prBestByCode { out[moveName(forCode: code)] = kg }
+        return out
+    }
+
     /// 「少推荐这个」：推荐算法会跳过，不影响动作库展示和手动开练。
     @Published var hiddenMoves: [String] = []
 
@@ -518,10 +537,6 @@ final class TWStore: ObservableObject {
     @Published var planPick: Int = 0
     @Published var dayPick: Int = 0
 
-    /// 动作名 → 自己的最好成绩，如 "70kg × 5"
-    @Published var prs: [String: String] = [:]
-    /// 每个动作的历史最好 e1RM，用来判断这组是不是破纪录
-    @Published var prBest: [String: Double] = [:]
     /// 破纪录时弹一下的文案，几秒后自己消失
     @Published var prBurst: String?
     /// 上次没结算的训练，重进 App 时提示接上
@@ -580,6 +595,7 @@ final class TWStore: ObservableObject {
 
     private enum Key {
         static let prBest = "tw.prBest.v1"
+        static let prBestByCode = "tw.prBestByCode.v1"
         static let gear = "tw.gear.v1"
         static let lock = "tw.lock.v1"
         static let weekdays = "tw.trainWeekdays.v1"
@@ -602,6 +618,7 @@ final class TWStore: ObservableObject {
         static let moveK = "tw.moveK.v2"
         static let stand = "tw.stand.v2"
         static let fav = "tw.fav.v2"
+        static let favoriteCodes = "tw.favoriteCodes.v1"
         static let hiddenMoves = "tw.hiddenMoves.v1"
         static let weight = "tw.weight.v2"
         static let height = "tw.height.v2"
@@ -628,6 +645,7 @@ final class TWStore: ObservableObject {
         static let planpick = "tw.planpick.v2"
         static let daypick = "tw.daypick.v2"
         static let prs = "tw.prs.v2"
+        static let prsByCode = "tw.prsByCode.v1"
         static let sleeps = "tw.sleeps.v2"
         static let wsleep = "tw.wsleep.v2"
         static let wdeep = "tw.wdeep.v2"
@@ -842,12 +860,28 @@ final class TWStore: ObservableObject {
     }
 
     func toggleFav(_ name: String) {
-        if favoriteMoves.contains(name) {
-            favoriteMoves.removeAll { $0 == name }
+        let code = moveCode(forName: name)
+        if favoriteCodes.contains(code) {
+            favoriteCodes.removeAll { $0 == code }
         } else {
-            favoriteMoves.insert(name, at: 0)
+            favoriteCodes.insert(code, at: 0)
         }
         persistSoon()
+    }
+
+    /// 稳定 code ↔ 中文名。动作库里没有的旧名字用 "name:" 前缀兜底，不丢数据。
+    func moveCode(forName name: String) -> String {
+        if name.hasPrefix("name:") { return name }
+        return MoveMediaLibrary.code(for: name)
+            ?? allMoves.first(where: { $0.name == name })?.code
+            ?? "name:\(name)"
+    }
+
+    func moveName(forCode code: String) -> String {
+        if code.hasPrefix("name:") { return String(code.dropFirst(5)) }
+        return MoveMediaLibrary.name(forCode: code)
+            ?? allMoves.first(where: { $0.code == code })?.name
+            ?? code
     }
 
     func isHiddenMove(_ name: String) -> Bool { hiddenMoves.contains(name) }
@@ -1013,12 +1047,12 @@ final class TWStore: ObservableObject {
         } else {
             text = String(format: "%.1fkg × %d", weight, reps)
         }
-        prs[name] = text
+        prsByCode[moveCode(forName: name)] = text
         persistSoon()
     }
 
     func clearPR(_ name: String) {
-        prs.removeValue(forKey: name)
+        prsByCode.removeValue(forKey: moveCode(forName: name))
         persistSoon()
     }
 
@@ -1074,8 +1108,9 @@ final class TWStore: ObservableObject {
     func notePR(move: String, weight: Double, reps: Int) {
         guard weight > 0, reps > 0, reps <= 30, !move.isEmpty else { return }
         let est = TWStore.e1rm(weight, reps)
-        if est > (prBest[move] ?? 0) + 0.01 {
-            prBest[move] = est
+        let code = moveCode(forName: move)
+        if est > (prBestByCode[code] ?? 0) + 0.01 {
+            prBestByCode[code] = est
             setPR(move, weight: weight, reps: reps)
             prBurst = "\(move) 破了 · \(Int(est))kg 估算 1RM"
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
@@ -1726,6 +1761,9 @@ final class TWStore: ObservableObject {
         root["hipCM"] = hipCM
         root["weightGoal"] = weightGoal
         root["favoriteMoves"] = favoriteMoves
+        root["favoriteCodes"] = favoriteCodes
+        root["prsByCode"] = prsByCode
+        root["prBestByCode"] = prBestByCode
         root["hiddenMoves"] = hiddenMoves
 
         if let data = try? JSONEncoder().encode(meals),
@@ -1813,7 +1851,17 @@ final class TWStore: ObservableObject {
         if let v = dbl("thighCM") { thighCM = v }
         if let v = dbl("hipCM") { hipCM = v }
         if let v = dbl("weightGoal") { weightGoal = v }
-        if let v = root["favoriteMoves"] as? [String] { favoriteMoves = v }
+        if let v = root["favoriteCodes"] as? [String] {
+            favoriteCodes = v
+        } else if let v = root["favoriteMoves"] as? [String] {
+            favoriteCodes = v.map { moveCode(forName: $0) }
+        }
+        if let v = root["prsByCode"] as? [String: String] {
+            prsByCode = v
+        }
+        if let v = root["prBestByCode"] as? [String: Double] {
+            prBestByCode = v
+        }
         if let v = root["hiddenMoves"] as? [String] { hiddenMoves = v }
 
         if let v = dec("meals", [MealEntry].self) { meals = v; restored += v.count }
@@ -1865,7 +1913,7 @@ final class TWStore: ObservableObject {
         dietTarget = 2200
         proteinGoal = 120
         logs = []
-        favoriteMoves = []
+        favoriteCodes = []
         hiddenMoves = []
         bodyWeight = 0
         heightCM = 0
@@ -1884,7 +1932,8 @@ final class TWStore: ObservableObject {
         customFoods = []
         planPick = 0
         dayPick = 0
-        prs = [:]
+        prsByCode = [:]
+        prBestByCode = [:]
         sleepLogs = []
         watchSleepMin = 0
         watchDeepMin = 0
@@ -1928,6 +1977,20 @@ final class TWStore: ObservableObject {
         }
         if copy.days.isEmpty { copy.days = [CustomDay(title: "第 1 天")] }
         customPlans.append(copy)
+        let newIndex = planTemplates.count + customPlans.count - 1
+        planPick = newIndex
+        dayPick = 0
+        persist()
+        return newIndex
+    }
+
+    /// 智能生成的方案直接追加并启用，用户仍可在编辑器里改。
+    @discardableResult
+    func addGeneratedPlan(_ plan: CustomPlan) -> Int {
+        var clean = plan
+        clean.name = clean.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if clean.name.isEmpty { clean.name = "智能方案" }
+        customPlans.append(clean)
         let newIndex = planTemplates.count + customPlans.count - 1
         planPick = newIndex
         dayPick = 0
@@ -2336,6 +2399,38 @@ final class TWStore: ObservableObject {
         return added
     }
 
+    /// 手表独立训练结束回传：没有逐组明细，只记一场摘要。
+    /// 用 session id 去重，sendMessage 和 applicationContext 双通道不会写成两条。
+    func importWatchSession(id: String, sets: Int, minutes: Int, moves: [String], start: Date) {
+        guard !id.isEmpty, sets > 0 else { return }
+        var seen = d.stringArray(forKey: "tw.watchSessions.v1") ?? []
+        guard !seen.contains(id) else { return }
+        seen.append(id)
+        if seen.count > 60 { seen.removeFirst(seen.count - 60) }
+        d.set(seen, forKey: "tw.watchSessions.v1")
+
+        let cleanMoves = moves.filter { !$0.isEmpty }
+        let entry = SessionLog(
+            date: DateFormatter.twDay.string(from: Date()),
+            plan: "手表独立",
+            day: "独立训练",
+            moves: max(1, cleanMoves.count),
+            sets: sets,
+            minutes: max(1, minutes),
+            moveNames: cleanMoves.isEmpty ? nil : cleanMoves,
+            tonnage: nil,
+            records: nil,
+            plannedSets: nil,
+            note: "Apple Watch 独立训练回传，只有组数摘要"
+        )
+        sessions.insert(entry, at: 0)
+        if sessions.count > 90 { sessions.removeLast(sessions.count - 90) }
+        mood = "win"
+        upsertToday()
+        persistSoon()
+        TWLog.add("watch", "手表独立训练 \(sets) 组已并入")
+    }
+
     /// 某个动作最近一次练到的重量/次数。没有明细的老记录会跳过。
     /// 热身组不算「上次成绩」，否则渐进建议会拿热身的轻重量当基准。
     func lastRecord(move: String) -> SetRecord? {
@@ -2644,6 +2739,7 @@ final class TWStore: ObservableObject {
             d.set(v, forKey: Key.logs)
         }
         d.set(favoriteMoves, forKey: Key.fav)
+        d.set(favoriteCodes, forKey: Key.favoriteCodes)
         d.set(hiddenMoves, forKey: Key.hiddenMoves)
 
         d.set(dietTarget, forKey: Key.dt)
@@ -2691,11 +2787,11 @@ final class TWStore: ObservableObject {
         }
         d.set(planPick, forKey: Key.planpick)
         d.set(dayPick, forKey: Key.daypick)
-        if let v = try? JSONEncoder().encode(prs) {
-            d.set(v, forKey: Key.prs)
+        if let v = try? JSONEncoder().encode(prsByCode) {
+            d.set(v, forKey: Key.prsByCode)
         }
-        if let v = try? JSONEncoder().encode(prBest) {
-            d.set(v, forKey: Key.prBest)
+        if let v = try? JSONEncoder().encode(prBestByCode) {
+            d.set(v, forKey: Key.prBestByCode)
         }
         d.set(Array(ownedGear), forKey: Key.gear)
         d.set(lockEnabled, forKey: Key.lock)
@@ -2716,6 +2812,8 @@ final class TWStore: ObservableObject {
         if let v = try? JSONEncoder().encode(progressPhotos) {
             d.set(v, forKey: "tw.progressPhotos.v1")
         }
+
+        WidgetBridge.refresh(store: self)
 
         // 每天顺手落一份完整 JSON 到 Documents/twbackup/，plist 坏了还能从这捡回来
         TWBackup.maybeAutoBackup(build: { [weak self] in self?.exportJSON() ?? "{}" }) { [weak self] err in
@@ -2770,7 +2868,8 @@ final class TWStore: ObservableObject {
            let decoded = try? JSONDecoder().decode([DayLog].self, from: v) {
             logs = decoded
         }
-        favoriteMoves = d.stringArray(forKey: Key.fav) ?? []
+        favoriteCodes = d.stringArray(forKey: Key.favoriteCodes)
+            ?? (d.stringArray(forKey: Key.fav) ?? []).map { moveCode(forName: $0) }
         hiddenMoves = d.stringArray(forKey: Key.hiddenMoves) ?? []
 
         bodyWeight = d.double(forKey: Key.weight)
@@ -2802,13 +2901,19 @@ final class TWStore: ObservableObject {
         }
         planPick = d.integer(forKey: Key.planpick)
         dayPick = d.integer(forKey: Key.daypick)
-        if let v = d.data(forKey: Key.prs),
+        if let v = d.data(forKey: Key.prsByCode),
            let decoded = try? JSONDecoder().decode([String: String].self, from: v) {
-            prs = decoded
+            prsByCode = decoded
+        } else if let v = d.data(forKey: Key.prs),
+                  let decoded = try? JSONDecoder().decode([String: String].self, from: v) {
+            prsByCode = Dictionary(uniqueKeysWithValues: decoded.map { (moveCode(forName: $0.key), $0.value) })
         }
-        if let v = d.data(forKey: Key.prBest),
+        if let v = d.data(forKey: Key.prBestByCode),
            let decoded = try? JSONDecoder().decode([String: Double].self, from: v) {
-            prBest = decoded
+            prBestByCode = decoded
+        } else if let v = d.data(forKey: Key.prBest),
+                  let decoded = try? JSONDecoder().decode([String: Double].self, from: v) {
+            prBestByCode = Dictionary(uniqueKeysWithValues: decoded.map { (moveCode(forName: $0.key), $0.value) })
         }
         if let arr = d.array(forKey: Key.gear) as? [String], !arr.isEmpty {
             ownedGear = Set(arr)
@@ -2862,15 +2967,15 @@ final class TWStore: ObservableObject {
             }
             if changed { sessions[i].records = recs }
         }
-        let canonicalFavorites = favoriteMoves.map { name in
-            MoveMediaLibrary.name(forCode: name) ?? name
+        if favoriteCodes.isEmpty, !favoriteMoves.isEmpty {
+            favoriteCodes = favoriteMoves.map { moveCode(forName: $0) }
         }
-        if canonicalFavorites != favoriteMoves { favoriteMoves = canonicalFavorites }
-        var newPRs: [String: String] = [:]
-        for (key, value) in prs {
-            newPRs[MoveMediaLibrary.name(forCode: key) ?? key] = value
+        if prsByCode.isEmpty, !prs.isEmpty {
+            prsByCode = Dictionary(uniqueKeysWithValues: prs.map { (moveCode(forName: $0.key), $0.value) })
         }
-        if newPRs != prs { prs = newPRs }
+        if prBestByCode.isEmpty, !prBest.isEmpty {
+            prBestByCode = Dictionary(uniqueKeysWithValues: prBest.map { (moveCode(forName: $0.key), $0.value) })
+        }
     }
 
     /// 大数组的后台加载：先试分文件，没有再读 UserDefaults 老位置，读到就顺手迁过去。

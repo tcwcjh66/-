@@ -69,20 +69,23 @@ struct FourRings: View {
     var exercise: Double
     var stand: Double
     var hrv: Double
+    /// 首页紧凑卡会传 122；默认仍是原来的 176，其他页面不受影响。
+    var size: CGFloat = 176
 
     var body: some View {
+        let line = max(5, size * 0.0625)
         ZStack {
             // 由外到内逐环落位，像手表上刚填满的样子
-            ProgressRing(value: move, lineWidth: 11,
-                         colors: [TWColor.purple, TWColor.violet], size: 176)
-            ProgressRing(value: exercise, lineWidth: 11,
-                         colors: [TWColor.pink, TWColor.coral], size: 146, delay: 0.06)
-            ProgressRing(value: stand, lineWidth: 11,
-                         colors: [TWColor.mint, TWColor.mintSoft], size: 116, delay: 0.12)
-            ProgressRing(value: hrv, lineWidth: 11,
-                         colors: [TWColor.amber, Color(red: 1.0, green: 0.86, blue: 0.48)], size: 86, delay: 0.18)
+            ProgressRing(value: move, lineWidth: line,
+                         colors: [TWColor.purple, TWColor.violet], size: size)
+            ProgressRing(value: exercise, lineWidth: line,
+                         colors: [TWColor.pink, TWColor.coral], size: size * 0.83, delay: 0.06)
+            ProgressRing(value: stand, lineWidth: line,
+                         colors: [TWColor.mint, TWColor.mintSoft], size: size * 0.66, delay: 0.12)
+            ProgressRing(value: hrv, lineWidth: line,
+                         colors: [TWColor.amber, Color(red: 1.0, green: 0.86, blue: 0.48)], size: size * 0.49, delay: 0.18)
         }
-        .frame(width: 176, height: 176)
+        .frame(width: size, height: size)
     }
 }
 

@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import Combine
+import SafariServices
 
 struct LibPage: View {
     @EnvironmentObject var store: TWStore
@@ -308,6 +309,7 @@ struct MoveDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var move: MoveItem
     @State private var showPR = false
+    @State private var videoLink: VideoLink?
     /// 叠加对比选中的第二个动作，空 = 不对比
     @State private var compareMove: String = ""
 
@@ -498,6 +500,7 @@ struct MoveDetailSheet: View {
                 .padding(.horizontal, 18)
             }
         }
+        .accessibilityIdentifier("moveDetailSheet")
         .sheet(isPresented: $showPR) {
             PRSheet(moveName: move.name,
                     current: store.prs[move.name]) { weight, reps in
@@ -505,6 +508,10 @@ struct MoveDetailSheet: View {
             }
             .presentationDetents([.height(330)])
             .presentationCornerRadius(26)
+        }
+        .sheet(item: $videoLink) { link in
+            SafariSheet(url: link.url)
+                .ignoresSafeArea()
         }
     }
 
@@ -658,7 +665,7 @@ struct MoveDetailSheet: View {
         Button {
             let target = move.video.isEmpty ? moveSearchURL(move.name) : move.video
             if let url = URL(string: target) {
-                UIApplication.shared.open(url)
+                videoLink = VideoLink(url: url)
             }
         } label: {
             HStack(spacing: 12) {
@@ -675,15 +682,15 @@ struct MoveDetailSheet: View {
                     Text(move.video.isEmpty ? "看教学视频" : "看精讲视频")
                         .font(.tw(16, .bold))
                         .foregroundStyle(TWColor.ink)
-                    Text(move.video.isEmpty ? "在抖音搜这个动作的标准示范" : "已收录专业教学，点开直接看")
+                    Text(move.video.isEmpty ? "App 内打开抖音网页，搜标准示范" : "App 内直接看，不用跳出去")
                         .font(.tw(12.5, .medium))
                         .foregroundStyle(TWColor.ink3)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right")
+                Image(systemName: "play.rectangle")
                     .font(.tw(12, .bold))
-                    .foregroundStyle(TWColor.ink3)
+                    .foregroundStyle(TWColor.purple)
             }
             .padding(14)
             .twGlass()

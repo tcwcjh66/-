@@ -32,6 +32,7 @@ struct FlowPage: View {
     @State private var showSwitchConfirm = false
     @State private var showPlanEditor = false
     @State private var editPlanIndex: Int?
+    @State private var showSmartPlan = false
     @State private var showRestSet = false
     /// 本次训练替换过的动作：key 是计划里的原名，value 是实际练的动作。
     /// 只影响这次训练，不动计划模板。
@@ -225,6 +226,10 @@ struct FlowPage: View {
             PlanEditorSheet(editIndex: editPlanIndex)
                 .environmentObject(store)
         }
+        .sheet(isPresented: $showSmartPlan) {
+            SmartPlanSheet()
+                .environmentObject(store)
+        }
         .sheet(isPresented: $showRestSet) {
             RestSettingSheet(move: activeMove)
                 .environmentObject(store)
@@ -336,7 +341,15 @@ struct FlowPage: View {
                 editPlanIndex = nil
                 showPlanEditor = true
             } label: {
-                toolChip("自定义方案", icon: "plus.circle.fill", active: false)
+                toolChip("自定义", icon: "plus.circle.fill", active: false)
+            }
+            .buttonStyle(.twQuiet)
+
+            Button {
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                showSmartPlan = true
+            } label: {
+                toolChip("智能计划", icon: "wand.and.stars", active: true)
             }
             .buttonStyle(.twQuiet)
 

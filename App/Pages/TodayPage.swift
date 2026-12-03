@@ -42,10 +42,16 @@ struct TodayPage: View {
                     .padding(.bottom, 10)
             }
             VStack(spacing: 12) {
-                // 立绘 + 四环 = 一张「今天状态」卡
+                // 立绘 + 四环并排，压成一张紧凑的「今天状态」卡
                 VStack(spacing: 0) {
-                    heroDial
-                    ringsCard
+                    HStack(alignment: .center, spacing: 8) {
+                        heroDial
+                        ringsCard
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.top, 6)
+                    .padding(.bottom, 4)
+
                     recoveryBar
                 }
                 .twGlass(radius: 24)
@@ -333,22 +339,22 @@ struct TodayPage: View {
     }
 
     private var heroDial: some View {
-        GeometryReader { geo in
-            let isSleep = store.avatarAsset.hasSuffix("sleep")
-            let h: CGFloat = isSleep ? 252 : 322
-            // 两边各留 12pt，别让它贴着卡片边；横版按宽度换算出来的高度正好落在 h 里
-            let w = max(180, geo.size.width - 24)
+        let isSleep = store.avatarAsset.hasSuffix("sleep")
+        let h: CGFloat = isSleep ? 186 : 230
+        return GeometryReader { geo in
+            let w = max(116, geo.size.width - 6)
             ZStack {
                 LivingAvatar(asset: store.avatarAsset, mood: store.mood,
                              hour: Calendar.current.component(.hour, from: Date()),
                              boxWidth: w,
-                             boxHeight: h)
+                             boxHeight: h,
+                             artHeight: h)
                     .id(store.avatarAsset)
                     .transition(.opacity)
             }
             .frame(width: geo.size.width, height: h)
         }
-        .frame(height: store.avatarAsset.hasSuffix("sleep") ? 252 : 322)
+        .frame(width: 146, height: h)
         .animation(.easeInOut(duration: 0.42), value: store.avatarAsset)
     }
 
@@ -386,28 +392,31 @@ struct TodayPage: View {
     }
 
     private var ringsCard: some View {
-        HStack(spacing: 16) {
+        VStack(spacing: 8) {
             FourRings(
                 move: store.ringMove,
                 exercise: store.ringExercise,
                 stand: store.ringStand,
-                hrv: store.ringHrv
+                hrv: store.ringHrv,
+                size: 122
             )
-            .frame(width: 168, height: 168)
 
-            VStack(alignment: .leading, spacing: 11) {
-                ringRow(color: TWColor.purple, label: "活动", value: "\(Int(store.moveKcal))",
-                        unit: "/\(Int(store.moveTarget))kcal")
-                ringRow(color: TWColor.pink, label: "锻炼", value: "\(Int(store.exerciseMin))",
-                        unit: "/\(Int(store.exerciseTarget))分")
-                ringRow(color: TWColor.mint, label: "站立", value: "\(Int(store.standHours))",
-                        unit: "/\(Int(store.standTarget))时")
-                ringRow(color: TWColor.amber, label: "HRV", value: "\(store.hrv)", unit: "ms")
+            Grid(horizontalSpacing: 8, verticalSpacing: 6) {
+                GridRow {
+                    ringMetric(color: TWColor.purple, label: "活动 · kcal",
+                               value: "\(Int(store.moveKcal))", unit: "/\(Int(store.moveTarget))")
+                    ringMetric(color: TWColor.pink, label: "锻炼 · 分",
+                               value: "\(Int(store.exerciseMin))", unit: "/\(Int(store.exerciseTarget))")
+                }
+                GridRow {
+                    ringMetric(color: TWColor.mint, label: "站立 · 时",
+                               value: "\(Int(store.standHours))", unit: "/\(Int(store.standTarget))")
+                    ringMetric(color: TWColor.amber, label: "HRV · ms",
+                               value: "\(store.hrv)", unit: "")
+                }
             }
-            Spacer(minLength: 0)
         }
-        .padding(.vertical, 16)
-        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
         .onTapGesture {
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -416,6 +425,37 @@ struct TodayPage: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("四环：活动 \(Int(store.moveKcal)) 千卡，目标 \(Int(store.moveTarget)) 千卡；锻炼 \(Int(store.exerciseMin)) 分钟，目标 \(Int(store.exerciseTarget)) 分钟；站立 \(Int(store.standHours)) 小时，目标 \(Int(store.standTarget)) 小时；HRV \(store.hrv) 毫秒")
         .accessibilityHint("轻点查看每一项怎么算出来的")
+    }
+
+    /// 紧凑版指标：两列四行，避免把首页第一张卡撑成两屏
+    private func ringMetric(color: Color, label: String, value: String, unit: String) -> some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(color)
+                .frame(width: 6, height: 6)
+                .shadow(color: color.opacity(0.45), radius: 2)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label)
+                    .font(.tw(9.5, .semibold))
+                    .foregroundStyle(TWColor.ink3)
+                    .lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 1) {
+                    Text(value)
+                        .font(.tw(14, .heavy))
+                        .foregroundStyle(TWColor.ink)
+                        .monospacedDigit()
+                    if !unit.isEmpty {
+                        Text(unit)
+                            .font(.tw(8.5, .medium))
+                            .foregroundStyle(TWColor.ink3)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func ringRow(color: Color, label: String, value: String, unit: String) -> some View {

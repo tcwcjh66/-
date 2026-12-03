@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import Photos
 
-/// 动作图鉴长图：收藏版 / PR 版，最多 8 个动作，直接存相册或分享。
+/// 动作图鉴长图：收藏版 / PR 版 / 月度总结 / 单动作 PR 卡，直接存相册或分享。
 struct MovePosterSheet: View {
     @EnvironmentObject var store: TWStore
     @Environment(\.dismiss) private var dismiss
@@ -17,8 +17,10 @@ struct MovePosterSheet: View {
             ScrollView {
                 VStack(spacing: 14) {
                     Picker("", selection: $mode) {
-                        Text("我的收藏 \(store.favoriteMoves.count)").tag(0)
-                        Text("我的 PR \(store.prs.count)").tag(1)
+                        Text("收藏 \(store.favoriteMoves.count)").tag(0)
+                        Text("PR 榜 \(store.prs.count)").tag(1)
+                        Text("本月").tag(2)
+                        Text("单动作").tag(3)
                     }
                     .pickerStyle(.segmented)
 
@@ -79,7 +81,7 @@ struct MovePosterSheet: View {
                         }
                     }
 
-                    Text("最多放 8 个动作。收藏版按你收藏的顺序，PR 版按成绩排序。")
+                    Text("收藏版按收藏顺序，PR 榜按成绩排序；本月看训练量，单动作卡挑成绩最好的一个。")
                         .font(.tw(10.5))
                         .foregroundStyle(TWColor.ink3)
                         .multilineTextAlignment(.center)
@@ -108,17 +110,34 @@ struct MovePosterSheet: View {
 
     @MainActor
     private func render() {
-        let items = selectedItems()
-        guard !items.isEmpty else {
+        let ui: UIImage?
+        let name: String
+        switch mode {
+        case 2:
+            ui = MovePoster.renderMonthly(store: store)
+            name = "本月"
+        case 3:
+            ui = MovePoster.renderSinglePR(store: store)
+            name = "单动作"
+        default:
+            let items = selectedItems()
+            guard !items.isEmpty else {
+                image = nil
+                shareURL = nil
+                return
+            }
+            let heading = mode == 0 ? "我的收藏" : "我的力量名片"
+            ui = MovePoster.render(items: items, heading: heading)
+            name = mode == 0 ? "收藏" : "PR"
+        }
+        guard let ui else {
             image = nil
             shareURL = nil
             return
         }
-        let heading = mode == 0 ? "我的收藏" : "我的力量名片"
-        guard let ui = MovePoster.render(items: items, heading: heading) else { return }
         image = ui
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("Persist-动作图鉴-\(mode == 0 ? "收藏" : "PR").png")
+            .appendingPathComponent("Persist-动作图鉴-\(name).png")
         if let data = ui.pngData(), (try? data.write(to: url)) != nil {
             shareURL = url
         } else {
@@ -168,6 +187,247 @@ enum MovePoster {
         let renderer = ImageRenderer(content: card)
         renderer.scale = 3
         return renderer.uiImage
+    }
+
+    @MainActor
+    static func renderMonthly(store: TWStore) -> UIImage? {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM"
+        let month = f.string(from: Date())
+        let sessions = store.sessions.filter { $0.date.hasPrefix(month) }
+        guard !sessions.isEmpty else { return nil }
+        let records = sessions.flatMap { $0.records ?? [] }.filter { $0.warmup != true }
+        let sets = records.count
+        let tonnage = records.reduce(0) { $0 + $1.weight * Double($1.reps) }
+        let days = Set(sessions.map(\.date)).count
+        let groups = store.weeklyGroupSets(days: 31)
+        let topMoves = Dictionary(grouping: records, by: \.move)
+            .mapValues(\.count)
+            .sorted { $0.value > $1.value }
+            .prefix(4)
+        let prCount = store.prs.count
+
+        let card = MovePosterMonthly(month: month, days: days, sets: sets,
+                                     tonnage: tonnage, prCount: prCount,
+                                     groups: Array(groups.prefix(4)),
+                                     topMoves: Array(topMoves))
+            .frame(width: 360, height: 640)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 3
+        return renderer.uiImage
+    }
+
+    @MainActor
+    static func renderSinglePR(store: TWStore) -> UIImage? {
+        let ranked = MoveRepository.all
+            .filter { store.prs[$0.name] != nil }
+            .sorted {
+                let a = number(store.prs[$0.name] ?? "")
+                let b = number(store.prs[$1.name] ?? "")
+                if abs(a - b) > 0.001 { return a > b }
+                return $0.code < $1.code
+            }
+        guard let move = ranked.first else { return nil }
+        let card = MovePosterSinglePR(move: move,
+                                      pr: store.prs[move.name] ?? "未记录",
+                                      e1rm: store.prBest[move.name] ?? 0)
+            .frame(width: 360, height: 640)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 3
+        return renderer.uiImage
+    }
+
+    private static func number(_ text: String) -> Double {
+        Double(text.prefix { $0.isNumber || $0 == "." }) ?? 0
+    }
+}
+
+struct MovePosterMonthly: View {
+    let month: String
+    let days: Int
+    let sets: Int
+    let tonnage: Double
+    let prCount: Int
+    let groups: [(group: String, sets: Int)]
+    let topMoves: [(key: String, value: Int)]
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [
+                Color(red: 0.07, green: 0.08, blue: 0.18),
+                Color(red: 0.25, green: 0.13, blue: 0.40),
+                Color(red: 0.45, green: 0.20, blue: 0.34)
+            ], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Circle()
+                .fill(Color(red: 1.0, green: 0.45, blue: 0.60).opacity(0.22))
+                .frame(width: 260, height: 260).blur(radius: 80)
+                .offset(x: 150, y: -200)
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Label("Persist", systemImage: "bolt.heart.fill")
+                        .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    Spacer()
+                    Text(month).font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+                .foregroundStyle(.white.opacity(0.9))
+
+                Text("本月训练总结")
+                    .font(.system(size: 28, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.top, 16)
+
+                Text("练了 \(days) 天 · \(sets) 组 · \(Int(tonnage))kg 容量")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.62))
+                    .padding(.top, 5)
+
+                HStack(spacing: 8) {
+                    bigStat("\(days)", "训练天数")
+                    bigStat("\(sets)", "总组数")
+                    bigStat("\(Int(tonnage))", "总容量 kg")
+                }
+                .padding(.top, 18)
+
+                VStack(alignment: .leading, spacing: 9) {
+                    Text("肌群分布")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.55))
+                    ForEach(Array(groups.enumerated()), id: \.offset) { _, row in
+                        HStack(spacing: 8) {
+                            Text(row.group).font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.white).frame(width: 34, alignment: .leading)
+                            GeometryReader { geo in
+                                Capsule().fill(.white.opacity(0.12))
+                                    .overlay(alignment: .leading) {
+                                        Capsule().fill(Color(red: 0.98, green: 0.50, blue: 0.68))
+                                            .frame(width: geo.size.width * min(1, Double(row.sets) / 30))
+                                    }
+                            }
+                            .frame(height: 6)
+                            Text("\(row.sets)").font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.white.opacity(0.7)).frame(width: 24, alignment: .trailing)
+                        }
+                    }
+                }
+                .padding(.top, 20)
+
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("练得最多")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.55))
+                    ForEach(Array(topMoves.enumerated()), id: \.offset) { index, row in
+                        HStack {
+                            Text("\(index + 1). \(row.key)")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white)
+                            Spacer()
+                            Text("\(row.value) 组")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.55))
+                        }
+                    }
+                }
+                .padding(.top, 20)
+
+                Spacer(minLength: 0)
+
+                HStack {
+                    Text("累计 PR \(prCount) 个")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.6))
+                    Spacer()
+                    Text("本机记录，不含模拟数据")
+                        .font(.system(size: 8))
+                        .foregroundStyle(.white.opacity(0.35))
+                }
+            }
+            .padding(20)
+        }
+    }
+
+    private func bigStat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value)
+                .font(.system(size: 23, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+            Text(label)
+                .font(.system(size: 8.5, weight: .medium))
+                .foregroundStyle(.white.opacity(0.5))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background { RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.07)) }
+    }
+}
+
+struct MovePosterSinglePR: View {
+    let move: MoveItem
+    let pr: String
+    let e1rm: Double
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [
+                Color(red: 0.10, green: 0.07, blue: 0.18),
+                Color(red: 0.34, green: 0.16, blue: 0.45),
+                Color(red: 0.60, green: 0.25, blue: 0.38)
+            ], startPoint: .topLeading, endPoint: .bottomTrailing)
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Label("Persist", systemImage: "bolt.heart.fill")
+                        .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    Spacer()
+                    Text("个人纪录").font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+                .foregroundStyle(.white.opacity(0.9))
+
+                Text("这一下，算数。")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .padding(.top, 18)
+
+                Text(move.name)
+                    .font(.system(size: 30, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.top, 6)
+
+                if let media = MoveMediaLibrary.media(for: move.name) {
+                    Image(media.startAsset)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(height: 250)
+                        .frame(maxWidth: .infinity)
+                        .clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .padding(.top, 16)
+                }
+
+                Text(pr)
+                    .font(.system(size: 36, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.top, 16)
+
+                if e1rm > 0 {
+                    Text("估算 1RM \(Int(e1rm))kg")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .padding(.top, 2)
+                }
+
+                Spacer(minLength: 0)
+
+                Text("图示：Free Exercise DB · 本机记录")
+                    .font(.system(size: 8))
+                    .foregroundStyle(.white.opacity(0.35))
+            }
+            .padding(20)
+        }
     }
 }
 

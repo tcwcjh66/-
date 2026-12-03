@@ -89,6 +89,8 @@ struct WatchHome: View {
                         .foregroundStyle(.white.opacity(0.55))
                 }
 
+                localTrainingCard
+
                 if !link.picks.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 4) {
@@ -127,6 +129,87 @@ struct WatchHome: View {
         }
         .onReceive(tick) { now = $0 }
         .onAppear { loadSteps() }
+    }
+
+    /// 手机不在身边也能开练：本地记组、60 秒休息、结束后把摘要回传手机。
+    @ViewBuilder
+    private var localTrainingCard: some View {
+        if link.localActive {
+            VStack(spacing: 3) {
+                HStack(spacing: 4) {
+                    Image(systemName: "figure.strengthtraining.traditional")
+                        .font(.system(size: 10, weight: .bold))
+                    Text("独立训练")
+                        .font(.system(size: 9, weight: .bold))
+                    Spacer(minLength: 0)
+                    Text("\(link.localSets) 组")
+                        .font(.system(size: 9, weight: .heavy))
+                        .foregroundStyle(Color(red: 1.0, green: 0.55, blue: 0.35))
+                }
+                .foregroundStyle(.white.opacity(0.8))
+
+                HStack(spacing: 4) {
+                    Text(link.localMove)
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    if let end = link.localRestEnd, end > Date() {
+                        Text(timerInterval: Date.now...end, countsDown: true)
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                    }
+                }
+
+                HStack(spacing: 5) {
+                    Button {
+                        link.addLocalSet()
+                    } label: {
+                        Text("+1 组")
+                            .font(.system(size: 10, weight: .bold))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color(red: 1.0, green: 0.42, blue: 0.36))
+
+                    Button {
+                        link.endLocal()
+                    } label: {
+                        Text("结束")
+                            .font(.system(size: 10, weight: .bold))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.white.opacity(0.5))
+                }
+            }
+            .padding(6)
+            .background { RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.09)) }
+            .padding(.horizontal, 6)
+        } else {
+            Button {
+                link.startLocal()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 9, weight: .bold))
+                    Text("手表独立开练")
+                        .font(.system(size: 10, weight: .bold))
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .background {
+                    RoundedRectangle(cornerRadius: 9)
+                        .fill(LinearGradient(colors: [Color(red: 0.56, green: 0.34, blue: 0.95),
+                                                      Color(red: 0.95, green: 0.35, blue: 0.48)],
+                                             startPoint: .leading, endPoint: .trailing))
+                }
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 6)
+        }
     }
 
     private func tile(value: String, unit: String, tint: Color) -> some View {

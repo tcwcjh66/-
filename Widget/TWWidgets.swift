@@ -6,10 +6,150 @@ struct TWWidgetBundle: WidgetBundle {
     @WidgetBundleBuilder
     var body: some Widget {
         TWEntryWidget()
+        TWTodayWidget()
         TWRestLiveWidget()
         TWWaterWidget()
         TWTrainWidget()
         TWStandByWidget()
+    }
+}
+
+// MARK: - 今日推荐 / 周进度
+
+/// 主 App 通过 App Group 写快照；免费签名读不到时自动显示入口，不编数字。
+struct TWTodayEntry: TimelineEntry {
+    let date: Date
+    let snap: TWWidgetSnapshot?
+}
+
+struct TWTodayProvider: TimelineProvider {
+    func placeholder(in context: Context) -> TWTodayEntry {
+        TWTodayEntry(date: Date(), snap: TWWidgetSnapshot(picks: ["杠铃平板卧推", "高位下拉", "杠铃深蹲"],
+                                                          weekSets: 9, weekTarget: 14,
+                                                          updated: Date().timeIntervalSince1970))
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (TWTodayEntry) -> Void) {
+        completion(TWTodayEntry(date: Date(), snap: TWWidgetStore.read()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<TWTodayEntry>) -> Void) {
+        let entry = TWTodayEntry(date: Date(), snap: TWWidgetStore.read())
+        completion(Timeline(entries: [entry],
+                            policy: .after(Date().addingTimeInterval(20 * 60))))
+    }
+}
+
+struct TWTodayWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "TWToday", provider: TWTodayProvider()) { entry in
+            TWTodayView(entry: entry)
+                .containerBackground(for: .widget) {
+                    LinearGradient(colors: [Color(red: 0.16, green: 0.10, blue: 0.32),
+                                            Color(red: 0.35, green: 0.16, blue: 0.44),
+                                            Color(red: 0.12, green: 0.20, blue: 0.28)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+        }
+        .configurationDisplayName("今日推荐")
+        .description("今天最该练的三个动作，以及本周组数进度。")
+        .supportedFamilies([.systemSmall, .systemMedium,
+                            .accessoryRectangular, .accessoryInline])
+    }
+}
+
+struct TWTodayView: View {
+    let entry: TWTodayEntry
+    @Environment(\.widgetFamily) private var family
+
+    private var picks: [String] { entry.snap?.picks ?? [] }
+    private var weekText: String {
+        guard let s = entry.snap, s.weekTarget > 0 else { return "打开 App 记录" }
+        return "本周 \(s.weekSets)/\(s.weekTarget) 组"
+    }
+
+    var body: some View {
+        switch family {
+        case .accessoryInline:
+            if let first = picks.first {
+                Label("今日 \(first) · \(weekText)", systemImage: "bolt.heart.fill")
+            } else {
+                Label("打开 Persist 看今日推荐", systemImage: "bolt.heart.fill")
+            }
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 2) {
+                Text(picks.first ?? "今日推荐")
+                    .font(.system(size: 13, weight: .bold))
+                    .lineLimit(1)
+                Text(weekText)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        default:
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 5) {
+                    Image(systemName: "bolt.heart.fill")
+                        .font(.system(size: 11, weight: .bold))
+                    Text("今天练什么")
+                        .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    Spacer(minLength: 0)
+                    Text(entry.date, format: .dateTime.month(.defaultDigits).day())
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+                .foregroundStyle(.white)
+
+                if picks.isEmpty {
+                    Spacer(minLength: 0)
+                    Text("打开 App 生成今日推荐")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                    Text("按周容量缺口、恢复度和器械自动挑 3 个动作。")
+                        .font(.system(size: 9))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                } else {
+                    VStack(alignment: .leading, spacing: 5) {
+                        ForEach(Array(picks.prefix(3).enumerated()), id: \.offset) { i, name in
+                            HStack(spacing: 6) {
+                                Text("\(i + 1)")
+                                    .font(.system(size: 8, weight: .heavy, design: .rounded))
+                                    .foregroundStyle(.white.opacity(0.55))
+                                    .frame(width: 13, height: 13)
+                                    .background { Circle().fill(.white.opacity(0.12)) }
+                                Text(name)
+                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.white.opacity(0.14))
+                            Capsule()
+                                .fill(LinearGradient(colors: [Color(red: 0.98, green: 0.50, blue: 0.68),
+                                                              Color(red: 0.62, green: 0.45, blue: 1.0)],
+                                                     startPoint: .leading, endPoint: .trailing))
+                                .frame(width: geo.size.width * (entry.snap?.weekPct ?? 0))
+                        }
+                    }
+                    .frame(height: 5)
+                    Text(weekText)
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .padding(4)
+            .widgetURL(URL(string: "twfit://lib"))
+        }
     }
 }
 

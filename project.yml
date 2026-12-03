@@ -16,7 +16,7 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: "NO"
     SWIFT_OPTIMIZATION_LEVEL: "-O"
     # CI 会用命令行覆盖这三个：版本随提交走，构建号用 run number，commit 前 7 位写进包
-    MARKETING_VERSION: "3.74"
+    MARKETING_VERSION: "3.75"
     CURRENT_PROJECT_VERSION: "1"
     TW_COMMIT: "local"
 
@@ -110,6 +110,13 @@ targets:
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.tiancaiwei.app
         NSMotionUsageDescription: 用于读取手表运动芯片的实时步数。
+        CLKComplicationPrincipalClass: "$(PRODUCT_MODULE_NAME).TWComplicationDataSource"
+        CLKComplicationSupportedFamilies:
+          - CLKComplicationFamilyModularSmall
+          - CLKComplicationFamilyUtilitarianSmall
+          - CLKComplicationFamilyCircularSmall
+          - CLKComplicationFamilyGraphicCircular
+          - CLKComplicationFamilyGraphicRectangular
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tiancaiwei.app.watchkitapp
@@ -132,6 +139,20 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.tiancaiwei.app.widget
         SKIP_INSTALL: "YES"
         APPLICATION_EXTENSION_API_ONLY: "YES"
+
+  TianCaiWeiUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: TianCaiWei
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tiancaiwei.app.uitests
+        GENERATE_INFOPLIST_FILE: "YES"
+        SWIFT_VERSION: "5.9"
+        CODE_SIGNING_ALLOWED: "NO"
 
   TianCaiWeiTests:
     type: bundle.unit-test
@@ -160,6 +181,9 @@ schemes:
         TianCaiWei: all
     run:
       config: Debug
+    test:
+      targets:
+        - TianCaiWeiUITests
   TianCaiWeiTests:
     build:
       targets:
