@@ -86,8 +86,10 @@ struct LivingAvatar: View {
         let trailOpacity = min(trailCap, abs(sp) * trailGain)
 
         return ZStack {
-            // 远景微粒（视差系数小，跟在立绘后面）
-            particles(t: t, tint: lightTint, tx: tx, ty: ty, near: false)
+            // 远景微粒（视差系数小，跟在立绘后面）；紧凑卡里关掉，避免小光点落出构图
+            if (boxHeight ?? 322) >= 240 {
+                particles(t: t, tint: lightTint, tx: tx, ty: ty, near: false)
+            }
 
             // 落影，吸气时略收
             Ellipse()
@@ -178,7 +180,9 @@ struct LivingAvatar: View {
                 )
 
             // 第 5 层：近景微粒 —— 视差最大，压在人物前景，做出"镜头穿过粒子"的纵深
-            particles(t: t, tint: lightTint, tx: tx, ty: ty, near: true)
+            if (boxHeight ?? 322) >= 240 {
+                particles(t: t, tint: lightTint, tx: tx, ty: ty, near: true)
+            }
         }
         .frame(height: boxHeight ?? 322, alignment: .center)
     }

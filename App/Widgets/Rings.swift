@@ -84,6 +84,17 @@ struct FourRings: View {
                          colors: [TWColor.mint, TWColor.mintSoft], size: size * 0.66, delay: 0.12)
             ProgressRing(value: hrv, lineWidth: line,
                          colors: [TWColor.amber, Color(red: 1.0, green: 0.86, blue: 0.48)], size: size * 0.49, delay: 0.18)
+
+            // 中间给一个总完成度，四环为 0 时也不至于只剩一个空靶心
+            VStack(spacing: 0) {
+                Text("\(Int((((move + exercise + stand + hrv) / 4) * 100).rounded()))%")
+                    .font(.system(size: max(12, size * 0.15), weight: .heavy, design: .rounded))
+                    .foregroundStyle(TWColor.ink)
+                    .monospacedDigit()
+                Text("完成")
+                    .font(.system(size: max(7, size * 0.075), weight: .semibold, design: .rounded))
+                    .foregroundStyle(TWColor.ink3)
+            }
         }
         .frame(width: size, height: size)
     }
