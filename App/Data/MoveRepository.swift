@@ -26,6 +26,7 @@ enum MoveRepository {
             }
             guard !keyword.isEmpty else { return true }
             return move.name.localizedCaseInsensitiveContains(keyword)
+                || move.code.localizedCaseInsensitiveContains(keyword)
                 || move.group.contains(keyword)
                 || move.equipment.contains(keyword)
                 || move.cue.contains(keyword)
@@ -70,5 +71,61 @@ enum MoveRepository {
 
     static func media(for move: MoveItem) -> MoveMedia? {
         MoveMediaLibrary.media(for: move.name)
+    }
+
+    /// 单个动作的训练轨迹：上次什么时候练、近 30 天多少组/多少吨、隔了几天。
+    static func stats(for move: MoveItem, store: TWStore) -> MoveTrainingStats {
+        let code = move.code
+        let cutoffDate = Calendar.current.date(byAdding: .day, value: -29, to: Date()) ?? Date()
+        let cutoff = DateFormatter.twDay.string(from: cutoffDate)
+        var lastDate: String?
+        var sets30 = 0
+        var tonnage30: Double = 0
+        var dates = Set<String>()
+        var totalSets = 0
+        for session in store.sessions {
+            for record in session.records ?? [] where record.warmup != true
+                && (record.move == move.name || record.moveCode == code) {
+                totalSets += 1
+                let day = record.date.isEmpty ? session.date : record.date
+                if lastDate == nil || day > (lastDate ?? "") { lastDate = day }
+                if day >= cutoff {
+                    sets30 += 1
+                    tonnage30 += record.weight * Double(record.reps)
+                    dates.insert(day)
+                }
+            }
+        }
+        var daysSince: Int?
+        if let lastDate,
+           let date = DateFormatter.twDay.date(from: lastDate) {
+            daysSince = Calendar.current.dateComponents([.day],
+                                                        from: Calendar.current.startOfDay(for: date),
+                                                        to: Calendar.current.startOfDay(for: Date())).day
+        }
+        return MoveTrainingStats(lastDate: lastDate,
+                                 daysSince: daysSince,
+                                 sets30: sets30,
+                                 tonnage30: tonnage30,
+                                 sessions30: dates.count,
+                                 totalSets: totalSets)
+    }
+}
+
+struct MoveTrainingStats {
+    let lastDate: String?
+    let daysSince: Int?
+    let sets30: Int
+    let tonnage30: Double
+    let sessions30: Int
+    let totalSets: Int
+
+    var lastText: String {
+        guard let daysSince else { return "还没练过" }
+        switch daysSince {
+        case 0: return "今天"
+        case 1: return "昨天"
+        default: return "\(daysSince) 天前"
+        }
     }
 }

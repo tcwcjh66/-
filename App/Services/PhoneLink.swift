@@ -52,6 +52,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
             "active": store.sessionStart == nil ? 0 : 1,
             "water": store.waterCups,
             "waterTarget": store.waterTarget,
+            "picks": TrainingEcosystem.todayPicks(store: store).map(\.move.name),
             "at": Date().timeIntervalSince1970
         ]
 
@@ -96,6 +97,9 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
             }
             if let add = d["addSet"] as? Int, add > 0 {
                 self.addSetFromWatch()
+            }
+            if let move = d["openMove"] as? String, !move.isEmpty {
+                NotificationCenter.default.post(name: .twDeepLink, object: "lib:move:\(move)")
             }
         }
     }

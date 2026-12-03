@@ -14,6 +14,7 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published var active = false
     @Published var water = 0
     @Published var waterTarget = 0
+    @Published var picks: [String] = []
     @Published var activated = false
     @Published var reachable = false
 
@@ -33,6 +34,16 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
             s.sendMessage(p, replyHandler: nil) { _ in }
         }
         try? s.updateApplicationContext(["addSet": 1, "at": Date().timeIntervalSince1970])
+    }
+
+    func sendOpenMove(_ name: String) {
+        let s = WCSession.default
+        guard s.activationState == .activated, !name.isEmpty else { return }
+        let p: [String: Any] = ["openMove": name, "at": Date().timeIntervalSince1970]
+        if s.isReachable {
+            s.sendMessage(p, replyHandler: nil) { _ in }
+        }
+        try? s.updateApplicationContext(["openMove": name, "at": Date().timeIntervalSince1970])
     }
 
     func sendSteps(_ steps: Int) {
@@ -89,6 +100,7 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
             if let v = d["active"] as? Int { self.active = v > 0 }
             if let v = d["water"] as? Int { self.water = v }
             if let v = d["waterTarget"] as? Int { self.waterTarget = v }
+            if let v = d["picks"] as? [String] { self.picks = v }
         }
     }
 }

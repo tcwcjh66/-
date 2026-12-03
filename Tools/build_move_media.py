@@ -115,6 +115,8 @@ MAPPING = {
 "龙旗": "Hanging Pike",
 }
 
+APPROXIMATE = {"鸟狗", "龙旗", "靠墙静蹲", "Y 字举", "保加利亚分腿蹲"}
+
 MUSCLE_CN = {
     "abdominals": "腹直肌",
     "abductors": "臀中肌",
@@ -157,7 +159,7 @@ def download(url: str, dst: Path):
     urllib.request.urlretrieve(url, dst)
 
 
-def duotone(src: Path, dst: Path, size=700):
+def duotone(src: Path, dst: Path, size=720):
     im = Image.open(src).convert("RGB")
     s = min(im.size)
     im = ImageOps.fit(im, (s, s), method=Image.LANCZOS, centering=(0.5, 0.44))
@@ -175,7 +177,7 @@ def duotone(src: Path, dst: Path, size=700):
     lo = np.array([30, 16, 48], dtype=np.float32)       # 深紫阴影
     hi = np.array([255, 235, 247], dtype=np.float32)    # 粉白高光
     out = (lo[None, None, :] + (hi - lo)[None, None, :] * arr[:, :, None]).astype(np.uint8)
-    Image.fromarray(out).resize((size, size), Image.LANCZOS).save(dst, quality=82, optimize=True)
+    Image.fromarray(out).resize((size, size), Image.LANCZOS).save(dst, quality=70, optimize=True)
 
 
 def write_contents(folder: Path):
@@ -253,6 +255,10 @@ def main():
         "    let endAsset: String",
         "    let primary: [String]",
         "    let secondary: [String]",
+        "    /// 公开库里没有完全对应素材，当前是近似示意；UI 会标出来。",
+        "    var approximate: Bool = false",
+        "",
+        "    var code: String { String(startAsset.prefix(5)) }",
         "}",
         "",
         "enum MoveMediaLibrary {",
@@ -261,15 +267,20 @@ def main():
     for name, start, end, primary, secondary in rows:
         p = ", ".join(f'"{swift_escape(x)}"' for x in primary)
         s = ", ".join(f'"{swift_escape(x)}"' for x in secondary)
+        approx = ", approximate: true" if name in APPROXIMATE else ""
         lines.append(
             f'        "{swift_escape(name)}": MoveMedia(startAsset: "{start}", endAsset: "{end}", '
-            f"primary: [{p}], secondary: [{s}]),"
+            f"primary: [{p}], secondary: [{s}]{approx}),"
         )
     lines += [
         "    ]",
         "",
         "    static func media(for name: String) -> MoveMedia? { all[name] }",
         "    static func hasMedia(_ name: String) -> Bool { all[name] != nil }",
+        "    static func code(for name: String) -> String? { all[name]?.code }",
+        "    static func name(forCode code: String) -> String? {",
+        "        all.first(where: { $0.value.code == code })?.key",
+        "    }",
         "}",
         "",
     ]

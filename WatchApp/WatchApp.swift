@@ -89,6 +89,31 @@ struct WatchHome: View {
                         .foregroundStyle(.white.opacity(0.55))
                 }
 
+                if !link.picks.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 4) {
+                            ForEach(link.picks.prefix(3), id: \.self) { name in
+                                Button {
+                                    link.sendOpenMove(name)
+                                } label: {
+                                    Text(name)
+                                        .font(.system(size: 8.5, weight: .bold))
+                                        .foregroundStyle(.white.opacity(0.9))
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 3)
+                                        .background {
+                                            Capsule().fill(Color.white.opacity(0.12))
+                                        }
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 6)
+                    }
+                    .frame(height: 22)
+                }
+
                 HStack(spacing: 4) {
                     Circle()
                         .fill(link.reachable ? Color(red: 0.20, green: 0.83, blue: 0.60) : Color.white.opacity(0.3))

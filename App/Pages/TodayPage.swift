@@ -9,12 +9,18 @@ struct TodayPage: View {
     @State private var showSearch = false
     @State private var showWaterLog = false
     @State private var showRingInfo = false
+    @State private var homePickOffset = 0
     /// 首页卡片显隐：设置里能关掉不想看的那几张
     @AppStorage("tw.home.hidePlateau") private var hidePlateau = false
     @AppStorage("tw.home.hideWeek") private var hideWeek = false
     @AppStorage("tw.home.hideTrend") private var hideTrend = false
     @AppStorage("tw.home.hideTip") private var hideTip = false
     var onOpenFlow: () -> Void = {}
+    var onOpenMove: (String) -> Void = { _ in }
+
+    private var homePicks: [MovePick] {
+        TrainingEcosystem.todayPicks(store: store, offset: homePickOffset)
+    }
 
     private var dateText: String {
         let f = DateFormatter()
@@ -568,6 +574,62 @@ struct TodayPage: View {
         return store.sessions.filter { $0.date >= since }.count
     }
 
+    private var recommendationStrip: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: "sparkles")
+                    .font(.tw(10, .bold))
+                    .foregroundStyle(TWColor.pink)
+                Text("今天推荐")
+                    .font(.tw(10.5, .bold))
+                    .foregroundStyle(TWColor.ink3)
+                Spacer(minLength: 0)
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    withAnimation(.snappy(duration: 0.2)) { homePickOffset += 3 }
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.tw(10, .semibold))
+                        .foregroundStyle(TWColor.ink3)
+                        .frame(width: 24, height: 20)
+                }
+                .buttonStyle(.twQuiet)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 7) {
+                    ForEach(homePicks) { pick in
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            onOpenMove(pick.move.name)
+                        } label: {
+                            HStack(spacing: 6) {
+                                MoveFigure(name: pick.move.name, size: 28)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(pick.move.name)
+                                        .font(.tw(11, .bold))
+                                        .foregroundStyle(TWColor.ink)
+                                        .lineLimit(1)
+                                    Text(pick.reason)
+                                        .font(.tw(9, .medium))
+                                        .foregroundStyle(TWColor.ink3)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 5)
+                            .background {
+                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    .fill(TWColor.glass(0.45))
+                            }
+                        }
+                        .buttonStyle(.twQuiet)
+                    }
+                }
+                .padding(.vertical, 1)
+            }
+        }
+    }
+
     private var todayTrainCard: some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack {
@@ -581,6 +643,10 @@ struct TodayPage: View {
             Text(todayPlanLine)
                 .font(.tw(11.5, .regular))
                 .foregroundStyle(TWColor.ink3)
+
+            if !homePicks.isEmpty {
+                recommendationStrip
+            }
 
             if store.sessionStart != nil {
                 HStack(spacing: 8) {

@@ -45,6 +45,20 @@ struct MoveHero: View {
             )
 
             VStack {
+                HStack {
+                    if let media, media.approximate {
+                        Text("近似示意")
+                            .font(.tw(9.5, .bold))
+                            .foregroundStyle(.white.opacity(0.9))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background {
+                                Capsule().fill(.black.opacity(0.30))
+                                    .overlay(Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 0.8))
+                            }
+                    }
+                    Spacer(minLength: 0)
+                }
                 Spacer(minLength: 0)
                 HStack(alignment: .bottom, spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {

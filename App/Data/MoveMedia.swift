@@ -8,6 +8,10 @@ struct MoveMedia: Hashable {
     let endAsset: String
     let primary: [String]
     let secondary: [String]
+    /// 公开库里没有完全对应素材，当前是近似示意；UI 会标出来。
+    var approximate: Bool = false
+
+    var code: String { String(startAsset.prefix(5)) }
 }
 
 enum MoveMediaLibrary {
@@ -41,7 +45,7 @@ enum MoveMediaLibrary {
         "反向飞鸟": MoveMedia(startAsset: "mv_27_0", endAsset: "mv_27_1", primary: ["三角肌"], secondary: []),
         "杠铃深蹲": MoveMedia(startAsset: "mv_28_0", endAsset: "mv_28_1", primary: ["股四头肌"], secondary: ["小腿", "臀大肌", "腘绳肌", "竖脊肌"]),
         "高脚杯深蹲": MoveMedia(startAsset: "mv_29_0", endAsset: "mv_29_1", primary: ["股四头肌"], secondary: ["小腿", "臀大肌", "腘绳肌", "三角肌"]),
-        "保加利亚分腿蹲": MoveMedia(startAsset: "mv_30_0", endAsset: "mv_30_1", primary: ["股四头肌"], secondary: ["臀大肌", "腘绳肌"]),
+        "保加利亚分腿蹲": MoveMedia(startAsset: "mv_30_0", endAsset: "mv_30_1", primary: ["股四头肌"], secondary: ["臀大肌", "腘绳肌"], approximate: true),
         "腿举": MoveMedia(startAsset: "mv_31_0", endAsset: "mv_31_1", primary: ["股四头肌"], secondary: ["小腿", "臀大肌", "腘绳肌"]),
         "腿屈伸": MoveMedia(startAsset: "mv_32_0", endAsset: "mv_32_1", primary: ["股四头肌"], secondary: []),
         "腿弯举": MoveMedia(startAsset: "mv_33_0", endAsset: "mv_33_1", primary: ["腘绳肌"], secondary: []),
@@ -53,7 +57,7 @@ enum MoveMediaLibrary {
         "登台阶": MoveMedia(startAsset: "mv_39_0", endAsset: "mv_39_1", primary: ["臀大肌"], secondary: ["腘绳肌", "股四头肌"]),
         "相扑硬拉": MoveMedia(startAsset: "mv_40_0", endAsset: "mv_40_1", primary: ["腘绳肌"], secondary: ["内收肌", "前臂", "臀大肌", "竖脊肌", "中背", "股四头肌", "斜方肌"]),
         "髋外展": MoveMedia(startAsset: "mv_41_0", endAsset: "mv_41_1", primary: ["臀中肌"], secondary: ["臀大肌"]),
-        "靠墙静蹲": MoveMedia(startAsset: "mv_42_0", endAsset: "mv_42_1", primary: ["股四头肌"], secondary: ["臀大肌", "腘绳肌"]),
+        "靠墙静蹲": MoveMedia(startAsset: "mv_42_0", endAsset: "mv_42_1", primary: ["股四头肌"], secondary: ["臀大肌", "腘绳肌"], approximate: true),
         "哑铃肩上推举": MoveMedia(startAsset: "mv_43_0", endAsset: "mv_43_1", primary: ["三角肌"], secondary: ["肱三头肌"]),
         "杠铃推举": MoveMedia(startAsset: "mv_44_0", endAsset: "mv_44_1", primary: ["三角肌"], secondary: ["肱三头肌"]),
         "侧平举": MoveMedia(startAsset: "mv_45_0", endAsset: "mv_45_1", primary: ["三角肌"], secondary: []),
@@ -63,7 +67,7 @@ enum MoveMediaLibrary {
         "阿诺德推举": MoveMedia(startAsset: "mv_49_0", endAsset: "mv_49_1", primary: ["三角肌"], secondary: ["肱三头肌"]),
         "器械肩推": MoveMedia(startAsset: "mv_50_0", endAsset: "mv_50_1", primary: ["三角肌"], secondary: ["肱三头肌"]),
         "直立划船": MoveMedia(startAsset: "mv_51_0", endAsset: "mv_51_1", primary: ["三角肌"], secondary: ["斜方肌"]),
-        "Y 字举": MoveMedia(startAsset: "mv_52_0", endAsset: "mv_52_1", primary: ["三角肌"], secondary: []),
+        "Y 字举": MoveMedia(startAsset: "mv_52_0", endAsset: "mv_52_1", primary: ["三角肌"], secondary: [], approximate: true),
         "倒立撑": MoveMedia(startAsset: "mv_53_0", endAsset: "mv_53_1", primary: ["三角肌"], secondary: ["肱三头肌"]),
         "哑铃耸肩": MoveMedia(startAsset: "mv_54_0", endAsset: "mv_54_1", primary: ["斜方肌"], secondary: []),
         "哑铃二头弯举": MoveMedia(startAsset: "mv_55_0", endAsset: "mv_55_1", primary: ["肱二头肌"], secondary: ["前臂"]),
@@ -84,7 +88,7 @@ enum MoveMediaLibrary {
         "悬垂举腿": MoveMedia(startAsset: "mv_70_0", endAsset: "mv_70_1", primary: ["腹直肌"], secondary: []),
         "仰卧举腿": MoveMedia(startAsset: "mv_71_0", endAsset: "mv_71_1", primary: ["腹直肌"], secondary: []),
         "死虫": MoveMedia(startAsset: "mv_72_0", endAsset: "mv_72_1", primary: ["腹直肌"], secondary: []),
-        "鸟狗": MoveMedia(startAsset: "mv_73_0", endAsset: "mv_73_1", primary: ["竖脊肌"], secondary: ["臀大肌", "腘绳肌"]),
+        "鸟狗": MoveMedia(startAsset: "mv_73_0", endAsset: "mv_73_1", primary: ["竖脊肌"], secondary: ["臀大肌", "腘绳肌"], approximate: true),
         "健腹轮": MoveMedia(startAsset: "mv_74_0", endAsset: "mv_74_1", primary: ["腹直肌"], secondary: ["三角肌"]),
         "俄罗斯转体": MoveMedia(startAsset: "mv_75_0", endAsset: "mv_75_1", primary: ["腹直肌"], secondary: ["竖脊肌"]),
         "登山跑": MoveMedia(startAsset: "mv_76_0", endAsset: "mv_76_1", primary: ["股四头肌"], secondary: ["胸大肌", "腘绳肌", "三角肌"]),
@@ -99,9 +103,13 @@ enum MoveMediaLibrary {
         "悬垂抬膝": MoveMedia(startAsset: "mv_85_0", endAsset: "mv_85_1", primary: ["腹直肌"], secondary: []),
         "绳索跪姿卷腹": MoveMedia(startAsset: "mv_86_0", endAsset: "mv_86_1", primary: ["腹直肌"], secondary: []),
         "负重侧屈": MoveMedia(startAsset: "mv_87_0", endAsset: "mv_87_1", primary: ["腹直肌"], secondary: []),
-        "龙旗": MoveMedia(startAsset: "mv_88_0", endAsset: "mv_88_1", primary: ["腹直肌"], secondary: []),
+        "龙旗": MoveMedia(startAsset: "mv_88_0", endAsset: "mv_88_1", primary: ["腹直肌"], secondary: [], approximate: true),
     ]
 
     static func media(for name: String) -> MoveMedia? { all[name] }
     static func hasMedia(_ name: String) -> Bool { all[name] != nil }
+    static func code(for name: String) -> String? { all[name]?.code }
+    static func name(forCode code: String) -> String? {
+        all.first(where: { $0.value.code == code })?.key
+    }
 }

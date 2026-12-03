@@ -150,6 +150,11 @@ struct RootView: View {
                     switch tab {
                     case .today: TodayPage(onOpenFlow: {
                         withAnimation(.snappy(duration: 0.26)) { tab = .flow }
+                    }, onOpenMove: { name in
+                        withAnimation(.snappy(duration: 0.26)) { tab = .lib }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                            NotificationCenter.default.post(name: .twDeepLink, object: "lib:move:\(name)")
+                        }
                     })
                     case .bio:   BioPage()
                     case .lib:   LibPage()
@@ -183,6 +188,7 @@ struct RootView: View {
                 if cmd.hasPrefix("train") { tab = .flow }
                 else if cmd.hasPrefix("diet") { tab = .diet }
                 else if cmd.hasPrefix("bio") { tab = .bio }
+                else if cmd.hasPrefix("lib") { tab = .lib }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .twSpotlight)) { note in
@@ -238,6 +244,13 @@ struct RootView: View {
 
         if host == "today" {
             withAnimation(TWMotion.standard) { tab = .today }
+            return true
+        }
+        if host == "lib" {
+            withAnimation(TWMotion.standard) { tab = .lib }
+            if let move = dict["move"], !move.isEmpty {
+                post("lib:move:\(move)")
+            }
             return true
         }
         if host == "water" {

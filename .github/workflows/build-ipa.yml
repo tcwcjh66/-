@@ -76,7 +76,7 @@ jobs:
             -sdk watchos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.73 \
+            MARKETING_VERSION=3.74 \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -102,7 +102,7 @@ jobs:
             -sdk iphoneos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.73 \
+            MARKETING_VERSION=3.74 \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -148,6 +148,19 @@ jobs:
           path: TianCaiWei-unsigned.ipa
           retention-days: 30
 
+      - name: Capture simulator screenshots
+        continue-on-error: true
+        run: bash Tools/capture_screenshots.sh
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -157,5 +170,6 @@ jobs:
             build.log
             watch.log
             test.log
+            sim-build.log
           if-no-files-found: ignore
           retention-days: 7

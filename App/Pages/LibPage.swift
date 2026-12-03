@@ -8,6 +8,8 @@ struct LibPage: View {
     @State private var query: String = ""
     @State private var gearFilter: String = "全部"
     @State private var detail: MoveItem?
+    @State private var pickOffset: Int = 0
+    @State private var showPoster: Bool = false
 
     private var filtered: [MoveItem] {
         MoveRepository.search(MoveFilter(group: group,
@@ -17,7 +19,7 @@ struct LibPage: View {
     }
 
     private var picks: [MovePick] {
-        TrainingEcosystem.todayPicks(store: store)
+        TrainingEcosystem.todayPicks(store: store, offset: pickOffset)
     }
 
     private var showingPicks: Bool {
@@ -26,8 +28,22 @@ struct LibPage: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            PageHeader(title: "动作库",
-                       subtitle: "\(MoveRepository.all.count) 个动作 · 全部配图 · 收藏 \(store.favoriteMoves.count)")
+            ZStack(alignment: .topTrailing) {
+                PageHeader(title: "动作库",
+                           subtitle: "\(MoveRepository.all.count) 个动作 · 全部配图 · 收藏 \(store.favoriteMoves.count)")
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    showPoster = true
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.tw(15, .semibold))
+                        .foregroundStyle(TWColor.purple)
+                        .frame(width: 38, height: 38)
+                        .background { Circle().fill(TWColor.glass(0.55)) }
+                }
+                .buttonStyle(.twQuiet)
+                .padding(.top, 2)
+            }
 
             searchBar
 
@@ -104,6 +120,12 @@ struct LibPage: View {
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
         }
+        .sheet(isPresented: $showPoster) {
+            MovePosterSheet()
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .twDeepLink)) { note in
             guard let command = note.object as? String, command.hasPrefix("lib:move:") else { return }
             let name = String(command.dropFirst("lib:move:".count))
@@ -127,6 +149,17 @@ struct LibPage: View {
                         .foregroundStyle(TWColor.ink3)
                 }
                 Spacer(minLength: 0)
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    withAnimation(.snappy(duration: 0.2)) { pickOffset += 3 }
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.tw(12, .bold))
+                        .foregroundStyle(TWColor.ink3)
+                        .frame(width: 30, height: 30)
+                        .background { Circle().fill(TWColor.glass(0.45)) }
+                }
+                .buttonStyle(.twQuiet)
                 Button {
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                     openPicks()
@@ -220,10 +253,20 @@ struct LibPage: View {
             MoveFigure(name: move.name, size: 54)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(move.name)
-                    .font(.tw(16, .bold))
-                    .foregroundStyle(TWColor.ink)
-                    .lineLimit(1)
+                HStack(spacing: 5) {
+                    Text(move.name)
+                        .font(.tw(16, .bold))
+                        .foregroundStyle(TWColor.ink)
+                        .lineLimit(1)
+                    if MoveRepository.media(for: move)?.approximate == true {
+                        Text("示意")
+                            .font(.tw(9, .bold))
+                            .foregroundStyle(TWColor.amber)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background { Capsule().fill(TWColor.amber.opacity(0.14)) }
+                    }
+                }
                 Text("\(move.group) · \(move.equipment) · \(move.level)")
                     .font(.tw(12.5, .medium))
                     .foregroundStyle(TWColor.ink3)
@@ -375,6 +418,8 @@ struct MoveDetailSheet: View {
                     .padding(14)
                     .twGlass()
 
+                    trainingStatsBlock
+
                     StrengthCurveCard(points: store.e1rmPoints(move: move.name))
 
                     compareBlock
@@ -479,9 +524,9 @@ struct MoveDetailSheet: View {
                     .font(.tw(16, .bold))
                     .foregroundStyle(TWColor.ink)
                 Spacer(minLength: 0)
-                Text("图示：Free Exercise DB")
+                Text(media.approximate ? "图示：Free Exercise DB · 近似示意" : "图示：Free Exercise DB")
                     .font(.tw(9.5, .medium))
-                    .foregroundStyle(TWColor.ink3)
+                    .foregroundStyle(media.approximate ? TWColor.amber : TWColor.ink3)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 7) {
@@ -496,6 +541,56 @@ struct MoveDetailSheet: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .twGlass(radius: 18)
+    }
+
+    private var trainingStatsBlock: some View {
+        let stats = MoveRepository.stats(for: move, store: store)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "chart.bar.xaxis")
+                    .font(.tw(14, .semibold))
+                    .foregroundStyle(TWColor.mint)
+                Text("训练轨迹")
+                    .font(.tw(16, .bold))
+                    .foregroundStyle(TWColor.ink)
+                Spacer(minLength: 0)
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    withAnimation(.snappy(duration: 0.2)) { store.toggleHiddenMove(move.name) }
+                } label: {
+                    Text(store.isHiddenMove(move.name) ? "恢复推荐" : "少推荐这个")
+                        .font(.tw(10.5, .bold))
+                        .foregroundStyle(store.isHiddenMove(move.name) ? TWColor.mint : TWColor.ink3)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background { Capsule().fill(TWColor.glass(0.45)) }
+                }
+                .buttonStyle(.twQuiet)
+            }
+            HStack(spacing: 0) {
+                statCell("上次", stats.lastText)
+                statCell("近 30 天", "\(stats.sets30) 组")
+                statCell("总容量", stats.tonnage30 > 0 ? "\(Int(stats.tonnage30)) kg" : "—")
+                statCell("累计", "\(stats.totalSets) 组")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .twGlass(radius: 18)
+    }
+
+    private func statCell(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(.tw(9.5, .medium))
+                .foregroundStyle(TWColor.ink3)
+            Text(value)
+                .font(.tw(13.5, .bold))
+                .foregroundStyle(TWColor.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - 曲线叠加对比

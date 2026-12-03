@@ -10,6 +10,12 @@ final class MoveMediaTests: XCTestCase {
         }
     }
 
+    func testCodesAreUnique() {
+        let codes = MoveMediaLibrary.all.values.map(\.code)
+        XCTAssertEqual(Set(codes).count, 88)
+        XCTAssertFalse(codes.contains(""))
+    }
+
     func testMuscleTagsAreChinese() {
         for (name, media) in MoveMediaLibrary.all {
             XCTAssertFalse(media.primary.isEmpty, "\(name) 缺少主要肌群")

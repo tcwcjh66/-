@@ -96,6 +96,8 @@ struct SetRecord: Codable, Hashable {
     /// 用 Bool? 而不是 Bool：老记录里没有这个 key，可选才能安全解码，
     /// 非可选带默认值在 Codable 合成里不会被当成「缺省」，会直接抛 keyNotFound。
     var warmup: Bool? = nil
+    /// 稳定动作 ID（mv_XX）。老记录没有，加载时会按动作名回填。
+    var moveCode: String? = nil
 }
 
 /// 一次没结算的训练快照：App 被杀或误退，重进还能接上。
@@ -293,7 +295,9 @@ extension SleepLog {
 }
 
 struct MoveItem: Identifiable, Hashable {
-    let id = UUID()
+    /// 稳定 ID：来自图片资产 mv_XX，改名不会丢收藏/PR/历史。
+    var id: String { code }
+    var code: String { MoveMediaLibrary.code(for: name) ?? "name-\(name)" }
     var name: String
     var group: String
     var equipment: String
@@ -485,6 +489,8 @@ final class TWStore: ObservableObject {
 
     // 收藏
     @Published var favoriteMoves: [String] = []
+    /// 「少推荐这个」：推荐算法会跳过，不影响动作库展示和手动开练。
+    @Published var hiddenMoves: [String] = []
 
     // 身体数据
     @Published var bodyWeight: Double = 0
@@ -596,6 +602,7 @@ final class TWStore: ObservableObject {
         static let moveK = "tw.moveK.v2"
         static let stand = "tw.stand.v2"
         static let fav = "tw.fav.v2"
+        static let hiddenMoves = "tw.hiddenMoves.v1"
         static let weight = "tw.weight.v2"
         static let height = "tw.height.v2"
         static let waist = "tw.waist.v2"
@@ -839,6 +846,18 @@ final class TWStore: ObservableObject {
             favoriteMoves.removeAll { $0 == name }
         } else {
             favoriteMoves.insert(name, at: 0)
+        }
+        persistSoon()
+    }
+
+    func isHiddenMove(_ name: String) -> Bool { hiddenMoves.contains(name) }
+
+    func toggleHiddenMove(_ name: String) {
+        if hiddenMoves.contains(name) {
+            hiddenMoves.removeAll { $0 == name }
+        } else {
+            hiddenMoves.insert(name, at: 0)
+            if hiddenMoves.count > 30 { hiddenMoves.removeLast(hiddenMoves.count - 30) }
         }
         persistSoon()
     }
@@ -1426,7 +1445,8 @@ final class TWStore: ObservableObject {
         guard sets > 0, reps > 0, !move.isEmpty else { return }
         let tonnage = Double(sets) * weight * Double(reps)
         let recs = (0..<sets).map { _ in
-            SetRecord(move: move, weight: weight, reps: reps, date: date)
+            SetRecord(move: move, weight: weight, reps: reps, date: date,
+                      moveCode: MoveMediaLibrary.code(for: move))
         }
         if let i = sessions.firstIndex(where: { $0.date == date }) {
             var s = sessions[i]
@@ -1706,6 +1726,7 @@ final class TWStore: ObservableObject {
         root["hipCM"] = hipCM
         root["weightGoal"] = weightGoal
         root["favoriteMoves"] = favoriteMoves
+        root["hiddenMoves"] = hiddenMoves
 
         if let data = try? JSONEncoder().encode(meals),
            let obj = try? JSONSerialization.jsonObject(with: data) {
@@ -1793,6 +1814,7 @@ final class TWStore: ObservableObject {
         if let v = dbl("hipCM") { hipCM = v }
         if let v = dbl("weightGoal") { weightGoal = v }
         if let v = root["favoriteMoves"] as? [String] { favoriteMoves = v }
+        if let v = root["hiddenMoves"] as? [String] { hiddenMoves = v }
 
         if let v = dec("meals", [MealEntry].self) { meals = v; restored += v.count }
         if let v = dec("dailyLogs", [DayLog].self) { logs = v }
@@ -1844,6 +1866,7 @@ final class TWStore: ObservableObject {
         proteinGoal = 120
         logs = []
         favoriteMoves = []
+        hiddenMoves = []
         bodyWeight = 0
         heightCM = 0
         waistCM = 0
@@ -2137,10 +2160,11 @@ final class TWStore: ObservableObject {
     /// 老记录没有 records 就跳过，不会凭空造点。
     func e1rmPoints(move: String, limit: Int = 14) -> [E1RMPoint] {
         guard !move.isEmpty else { return [] }
+        let code = MoveMediaLibrary.code(for: move)
         var best: [String: E1RMPoint] = [:]
         for s in sessions {
             guard let recs = s.records else { continue }
-            for r in recs where r.move == move && r.weight > 0 && r.reps > 0 && r.warmup != true {
+            for r in recs where (r.move == move || (r.moveCode ?? "") == code) && r.weight > 0 && r.reps > 0 && r.warmup != true {
                 let e = r.weight * (1 + Double(r.reps) / 30.0)
                 let d = r.date.isEmpty ? s.date : r.date
                 if let old = best[d], old.kg >= e { continue }
@@ -2234,7 +2258,8 @@ final class TWStore: ObservableObject {
                                                 reps: reps,
                                                 date: DateFormatter.twDay.string(from: Date()),
                                                 rir: rir,
-                                                warmup: true))
+                                                warmup: true,
+                                                moveCode: MoveMediaLibrary.code(for: move)))
             }
         } else {
             sessionSets += 1
@@ -2246,7 +2271,8 @@ final class TWStore: ObservableObject {
                                                     weight: weight,
                                                     reps: reps,
                                                     date: DateFormatter.twDay.string(from: Date()),
-                                                    rir: rir))
+                                                    rir: rir,
+                                                    moveCode: MoveMediaLibrary.code(for: move)))
                 }
                 notePR(move: move, weight: weight, reps: reps)
             }
@@ -2313,9 +2339,10 @@ final class TWStore: ObservableObject {
     /// 某个动作最近一次练到的重量/次数。没有明细的老记录会跳过。
     /// 热身组不算「上次成绩」，否则渐进建议会拿热身的轻重量当基准。
     func lastRecord(move: String) -> SetRecord? {
+        let code = MoveMediaLibrary.code(for: move)
         for s in sessions {
             guard let rs = s.records else { continue }
-            if let r = rs.last(where: { $0.move == move && $0.warmup != true }) { return r }
+            if let r = rs.last(where: { ($0.move == move || $0.moveCode == code) && $0.warmup != true }) { return r }
         }
         return nil
     }
@@ -2323,9 +2350,10 @@ final class TWStore: ObservableObject {
     /// 上一次练这个动作时每一组的成绩，按当时做的顺序。
     /// 「上次 20×8、20×8、20×7」比只给一个好最后一组，才知道该不该加重量。
     func lastSets(move: String) -> [SetRecord] {
+        let code = MoveMediaLibrary.code(for: move)
         for s in sessions {
             guard let rs = s.records else { continue }
-            let hit = rs.filter { $0.move == move && $0.warmup != true }
+            let hit = rs.filter { ($0.move == move || $0.moveCode == code) && $0.warmup != true }
             if !hit.isEmpty { return hit }
         }
         return []
@@ -2340,7 +2368,7 @@ final class TWStore: ObservableObject {
         for s in sessions where s.date >= cutoff {
             guard let rs = s.records else { continue }
             for r in rs where r.warmup != true {
-                let g = allMoves.first(where: { $0.name == r.move })?.group ?? "其它"
+                let g = allMoves.first(where: { $0.name == r.move || (r.moveCode ?? "") == $0.code })?.group ?? "其它"
                 map[g, default: 0] += 1
             }
         }
@@ -2616,6 +2644,7 @@ final class TWStore: ObservableObject {
             d.set(v, forKey: Key.logs)
         }
         d.set(favoriteMoves, forKey: Key.fav)
+        d.set(hiddenMoves, forKey: Key.hiddenMoves)
 
         d.set(dietTarget, forKey: Key.dt)
         d.set(proteinGoal, forKey: Key.pgoal)
@@ -2742,6 +2771,7 @@ final class TWStore: ObservableObject {
             logs = decoded
         }
         favoriteMoves = d.stringArray(forKey: Key.fav) ?? []
+        hiddenMoves = d.stringArray(forKey: Key.hiddenMoves) ?? []
 
         bodyWeight = d.double(forKey: Key.weight)
         heightCM = d.double(forKey: Key.height)
@@ -2818,6 +2848,29 @@ final class TWStore: ObservableObject {
            let decoded = try? JSONDecoder().decode([ProgressPhoto].self, from: v) {
             progressPhotos = decoded
         }
+        migrateMoveCodes()
+    }
+
+    /// 旧数据只有中文动作名；按当前动作库回填稳定 code，改名后也能对上。
+    private func migrateMoveCodes() {
+        for i in sessions.indices {
+            guard var recs = sessions[i].records else { continue }
+            var changed = false
+            for j in recs.indices where recs[j].moveCode == nil {
+                recs[j].moveCode = MoveMediaLibrary.code(for: recs[j].move)
+                changed = true
+            }
+            if changed { sessions[i].records = recs }
+        }
+        let canonicalFavorites = favoriteMoves.map { name in
+            MoveMediaLibrary.name(forCode: name) ?? name
+        }
+        if canonicalFavorites != favoriteMoves { favoriteMoves = canonicalFavorites }
+        var newPRs: [String: String] = [:]
+        for (key, value) in prs {
+            newPRs[MoveMediaLibrary.name(forCode: key) ?? key] = value
+        }
+        if newPRs != prs { prs = newPRs }
     }
 
     /// 大数组的后台加载：先试分文件，没有再读 UserDefaults 老位置，读到就顺手迁过去。
@@ -2851,6 +2904,7 @@ final class TWStore: ObservableObject {
             if let v = newMeals { self.meals = v }
             if let v = newPhotos { self.mealPhotos = v }
             if let v = newSessions { self.sessions = v }
+            self.migrateMoveCodes()
             self.heavyLoaded = true
             TWLog.add("store", "大数组就绪 · 饮食 \(newMeals?.count ?? 0) 条 · 训练 \(newSessions?.count ?? 0) 场"
                       + (migrated ? " · 已迁到分文件" : ""))

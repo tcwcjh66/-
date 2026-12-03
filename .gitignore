@@ -7,3 +7,4 @@ ios/App/DerivedData/
 .DS_Store
 
 Tools/.cache/
+Tools/__pycache__/
