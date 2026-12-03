@@ -35,18 +35,20 @@ xcrun simctl boot "$DEVICE" 2>/dev/null || true
 xcrun simctl bootstatus "$DEVICE" -b
 xcrun simctl install "$DEVICE" "$APP"
 
-# 状态栏统一成 9:41，截图看起来像成品而不是随机时间
-xcrun simctl status_bar "$DEVICE" override \
-  --time "9:41" --batteryState charged --batteryLevel 100 \
-  --wifiBars 3 --cellularBars 4 2>/dev/null || true
-
 mkdir -p screenshots
+
+# 第一次冷启动最慢：先跑一次首页并等它彻底落稳，再开始正式截图。
+# 这台 Intel runner 上，冷启动 10 秒仍可能停在启动屏。
+xcrun simctl launch "$DEVICE" com.tiancaiwei.app -twSkipOnboarding >/dev/null || true
+sleep 25
+xcrun simctl terminate "$DEVICE" com.tiancaiwei.app 2>/dev/null || true
+sleep 2
 
 # 用启动参数直达页面：custom URL 在模拟器里会弹「Open in Persist?」，截不进干净的图。
 snap() {
   local out="$1"
-  # 冷启动要先解码图片、恢复数据；4 秒只够看到背景和底栏，等 10 秒再截。
-  sleep 10
+  # 冷启动要先解码图片、恢复数据；预热后仍留 15 秒给首帧。
+  sleep 15
   for _ in 1 2 3; do
     sleep 3
     xcrun simctl io "$DEVICE" screenshot "$out" 2>/dev/null || true
