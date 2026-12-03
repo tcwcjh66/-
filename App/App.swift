@@ -69,6 +69,8 @@ struct TianCaiWeiApp: App {
                         store.upsertToday()
                         StepLive.shared.start()
                         StepLive.shared.refresh()
+                        // 角标是按上次离开时的杯数画的，跨了一天就会停在昨天的数字上
+                        store.syncBadge()
                     }
                     else if phase == .background {
                         // 走之前把这天的最终步数落盘，否则切后台后的步数就丢了

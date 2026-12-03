@@ -126,9 +126,6 @@ struct SessionSummarySheet: View {
                         row("训练日", entry.day)
                         divider
                         row("做完的动作", (entry.moveNames ?? []).joined(separator: " · "))
-                        if let skipped = entry.skippedMoves, !skipped.isEmpty {
-                            row("这次跳过", skipped.joined(separator: " · "))
-                        }
                         if streak > 1 {
                             divider
                             row("连续训练", "\(streak) 天")

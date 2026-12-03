@@ -13,14 +13,10 @@ struct RootView: View {
     /// 应用锁：开启后切后台就上锁，回来先过 Face ID
     @State private var locked = false
     @State private var unlocking = false
-    /// 模拟器视觉验收用：`-twSkipOnboarding` 直接进主界面，不污染用户默认值
-    private var skipsOnboarding: Bool {
-        ProcessInfo.processInfo.arguments.contains("-twSkipOnboarding")
-    }
 
     var body: some View {
         Group {
-            if onboarded || skipsOnboarding {
+            if onboarded {
                 content
             } else {
                 OnboardingView {
@@ -41,7 +37,6 @@ struct RootView: View {
         }
         .onAppear {
             if store.lockEnabled { locked = true; askUnlock() }
-            applyLaunchDestination()
         }
     }
 
@@ -93,77 +88,50 @@ struct RootView: View {
         }
     }
 
-    /// 模拟器截图专用：用启动参数直接落到指定页，绕开自定义 URL 的系统确认框。
-    /// 正常用户不会带这些参数，行为不变。
-    private func applyLaunchDestination() {
-        let args = ProcessInfo.processInfo.arguments
-        let destination: String?
-        if let i = args.firstIndex(of: "-twMoveCode"), args.count > i + 1,
-           let move = MoveRepository.all.first(where: { $0.code == args[i + 1] }) {
-            destination = "lib:move:\(move.name)"
-        } else if let i = args.firstIndex(of: "-twMove"), args.count > i + 1 {
-            destination = "lib:move:\(args[i + 1])"
-        } else if let i = args.firstIndex(of: "-twTab"), args.count > i + 1 {
-            destination = args[i + 1]
-        } else {
-            destination = nil
-        }
-        guard let destination else { return }
-        // 等首帧落稳再切页，避免在 onAppear 里改 tab 触发黑屏/布局竞态
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-            go(to: destination)
-        }
+    /// 一处收口：深链、快捷动作、Spotlight 都走这里，省得每个入口各写一遍。
+    /// 解析全在 TWDeepLink 里，是纯函数，所以能被单元测试盖住——
+    /// 以前这段逻辑长在视图里，谁都测不到，改一行就得靠手点。
+    private func go(to key: String) {
+        guard let r = TWDeepLink.route(forShortcut: key) else { return }
+        apply(r)
     }
 
-    /// 一处收口：深链、快捷动作都走这里，省得每个入口各写一遍
-    private func go(to key: String) {
-        switch key {
-        case "today":
-            withAnimation(TWMotion.standard) { tab = .today }
-        case "water":
-            store.addWater(1)
-            withAnimation(TWMotion.standard) { tab = .diet }
-        case "meal":
-            withAnimation(.snappy(duration: 0.26)) { tab = .diet }
-        case "train":
-            withAnimation(.snappy(duration: 0.26)) { tab = .flow }
-        case "weight":
-            withAnimation(.snappy(duration: 0.26)) { tab = .bio }
-        case "weekly", "bio:weekly":
-            withAnimation(.snappy(duration: 0.26)) { tab = .bio }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                NotificationCenter.default.post(name: .twDeepLink, object: "bio:weekly")
+    /// 执行层：路由只回答「去哪、干什么」，动静都在这里出
+    private func apply(_ r: TWRoute) {
+        switch r.tab {
+        case .today: withAnimation(TWMotion.standard) { tab = .today }
+        case .flow:  withAnimation(TWMotion.standard) { tab = .flow }
+        case .diet:  withAnimation(TWMotion.standard) { tab = .diet }
+        case .bio:   withAnimation(TWMotion.standard) { tab = .bio }
+        }
+
+        if r.addWater { store.addWater(1) }
+        if let name = r.planName,
+           let i = store.allPlans.firstIndex(where: { $0.name == name }) {
+            store.setPlan(i)
+        }
+
+        // 页面自己的 sheet 只能等它先出现，所以统一错开一拍再发
+        var cmds: [String] = []
+        if r.trainStart { cmds.append("train:start") }
+        if r.trainNext { cmds.append("train:next") }
+        if r.logSet { cmds.append("train:log") }
+        if let m = r.move { cmds.append("train:move:\(m)") }
+        if r.photo { cmds.append("diet:photo") }
+        if r.searchFood { cmds.append("diet:search") }
+        if r.scanFood { cmds.append("diet:scan") }
+        if r.weight { cmds.append("bio:weight") }
+        if r.sleep { cmds.append("bio:sleep") }
+        if r.weekly { cmds.append("bio:weekly") }
+        if r.settings { cmds.append("app:settings") }
+        if r.search { cmds.append("app:search") }
+        guard !cmds.isEmpty else { return }
+
+        TWHaptic.tap(.soft)
+        for (i, c) in cmds.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35 + Double(i) * 0.05) {
+                NotificationCenter.default.post(name: .twDeepLink, object: c)
             }
-        case "tw.shortcut.water":
-            store.addWater(1)
-            withAnimation(.snappy(duration: 0.26)) { tab = .diet }
-        case "tw.shortcut.train":
-            withAnimation(.snappy(duration: 0.26)) { tab = .flow }
-        case "tw.shortcut.weight":
-            withAnimation(.snappy(duration: 0.26)) { tab = .bio }
-        case "tw.shortcut.photo":
-            withAnimation(.snappy(duration: 0.26)) { tab = .diet }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                NotificationCenter.default.post(name: .twDeepLink, object: "diet:photo")
-            }
-        case "tw.shortcut.set":
-            withAnimation(.snappy(duration: 0.26)) { tab = .flow }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                NotificationCenter.default.post(name: .twDeepLink, object: "train:log")
-            }
-        case "lib":
-            withAnimation(.snappy(duration: 0.26)) { tab = .lib }
-        default:
-            if key.hasPrefix("lib:move:") {
-                let name = String(key.dropFirst("lib:move:".count))
-                withAnimation(.snappy(duration: 0.26)) { tab = .lib }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                    NotificationCenter.default.post(name: .twDeepLink, object: "lib:move:\(name)")
-                }
-                return
-            }
-            // 未知 host（比如快捷指令回传）不抢导航，留在当前页
-            break
         }
     }
 
@@ -177,11 +145,6 @@ struct RootView: View {
                     switch tab {
                     case .today: TodayPage(onOpenFlow: {
                         withAnimation(.snappy(duration: 0.26)) { tab = .flow }
-                    }, onOpenMove: { name in
-                        withAnimation(.snappy(duration: 0.26)) { tab = .lib }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                            NotificationCenter.default.post(name: .twDeepLink, object: "lib:move:\(name)")
-                        }
                     })
                     case .bio:   BioPage()
                     case .lib:   LibPage()
@@ -215,7 +178,6 @@ struct RootView: View {
                 if cmd.hasPrefix("train") { tab = .flow }
                 else if cmd.hasPrefix("diet") { tab = .diet }
                 else if cmd.hasPrefix("bio") { tab = .bio }
-                else if cmd.hasPrefix("lib") { tab = .lib }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .twSpotlight)) { note in
@@ -235,9 +197,11 @@ struct RootView: View {
             }
         }
         .onOpenURL { url in
-            // 先让快捷指令回传（心率、睡眠）吃掉自己的参数；
-            // 它没认领的才交给页面路由，否则同一个 URL 会被处理两遍
-            if !handleIncoming(url) { go(to: url.host ?? "") }
+            guard let event = TWDeepLink.parse(url) else { return }
+            switch event {
+            case .navigate(let r): apply(r)
+            case .health(let h):   applyHealth(h)
+            }
         }
     }
 
@@ -250,153 +214,44 @@ struct RootView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: w)
     }
 
-    /// 快捷指令回传入口：twfit://hr?bpm=72&hrv=45
-    /// 返回 true 表示这个 URL 已经被认领，外层不用再走一遍 tab 路由
-    @discardableResult
-    private func handleIncoming(_ url: URL) -> Bool {
-        guard url.scheme == "twfit" else { return false }
-        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        var dict: [String: String] = [:]
-        for item in items {
-            if let v = item.value, !v.isEmpty { dict[item.name.lowercased()] = v }
-        }
-
-        // 统一深链：twfit://train?start=1 / diet?photo=1 / bio?weight=1 / plan?name=...
-        func post(_ s: String) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                NotificationCenter.default.post(name: .twDeepLink, object: s)
-            }
-        }
-        let host = url.host ?? (url.path.hasPrefix("/") ? String(url.path.dropFirst()) : url.path)
-
-        if host == "today" {
-            withAnimation(TWMotion.standard) { tab = .today }
-            return true
-        }
-        if host == "lib" {
-            withAnimation(TWMotion.standard) { tab = .lib }
-            if let move = dict["move"], !move.isEmpty {
-                post("lib:move:\(move)")
-            }
-            return true
-        }
-        if host == "water" {
-            // 小组件「+1 杯」带 ?add=1；从深链进来默认加一杯
-            if dict["add"] != "0" { store.addWater(1) }
-            withAnimation(TWMotion.standard) { tab = .diet }
-            return true
-        }
-        if host == "train" || dict["open"] == "train" {
-            TWHaptic.tap(.soft)
-            withAnimation(TWMotion.standard) { tab = .flow }
-            if dict["start"] == "1" { post("train:start") }
-            if let m = dict["move"], !m.isEmpty { post("train:move:\(m)") }
-            if dict["next"] == "1" { post("train:next") }
-            return true
-        }
-        if host == "diet" || host == "meal" || dict["open"] == "diet" {
-            TWHaptic.tap(.light)
-            withAnimation(TWMotion.standard) { tab = .diet }
-            // 小组件的「拍餐」格子用的是 twfit://meal，进来就该直接开相机
-            if dict["photo"] == "1" || host == "meal" { post("diet:photo") }
-            return true
-        }
-        if host == "bio" || host == "weight" || dict["open"] == "bio" {
-            TWHaptic.tap(.light)
-            withAnimation(TWMotion.standard) { tab = .bio }
-            if dict["weight"] == "1" || host == "weight" { post("bio:weight") }
-            return true
-        }
-        if host == "plan" {
-            if let name = dict["name"],
-               let i = store.allPlans.firstIndex(where: { $0.name == name }) {
-                store.setPlan(i)
-            }
-            withAnimation(TWMotion.standard) { tab = .flow }
-            return true
-        }
-
-        func val(_ keys: String...) -> Double? {
-            for k in keys {
-                if let s = dict[k], let d = Double(s) { return d }
-            }
-            return nil
-        }
-
-        var changed = false
-
-        if let bpm = val("hr", "bpm"), bpm >= 25, bpm <= 230 {
-            store.hr = Int(bpm)
-            store.measuredHR = Int(bpm)
+    /// 快捷指令回传（心率、睡眠…）在 TWDeepLink 里已经解析成结构体并做完合法性检查，
+    /// 这里只负责落盘。一个数字都没给的链接不会把人拽到「身体」页。
+    private func applyHealth(_ h: TWHealthPayload) {
+        if let v = h.hr {
+            store.hr = v
+            store.measuredHR = v
             store.measuredAt = Date()
             store.hrSource = "快捷指令"
-            changed = true
         }
-        if let hrv = val("hrv"), hrv >= 0, hrv <= 400 {
-            store.hrv = Int(hrv)
-            store.measuredHRV = Int(hrv)
-            changed = true
+        if let v = h.hrv {
+            store.hrv = v
+            store.measuredHRV = v
         }
-        if var o = val("spo2", "oxygen", "o2") {
-            // 健康里的血氧是 0.98 这种小数，快捷指令有时直接给 0.98、有时给 98
-            if o <= 1.5 { o = o * 100 }
-            if o >= 60, o <= 100 {
-                store.watchSpO2 = Int(o.rounded())
-                store.watchSpO2At = Date()
-                changed = true
-            }
+        if let v = h.spo2 {
+            store.watchSpO2 = v
+            store.watchSpO2At = Date()
         }
-        if let rhr = val("rhr", "restinghr"), rhr >= 25, rhr <= 200 {
-            store.restingHR = Int(rhr)
-            changed = true
-        }
-        if let s = val("steps"), s >= 0 {
-            store.watchSteps = Int(s)
-            changed = true
-        }
-        if let d = val("dist", "distance"), d >= 0 {
-            store.pedometerDistance = d
-            changed = true
-        }
-        if let k = val("kcal", "energy"), k >= 0 {
-            store.moveKcal = k
-            changed = true
-        }
-        if let e = val("exercise", "exerciseMin"), e >= 0 {
-            store.exerciseMin = e
-            changed = true
-        }
-        if let st = val("stand"), st >= 0 {
-            store.standHours = st
-            changed = true
-        }
-        if let sl = val("sleep"), sl > 0 {
-            store.watchSleepMin = Int(sl)
-            changed = true
-        }
-        if let dp = val("deep"), dp > 0 {
-            store.watchDeepMin = Int(dp)
-            changed = true
-        }
-        if let md = val("mind", "mindful"), md > 0 {
-            store.mindfulMin = Int(md)
+        if let v = h.restingHR { store.restingHR = v }
+        if let v = h.steps { store.watchSteps = v }
+        if let v = h.distance { store.pedometerDistance = v }
+        if let v = h.kcal { store.moveKcal = v }
+        if let v = h.exercise { store.exerciseMin = v }
+        if let v = h.stand { store.standHours = v }
+        if let v = h.sleepMin { store.watchSleepMin = v }
+        if let v = h.deepMin { store.watchDeepMin = v }
+        if let v = h.mindfulMin {
+            store.mindfulMin = v
             store.mindfulAt = Date()
+            // 正念练过通常意味着人缓下来了，心率变异性那页读的就是这个
             store.mood = "calm"
-            changed = true
         }
 
-        if changed {
-            store.watchSyncAt = Date()
-            store.watchSyncCount += 1
-            store.persist()
-        }
+        store.watchSyncAt = Date()
+        store.watchSyncCount += 1
+        store.persist()
 
-        // 一个参数都没认出来（例如小组件的 twfit://today 旧链接）：留在原地，
-        // 既不要震动，也不要把人拽到「身体」页
-        guard changed else { return false }
         TWHaptic.success()
         withAnimation(TWMotion.standard) { tab = .bio }
-        return true
     }
 }
 

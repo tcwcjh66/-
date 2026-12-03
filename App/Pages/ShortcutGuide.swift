@@ -174,6 +174,8 @@ struct ShortcutGuideSheet: View {
             voiceLine("今天练什么", "「Persist 今天练什么」，不开 App 就能听")
             voiceLine("训练进度", "「Persist 这周练了几次」，读今天几组、这周几次")
             voiceLine("换动作", "「用 Persist 换个动作」，说肌群或器械就切过去")
+            voiceLine("记一餐", "「用 Persist 记一餐」，说名字和大卡数，蛋白碳水按比例折算")
+            voiceLine("还能吃多少", "「Persist 今天还能吃多少」，读剩余热量和蛋白质缺口")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)

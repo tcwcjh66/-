@@ -26,12 +26,9 @@ struct BioPage: View {
     @State private var showWater = false
     @State private var showWaterLog = false
     @State private var showWeekly = false
-    @State private var showYear = false
     @State private var showAch = false
     @State private var showProgress = false
     @State private var showBackfill = false
-    @State private var showSmartPlan = false
-    @State private var weakFocus: String?
 
 
     var body: some View {
@@ -39,7 +36,6 @@ struct BioPage: View {
             PageHeader(title: "身体", subtitle: "本机实测 · 不含模拟数据")
 
             weeklyCard
-            yearCard
             heatmapCard
             hrCard
             watchSyncCard
@@ -48,7 +44,6 @@ struct BioPage: View {
             sleepCard
             sleepTrainCard
             groupVolumeCard
-            weakPointCard
             bodyCard
             weightTrendCard
 
@@ -71,10 +66,6 @@ struct BioPage: View {
                 .environmentObject(store)
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
-        }
-        .sheet(isPresented: $showSmartPlan) {
-            SmartPlanSheet(focusGroup: weakFocus)
-                .environmentObject(store)
         }
         .sheet(isPresented: $showPulse) {
             PulseView { bpm, hrv in
@@ -100,8 +91,12 @@ struct BioPage: View {
         }
         .onAppear { loadSteps() }
         .onReceive(NotificationCenter.default.publisher(for: .twDeepLink)) { note in
-            if (note.object as? String) == "bio:weight" { showBody = true }
-            if (note.object as? String) == "bio:weekly" { showWeekly = true }
+            switch (note.object as? String) ?? "" {
+            case "bio:weight": showBody = true
+            case "bio:sleep":  showSleep = true
+            case "bio:weekly": showWeekly = true
+            default:           break
+            }
         }
         .sheet(isPresented: $showBody) {
             BodySheet(w: $wText, h: $hText, waist: $waistText, goal: $goalText,
@@ -144,12 +139,6 @@ struct BioPage: View {
         }
         .sheet(isPresented: $showWeekly) {
             WeeklyReportPage()
-                .presentationDetents([.large])
-                .presentationCornerRadius(28)
-        }
-        .sheet(isPresented: $showYear) {
-            YearReviewPage()
-                .environmentObject(store)
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
         }
@@ -206,41 +195,6 @@ struct BioPage: View {
                         .font(.tw(15, .bold))
                         .foregroundStyle(TWColor.ink)
                     Text("训练 · 步数 · 蛋白 · 体重，最近 7 天一次算完")
-                        .font(.tw(11.5))
-                        .foregroundStyle(TWColor.ink3)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.tw(12, .bold))
-                    .foregroundStyle(TWColor.ink3)
-            }
-            .padding(14)
-        }
-        .buttonStyle(.twQuiet)
-        .twGlass()
-    }
-
-    private var yearCard: some View {
-        Button {
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-            showYear = true
-        } label: {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(LinearGradient(colors: [TWColor.pink.opacity(0.9), TWColor.purple.opacity(0.8)],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 42, height: 42)
-                    Image(systemName: "sparkles")
-                        .font(.tw(18, .bold))
-                        .foregroundStyle(.white)
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("\(Calendar.current.component(.year, from: Date())) 年度回顾")
-                        .font(.tw(15, .bold))
-                        .foregroundStyle(TWColor.ink)
-                    Text("练了多少天、举起多少吨，生成一张长图")
                         .font(.tw(11.5))
                         .foregroundStyle(TWColor.ink3)
                         .lineLimit(1)
@@ -632,78 +586,6 @@ struct BioPage: View {
                     .font(.tw(12))
                     .foregroundStyle(TWColor.ink2)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(16)
-        .twGlass()
-    }
-
-    /// 不只画分布，直接给出「哪块最该补、补几个动作、怎么补」。
-    private var weakPointCard: some View {
-        let points = TrainingEcosystem.weakPoints(store: store)
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 7) {
-                Image(systemName: "target")
-                    .font(.tw(14, .semibold))
-                    .foregroundStyle(TWColor.coral)
-                Text("肌群弱项")
-                    .font(.tw(15, .bold))
-                    .foregroundStyle(TWColor.ink)
-                Spacer()
-                GlassPill(text: points.isEmpty ? "本周达标" : "优先补 \(points[0].group)",
-                          tint: points.isEmpty ? TWColor.mint : TWColor.coral)
-            }
-
-            if points.isEmpty {
-                Text("本周各肌群都摸到目标了。想再进一步，就挑一个弱项做 2 组加练，别把容量一次拉太满。")
-                    .font(.tw(12))
-                    .foregroundStyle(TWColor.ink3)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                ForEach(points.prefix(2)) { p in
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 6) {
-                            Text(p.group)
-                                .font(.tw(13, .bold))
-                                .foregroundStyle(TWColor.ink)
-                            Text("\(p.sets)/\(p.target) 组")
-                                .font(.tw(11, .semibold))
-                                .foregroundStyle(TWColor.ink3)
-                            Spacer(minLength: 4)
-                            if let d = p.daysSince {
-                                Text(d == 0 ? "今天练过" : "\(d) 天没练")
-                                    .font(.tw(10.5, .medium))
-                                    .foregroundStyle(d >= 7 ? TWColor.coral : TWColor.ink3)
-                            }
-                        }
-                        Text(p.advice)
-                            .font(.tw(12))
-                            .foregroundStyle(TWColor.ink2)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if !p.suggestedMoves.isEmpty {
-                            Text("建议：" + p.suggestedMoves.map(\.name).joined(separator: " / "))
-                                .font(.tw(11))
-                                .foregroundStyle(TWColor.purple)
-                                .lineLimit(1)
-                        }
-                    }
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background { RoundedRectangle(cornerRadius: 12).fill(TWColor.glass(0.42)) }
-                }
-
-                Button {
-                    weakFocus = points.first?.group
-                    showSmartPlan = true
-                } label: {
-                    Label("按弱项生成补强计划", systemImage: "wand.and.stars")
-                        .font(.tw(13, .bold))
-                        .foregroundStyle(TWColor.purple)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background { RoundedRectangle(cornerRadius: 12).fill(TWColor.purple.opacity(0.10)) }
-                }
-                .buttonStyle(.twQuiet)
             }
         }
         .padding(16)

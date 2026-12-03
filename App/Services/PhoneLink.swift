@@ -52,7 +52,6 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
             "active": store.sessionStart == nil ? 0 : 1,
             "water": store.waterCups,
             "waterTarget": store.waterTarget,
-            "picks": TrainingEcosystem.todayPicks(store: store).map(\.move.name),
             "at": Date().timeIntervalSince1970
         ]
 
@@ -97,20 +96,6 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
             }
             if let add = d["addSet"] as? Int, add > 0 {
                 self.addSetFromWatch()
-            }
-            if let move = d["openMove"] as? String, !move.isEmpty {
-                NotificationCenter.default.post(name: .twDeepLink, object: "lib:move:\(move)")
-            }
-            if let raw = d["watchSessionEnd"] as? [String: Any],
-               let id = raw["id"] as? String,
-               let sets = raw["sets"] as? Int,
-               sets > 0 {
-                let minutes = raw["minutes"] as? Int ?? 1
-                let moves = raw["moves"] as? [String] ?? []
-                let ts = raw["start"] as? Double ?? Date().timeIntervalSince1970
-                self.store?.importWatchSession(id: id, sets: sets, minutes: minutes,
-                                               moves: moves, start: Date(timeIntervalSince1970: ts))
-                self.pushToWatch()
             }
         }
     }

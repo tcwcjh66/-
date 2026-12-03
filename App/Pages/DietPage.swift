@@ -89,7 +89,13 @@ struct DietPage: View {
             weekCard
         }
         .onReceive(NotificationCenter.default.publisher(for: .twDeepLink)) { note in
-            if (note.object as? String) == "diet:photo" { showPhoto = true }
+            switch (note.object as? String) ?? "" {
+            case "diet:photo":  showPhoto = true
+            case "diet:add":    showPicker = true
+            case "diet:search": showFoodSearch = true
+            case "diet:scan":   showScanSheet = true
+            default:            break
+            }
         }
         .sheet(isPresented: $showPicker) {
             FoodPicker(defaultSlot: autoSlot) { item in

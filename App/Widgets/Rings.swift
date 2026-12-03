@@ -51,7 +51,7 @@ struct ProgressRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(TWColor.ink3.opacity(0.16), lineWidth: lineWidth)
+                .stroke(TWColor.glass(0.34), lineWidth: lineWidth)
                 .frame(width: size, height: size)
 
             ArcShape(progress: shown)
@@ -69,39 +69,20 @@ struct FourRings: View {
     var exercise: Double
     var stand: Double
     var hrv: Double
-    /// 首页紧凑卡会传 122；默认仍是原来的 176，其他页面不受影响。
-    var size: CGFloat = 176
-
-    private var completion: Int {
-        let avg = (move + exercise + stand + hrv) / 4
-        return Int((avg * 100).rounded())
-    }
 
     var body: some View {
-        let line = max(5, size * 0.0625)
         ZStack {
             // 由外到内逐环落位，像手表上刚填满的样子
-            ProgressRing(value: move, lineWidth: line,
-                         colors: [TWColor.purple, TWColor.violet], size: size)
-            ProgressRing(value: exercise, lineWidth: line,
-                         colors: [TWColor.pink, TWColor.coral], size: size * 0.83, delay: 0.06)
-            ProgressRing(value: stand, lineWidth: line,
-                         colors: [TWColor.mint, TWColor.mintSoft], size: size * 0.66, delay: 0.12)
-            ProgressRing(value: hrv, lineWidth: line,
-                         colors: [TWColor.amber, Color(red: 1.0, green: 0.86, blue: 0.48)], size: size * 0.49, delay: 0.18)
-
-            // 中间给一个总完成度，四环为 0 时也不至于只剩一个空靶心
-            VStack(spacing: 0) {
-                Text("\(completion)%")
-                    .font(.system(size: max(12, size * 0.15), weight: .heavy, design: .rounded))
-                    .foregroundStyle(TWColor.ink)
-                    .monospacedDigit()
-                Text("完成")
-                    .font(.system(size: max(7, size * 0.075), weight: .semibold, design: .rounded))
-                    .foregroundStyle(TWColor.ink3)
-            }
+            ProgressRing(value: move, lineWidth: 11,
+                         colors: [TWColor.purple, TWColor.violet], size: 176)
+            ProgressRing(value: exercise, lineWidth: 11,
+                         colors: [TWColor.pink, TWColor.coral], size: 146, delay: 0.06)
+            ProgressRing(value: stand, lineWidth: 11,
+                         colors: [TWColor.mint, TWColor.mintSoft], size: 116, delay: 0.12)
+            ProgressRing(value: hrv, lineWidth: 11,
+                         colors: [TWColor.amber, Color(red: 1.0, green: 0.86, blue: 0.48)], size: 86, delay: 0.18)
         }
-        .frame(width: size, height: size)
+        .frame(width: 176, height: 176)
     }
 }
 

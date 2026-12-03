@@ -24,17 +24,11 @@ struct SettingsSheet: View {
     @State private var iconMsg: String = ""
     @State private var showChangelog = false
     @State private var lockOK = TWLock.canUse
-    @AppStorage("tw.home.hidePlateau") private var hidePlateau = false
-    @AppStorage("tw.home.hideWeek") private var hideWeek = false
-    @AppStorage("tw.home.hideTrend") private var hideTrend = false
-    @AppStorage("tw.home.hideTip") private var hideTip = false
 
     private var versionText: String {
-        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.0"
-        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-        // 构建号 + commit 前 7 位：手机上装的是哪一版，一眼能对上
-        let c = Bundle.main.infoDictionary?["TWCommit"] as? String ?? ""
-        return c.isEmpty ? "\(v) · build \(b)" : "\(v) · build \(b) · \(c)"
+        // 版本号的解析收在 TWAppInfo 一处：这里、备份文件头、报表
+        // 以前各读各的 Bundle，缺一个 key 就各显一个样
+        TWAppInfo.full
     }
 
     var body: some View {
@@ -67,7 +61,6 @@ struct SettingsSheet: View {
 
                     overviewCard
                     notifyCard
-                    homeCard
                     healthCard
                     sideloadCard
                     goalCard
@@ -169,47 +162,6 @@ struct SettingsSheet: View {
         .twGlass()
     }
 
-    private var homeCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 6) {
-                Image(systemName: "rectangle.3.group")
-                    .font(.tw(14, .semibold))
-                    .foregroundStyle(TWColor.purple)
-                Text("首页卡片")
-                    .font(.tw(15, .bold))
-                    .foregroundStyle(TWColor.ink)
-                Spacer()
-            }
-
-            toggleLine(icon: "exclamationmark.triangle",
-                       tint: TWColor.amber,
-                       title: "停滞提醒",
-                       detail: "某个动作很久没进步时，在首页提示",
-                       on: Binding(get: { !hidePlateau }, set: { hidePlateau = !$0 }))
-            toggleLine(icon: "calendar",
-                       tint: TWColor.mint,
-                       title: "本周打卡",
-                       detail: "这周练了几天、还差几次",
-                       on: Binding(get: { !hideWeek }, set: { hideWeek = !$0 }))
-            toggleLine(icon: "chart.xyaxis.line",
-                       tint: TWColor.blue,
-                       title: "趋势",
-                       detail: "体重、训练量这些长期曲线",
-                       on: Binding(get: { !hideTrend }, set: { hideTrend = !$0 }))
-            toggleLine(icon: "lightbulb",
-                       tint: TWColor.coral,
-                       title: "今日建议",
-                       detail: "根据恢复度给的一条小建议",
-                       on: Binding(get: { !hideTip }, set: { hideTip = !$0 }))
-
-            Text("只影响首页显示，数据一条都不会少。")
-                .font(.tw(11))
-                .foregroundStyle(TWColor.ink3)
-        }
-        .padding(16)
-        .twGlass()
-    }
-
     private var notifyCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -292,17 +244,6 @@ struct SettingsSheet: View {
                         set: { on in
                             TWCalendar.isOn = on
                             if on { Task { _ = await TWCalendar.requestAccess() } }
-                        }))
-
-            toggleLine(icon: "checklist",
-                       tint: TWColor.coral,
-                       title: "训练写进提醒事项",
-                       detail: "开练时把动作放进「Persist 训练」清单，练完自动勾掉",
-                       on: Binding(
-                        get: { TWReminders.isOn },
-                        set: { on in
-                            TWReminders.isOn = on
-                            if on { Task { _ = await TWReminders.requestAccess() } }
                         }))
 
             Text("本地通知，不联网。关了就不会再响。")

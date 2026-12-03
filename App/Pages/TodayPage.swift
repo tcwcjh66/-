@@ -9,18 +9,7 @@ struct TodayPage: View {
     @State private var showSearch = false
     @State private var showWaterLog = false
     @State private var showRingInfo = false
-    @State private var homePickOffset = 0
-    /// 首页卡片显隐：设置里能关掉不想看的那几张
-    @AppStorage("tw.home.hidePlateau") private var hidePlateau = false
-    @AppStorage("tw.home.hideWeek") private var hideWeek = false
-    @AppStorage("tw.home.hideTrend") private var hideTrend = false
-    @AppStorage("tw.home.hideTip") private var hideTip = false
     var onOpenFlow: () -> Void = {}
-    var onOpenMove: (String) -> Void = { _ in }
-
-    private var homePicks: [MovePick] {
-        TrainingEcosystem.todayPicks(store: store, offset: homePickOffset)
-    }
 
     private var dateText: String {
         let f = DateFormatter()
@@ -42,16 +31,10 @@ struct TodayPage: View {
                     .padding(.bottom, 10)
             }
             VStack(spacing: 12) {
-                // 立绘 + 四环并排，压成一张紧凑的「今天状态」卡
+                // 立绘 + 四环 = 一张「今天状态」卡
                 VStack(spacing: 0) {
-                    HStack(alignment: .center, spacing: 8) {
-                        heroDial
-                        ringsCard
-                        heroMetrics
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-
+                    heroDial
+                    ringsCard
                     recoveryBar
                 }
                 .twGlass(radius: 24)
@@ -61,30 +44,24 @@ struct TodayPage: View {
                 todayTrainCard
                     .twGlass(radius: 20)
 
-                if !hidePlateau, let p = store.plateau, !store.isDeloadWeek {
+                if let p = store.plateau, !store.isDeloadWeek {
                     plateauCard(p)
                         .twGlass(radius: 20)
                 }
 
-                if !hideWeek {
-                    weekGridCard
-                        .twGlass(radius: 20)
-                }
+                weekGridCard
+                    .twGlass(radius: 20)
 
                 statsRow
 
                 waterQuick
                     .twGlass(radius: 18)
 
-                if !hideTrend {
-                    trendCard
-                        .twGlass(radius: 20)
-                }
+                trendCard
+                    .twGlass(radius: 20)
 
-                if !hideTip {
-                    tipCard
-                        .twGlass(radius: 20)
-                }
+                tipCard
+                    .twGlass(radius: 20)
 
                 moodRow
                     .twGlass(radius: 20)
@@ -94,6 +71,14 @@ struct TodayPage: View {
         .offset(y: appeared ? 0 : 12)
         .onAppear {
             withAnimation(.easeOut(duration: 0.5)) { appeared = true }
+        }
+        // 首页自己也是深链的落点：twfit://settings、twfit://search
+        .onReceive(NotificationCenter.default.publisher(for: .twDeepLink)) { note in
+            switch (note.object as? String) ?? "" {
+            case "app:settings": showSettings = true
+            case "app:search":   showSearch = true
+            default:             break
+            }
         }
         .sheet(isPresented: $showSettings) {
             SettingsSheet()
@@ -339,30 +324,22 @@ struct TodayPage: View {
     }
 
     private var heroDial: some View {
-        let isSleep = store.avatarAsset.hasSuffix("sleep")
-        let h: CGFloat = isSleep ? 150 : 168
-        return GeometryReader { geo in
-            let w = max(96, geo.size.width - 4)
+        GeometryReader { geo in
+            let isSleep = store.avatarAsset.hasSuffix("sleep")
+            let h: CGFloat = isSleep ? 252 : 322
+            // 两边各留 12pt，别让它贴着卡片边；横版按宽度换算出来的高度正好落在 h 里
+            let w = max(180, geo.size.width - 24)
             ZStack {
-                // 一层很淡的紫粉光晕，把立绘从玻璃卡里托起来，避免白底上发飘
-                Ellipse()
-                    .fill(LinearGradient(colors: [TWColor.purple.opacity(0.13),
-                                                  TWColor.pink.opacity(0.07)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(width: w * 0.92, height: h * 0.72)
-                    .blur(radius: 16)
-                    .offset(y: h * 0.06)
                 LivingAvatar(asset: store.avatarAsset, mood: store.mood,
                              hour: Calendar.current.component(.hour, from: Date()),
                              boxWidth: w,
-                             boxHeight: h,
-                             artHeight: h - 16)
+                             boxHeight: h)
                     .id(store.avatarAsset)
                     .transition(.opacity)
             }
             .frame(width: geo.size.width, height: h)
         }
-        .frame(width: 108, height: h)
+        .frame(height: store.avatarAsset.hasSuffix("sleep") ? 252 : 322)
         .animation(.easeInOut(duration: 0.42), value: store.avatarAsset)
     }
 
@@ -400,14 +377,28 @@ struct TodayPage: View {
     }
 
     private var ringsCard: some View {
-        FourRings(
-            move: store.ringMove,
-            exercise: store.ringExercise,
-            stand: store.ringStand,
-            hrv: store.ringHrv,
-            size: 116
-        )
-        .frame(width: 116, height: 116)
+        HStack(spacing: 16) {
+            FourRings(
+                move: store.ringMove,
+                exercise: store.ringExercise,
+                stand: store.ringStand,
+                hrv: store.ringHrv
+            )
+            .frame(width: 168, height: 168)
+
+            VStack(alignment: .leading, spacing: 11) {
+                ringRow(color: TWColor.purple, label: "活动", value: "\(Int(store.moveKcal))",
+                        unit: "/\(Int(store.moveTarget))kcal")
+                ringRow(color: TWColor.pink, label: "锻炼", value: "\(Int(store.exerciseMin))",
+                        unit: "/\(Int(store.exerciseTarget))分")
+                ringRow(color: TWColor.mint, label: "站立", value: "\(Int(store.standHours))",
+                        unit: "/\(Int(store.standTarget))时")
+                ringRow(color: TWColor.amber, label: "HRV", value: "\(store.hrv)", unit: "ms")
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 16)
+        .padding(.horizontal, 14)
         .contentShape(Rectangle())
         .onTapGesture {
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -418,43 +409,21 @@ struct TodayPage: View {
         .accessibilityHint("轻点查看每一项怎么算出来的")
     }
 
-    /// 四项指标与四环同高：每行左标签、右数值，整体和立绘、圆环对齐到一条中轴。
-    private var heroMetrics: some View {
-        VStack(spacing: 7) {
-            heroMetric(color: TWColor.purple, label: "活动",
-                       value: "\(Int(store.moveKcal))", unit: "/\(Int(store.moveTarget)) kcal")
-            heroMetric(color: TWColor.pink, label: "锻炼",
-                       value: "\(Int(store.exerciseMin))", unit: "/\(Int(store.exerciseTarget)) 分")
-            heroMetric(color: TWColor.mint, label: "站立",
-                       value: "\(Int(store.standHours))", unit: "/\(Int(store.standTarget)) 时")
-            heroMetric(color: TWColor.amber, label: "HRV",
-                       value: "\(store.hrv)", unit: "ms")
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func heroMetric(color: Color, label: String, value: String, unit: String) -> some View {
-        HStack(spacing: 5) {
+    private func ringRow(color: Color, label: String, value: String, unit: String) -> some View {
+        HStack(spacing: 7) {
             Circle()
                 .fill(color)
-                .frame(width: 5.5, height: 5.5)
-                .shadow(color: color.opacity(0.40), radius: 2)
+                .frame(width: 7, height: 7)
+                .shadow(color: color.opacity(0.5), radius: 3)
             Text(label)
-                .font(.tw(10.5, .semibold))
+                .font(.tw(13.5, .semibold))
                 .foregroundStyle(TWColor.ink2)
-                .lineLimit(1)
-            Spacer(minLength: 2)
-            HStack(alignment: .firstTextBaseline, spacing: 1) {
-                Text(value)
-                    .font(.tw(14, .heavy))
-                    .foregroundStyle(TWColor.ink)
-                    .monospacedDigit()
-                Text(unit)
-                    .font(.tw(8.5, .medium))
-                    .foregroundStyle(TWColor.ink3)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-            }
+            Text(value)
+                .font(.tw(16, .heavy))
+                .foregroundStyle(TWColor.ink)
+            Text(unit)
+                .font(.tw(12, .medium))
+                .foregroundStyle(TWColor.ink3)
         }
     }
 
@@ -596,62 +565,6 @@ struct TodayPage: View {
         return store.sessions.filter { $0.date >= since }.count
     }
 
-    private var recommendationStrip: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 5) {
-                Image(systemName: "sparkles")
-                    .font(.tw(10, .bold))
-                    .foregroundStyle(TWColor.pink)
-                Text("今天推荐")
-                    .font(.tw(10.5, .bold))
-                    .foregroundStyle(TWColor.ink3)
-                Spacer(minLength: 0)
-                Button {
-                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-                    withAnimation(.snappy(duration: 0.2)) { homePickOffset += 3 }
-                } label: {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.tw(10, .semibold))
-                        .foregroundStyle(TWColor.ink3)
-                        .frame(width: 24, height: 20)
-                }
-                .buttonStyle(.twQuiet)
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 7) {
-                    ForEach(homePicks) { pick in
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            onOpenMove(pick.move.name)
-                        } label: {
-                            HStack(spacing: 6) {
-                                MoveFigure(name: pick.move.name, size: 28)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(pick.move.name)
-                                        .font(.tw(11, .bold))
-                                        .foregroundStyle(TWColor.ink)
-                                        .lineLimit(1)
-                                    Text(pick.reason)
-                                        .font(.tw(9, .medium))
-                                        .foregroundStyle(TWColor.ink3)
-                                        .lineLimit(1)
-                                }
-                            }
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 5)
-                            .background {
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                    .fill(TWColor.glass(0.45))
-                            }
-                        }
-                        .buttonStyle(.twQuiet)
-                    }
-                }
-                .padding(.vertical, 1)
-            }
-        }
-    }
-
     private var todayTrainCard: some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack {
@@ -665,10 +578,6 @@ struct TodayPage: View {
             Text(todayPlanLine)
                 .font(.tw(11.5, .regular))
                 .foregroundStyle(TWColor.ink3)
-
-            if !homePicks.isEmpty {
-                recommendationStrip
-            }
 
             if store.sessionStart != nil {
                 HStack(spacing: 8) {

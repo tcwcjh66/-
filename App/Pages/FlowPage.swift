@@ -32,14 +32,11 @@ struct FlowPage: View {
     @State private var showSwitchConfirm = false
     @State private var showPlanEditor = false
     @State private var editPlanIndex: Int?
-    @State private var showSmartPlan = false
     @State private var showRestSet = false
     /// 本次训练替换过的动作：key 是计划里的原名，value 是实际练的动作。
     /// 只影响这次训练，不动计划模板。
     @State private var swapped: [String: String] = [:]
     @State private var swapTarget: PlanItem?
-    /// 这次训练打算先跳过的动作，key 是「训练日｜计划动作名」，只影响本次
-    @State private var skipped: Set<String> = []
 
     /// 这组自己的秒表：组间休息管“歇多久”，它管“这一组做了多久”
     @State private var setRun = false
@@ -226,12 +223,8 @@ struct FlowPage: View {
             PlanEditorSheet(editIndex: editPlanIndex)
                 .environmentObject(store)
         }
-        .sheet(isPresented: $showSmartPlan) {
-            SmartPlanSheet()
-                .environmentObject(store)
-        }
         .sheet(isPresented: $showRestSet) {
-            RestSettingSheet(move: activeMove)
+            RestSettingSheet()
                 .environmentObject(store)
                 .presentationDetents([.height(420)])
                 .presentationCornerRadius(26)
@@ -260,7 +253,6 @@ struct FlowPage: View {
                     withAnimation(.snappy(duration: 0.22)) {
                         store.setPlan(p, day: 0)
                         doneMoves.removeAll()
-                        skipped.removeAll()
                     }
                 }
                 pendingPlan = nil
@@ -341,15 +333,7 @@ struct FlowPage: View {
                 editPlanIndex = nil
                 showPlanEditor = true
             } label: {
-                toolChip("自定义", icon: "plus.circle.fill", active: false)
-            }
-            .buttonStyle(.twQuiet)
-
-            Button {
-                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-                showSmartPlan = true
-            } label: {
-                toolChip("智能计划", icon: "wand.and.stars", active: true)
+                toolChip("自定义方案", icon: "plus.circle.fill", active: false)
             }
             .buttonStyle(.twQuiet)
 
@@ -370,8 +354,8 @@ struct FlowPage: View {
                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                 showRestSet = true
             } label: {
-                toolChip(restChipText,
-                         icon: "timer", active: (store.restByMove[activeMove] ?? 0) > 0 || store.restOverride > 0)
+                toolChip(store.restOverride == 0 ? "休息 · 跟随" : "休息 \(store.restOverride)s",
+                         icon: "timer", active: store.restOverride > 0)
             }
             .buttonStyle(.twQuiet)
         }
@@ -408,7 +392,6 @@ struct FlowPage: View {
                             withAnimation(.snappy(duration: 0.22)) {
                                 store.setPlan(pair.offset, day: 0)
                                 doneMoves.removeAll()
-                                skipped.removeAll()
                             }
                         }
                     } label: {
@@ -432,39 +415,6 @@ struct FlowPage: View {
                         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .buttonStyle(.twQuiet)
-                    .contextMenu {
-                        Button {
-                            withAnimation(.snappy(duration: 0.2)) {
-                                store.duplicatePlan(at: pair.offset)
-                                doneMoves.removeAll()
-                                skipped.removeAll()
-                            }
-                        } label: {
-                            Label("复制为新方案", systemImage: "plus.square.on.square")
-                        }
-                        if pair.offset != planIndex {
-                            Button {
-                                withAnimation(.snappy(duration: 0.2)) {
-                                    store.setPlan(pair.offset, day: 0)
-                                    doneMoves.removeAll()
-                                    skipped.removeAll()
-                                }
-                            } label: {
-                                Label("设为当前方案", systemImage: "checkmark.circle")
-                            }
-                        }
-                        if pair.offset >= planTemplates.count {
-                            Button(role: .destructive) {
-                                withAnimation(.snappy(duration: 0.2)) {
-                                    store.deletePlan(at: pair.offset)
-                                    doneMoves.removeAll()
-                                    skipped.removeAll()
-                                }
-                            } label: {
-                                Label("删除这个方案", systemImage: "trash")
-                            }
-                        }
-                    }
                 }
             }
             .padding(.vertical, 2)
@@ -481,7 +431,6 @@ struct FlowPage: View {
                     withAnimation(.snappy(duration: 0.2)) {
                         store.setPlan(planIndex, day: pair.offset)
                         doneMoves.removeAll()
-                        skipped.removeAll()
                     }
                 } label: {
                     Text(pair.element.title)
@@ -550,7 +499,10 @@ struct FlowPage: View {
     /// 从通知/语音/深链进来，直接开今天这一练
     private func startToday() {
         guard store.sessionStart == nil else { return }
-        startTraining()
+        store.startSession(moves: day.items.map { swapped[$0.name] ?? $0.name })
+        doneMoves.removeAll()
+        activeMove = day.items.first.map { swapped[$0.name] ?? $0.name } ?? ""
+        TWRestLive.begin(plan: plan.name)
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 
@@ -612,10 +564,8 @@ struct FlowPage: View {
                     Button {
                         withAnimation(.snappy(duration: 0.2)) {
                             if let e = store.endSession(plan: plan.name, day: day.title,
-                                                        moves: max(0, day.items.count - skippedNames.count),
-                                                        moveNames: day.items
-                                                            .filter { !skipped.contains("\(day.title)｜\($0.name)") }
-                                                            .map { swapped[$0.name] ?? $0.name },
+                                                        moves: day.items.count,
+                                                        moveNames: day.items.map { swapped[$0.name] ?? $0.name },
                                                         plannedSets: planTotalSets) {
                                 summaryEntry = e
                                 summaryPrev = store.sessions.dropFirst()
@@ -623,7 +573,6 @@ struct FlowPage: View {
                                 summaryStreak = max(1, store.trainingStreak)
                             }
                             doneMoves.removeAll()
-                            skipped.removeAll()
                             running = false
                             restFrom = ""
                             restNext = ""
@@ -659,7 +608,10 @@ struct FlowPage: View {
                 Button {
                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                     withAnimation(.snappy(duration: 0.2)) {
-                        startTraining()
+                        store.startSession(moves: day.items.map { swapped[$0.name] ?? $0.name })
+                        doneMoves.removeAll()
+                        activeMove = day.items.first.map { swapped[$0.name] ?? $0.name } ?? ""
+                        TWRestLive.begin(plan: plan.name)
                     }
                 } label: {
                     HStack(spacing: 7) {
@@ -712,52 +664,11 @@ struct FlowPage: View {
         return max(10, Int((isMin ? v * 60 : v).rounded()))
     }
 
-    /// 本次训练跳过 / 恢复一个动作。跳过只影响这一轮，不改方案本身。
-    private func toggleSkip(_ item: PlanItem, key: String) {
-        let name = swapped[item.name] ?? item.name
-        if skipped.contains(key) {
-            skipped.remove(key)
-            if store.sessionStart != nil { store.unskipMove(name) }
-        } else {
-            skipped.insert(key)
-            doneMoves.remove(key)
-            if store.sessionStart != nil { store.skipMove(name) }
-            if activeMove == name {
-                activeMove = day.items.first { !skipped.contains(self.moveKey($0)) }
-                    .map { swapped[$0.name] ?? $0.name } ?? ""
-            }
-        }
-    }
-
-    private func moveKey(_ item: PlanItem) -> String {
-        "\(day.title)｜\(item.name)"
-    }
-
-    private var skippedNames: [String] {
-        day.items.filter { skipped.contains(moveKey($0)) }
-            .map { swapped[$0.name] ?? $0.name }
-    }
-
-    /// 统一开练入口：把本次跳过的动作排除在「已安排」之外，但保留在结算里
-    private func startTraining() {
-        let skip = skippedNames
-        let moves = day.items.map { swapped[$0.name] ?? $0.name }.filter { !skip.contains($0) }
-        store.startSession(moves: moves, skipped: skip)
-        doneMoves.removeAll()
-        activeMove = moves.first ?? ""
-        TWRestLive.begin(plan: plan.name)
-    }
-
-    private var restChipText: String {
-        if let v = store.restByMove[activeMove], v > 0 { return "休息 \(v)s" }
-        if store.restOverride > 0 { return "休息 \(store.restOverride)s" }
-        return "休息 · 跟随"
-    }
-
     private func toggleDone(_ name: String, key: String, rest: String, next: String) {
-        if skipped.contains(key) { return }
         if store.sessionStart == nil {
-            startTraining()
+            store.startSession(moves: day.items.map { swapped[$0.name] ?? $0.name })
+            activeMove = day.items.first.map { swapped[$0.name] ?? $0.name } ?? ""
+            TWRestLive.begin(plan: plan.name)
         }
         if doneMoves.contains(key) {
             doneMoves.remove(key)
@@ -772,7 +683,7 @@ struct FlowPage: View {
             store.addSet(weight: setWeight, reps: setReps, move: name, rir: rir, warmup: warm)
             if warm { isWarmupSet = false }
             // 基准是这个动作自己的 rest；有全局覆盖就用覆盖值
-            let base = store.restFor(move: name, base: restSeconds(rest))
+            let base = store.restOverride > 0 ? store.restOverride : restSeconds(rest)
             // 热身组固定歇短一点；正式组按上一组的余力自适应（力竭多歇、轻松少歇）
             let sec = warm ? min(45, base) : store.adaptiveRest(base: base, rir: rir)
             if warm {
@@ -1090,7 +1001,6 @@ struct FlowPage: View {
                 ForEach(Array(day.items.enumerated()), id: \.element.id) { pair in
                     let key = "\(day.title)｜\(pair.element.name)"
                     let done = doneMoves.contains(key)
-                    let isSkipped = skipped.contains(key)
                     let nm = swapped[pair.element.name] ?? pair.element.name
                     HStack(spacing: 10) {
                         Button {
@@ -1127,8 +1037,8 @@ struct FlowPage: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(nm)
                                 .font(.tw(14.5, .semibold))
-                                .foregroundStyle(done || isSkipped ? TWColor.ink3 : TWColor.ink)
-                                .strikethrough(done || isSkipped, color: TWColor.ink3)
+                                .foregroundStyle(done ? TWColor.ink3 : TWColor.ink)
+                                .strikethrough(done, color: TWColor.ink3)
                                 .lineLimit(1)
                             let lastRecs = store.lastSets(move: nm)
                             if !lastRecs.isEmpty {
@@ -1164,21 +1074,6 @@ struct FlowPage: View {
                             .buttonStyle(.twQuiet)
                         }
 
-                        if !done {
-                            Button {
-                                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-                                withAnimation(.snappy(duration: 0.2)) { toggleSkip(pair.element, key: key) }
-                            } label: {
-                                Text(isSkipped ? "恢复" : "跳过")
-                                    .font(.tw(9.5, .bold))
-                                    .foregroundStyle(isSkipped ? TWColor.mint : TWColor.ink3)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 3)
-                                    .background { Capsule().fill((isSkipped ? TWColor.mint : TWColor.ink3).opacity(0.10)) }
-                            }
-                            .buttonStyle(.twQuiet)
-                        }
-
                         Button {
                             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                             swapTarget = pair.element
@@ -1201,16 +1096,7 @@ struct FlowPage: View {
                             .foregroundStyle(done ? TWColor.ink3 : TWColor.purple)
                             .lineLimit(1)
                     }
-                    .opacity(isSkipped ? 0.55 : 1)
                     .padding(.vertical, 9)
-                    .contextMenu {
-                        Button {
-                            withAnimation(.snappy(duration: 0.2)) { toggleSkip(pair.element, key: key) }
-                        } label: {
-                            Label(isSkipped ? "恢复这个动作" : "这次跳过这个动作",
-                                  systemImage: isSkipped ? "arrow.uturn.backward" : "forward.end")
-                        }
-                    }
 
                     if pair.offset < day.items.count - 1 {
                         Rectangle()

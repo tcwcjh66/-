@@ -91,21 +91,6 @@ struct PlanEditorSheet: View {
                     }
                 }
 
-                if editIndex != nil {
-                    Section {
-                        Button {
-                            generateNextPhase()
-                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        } label: {
-                            Label("按下阶段生成重量", systemImage: "arrow.up.forward.circle.fill")
-                                .font(.tw(14, .semibold))
-                        }
-                        Text("按每个动作最近一次的实际重量 +2.5kg；没练过的动作保持原样。生成后还能手动改。")
-                            .font(.tw(11))
-                            .foregroundStyle(TWColor.ink3)
-                    }
-                }
-
                 Section {
                     Button(role: .destructive) {
                         if let i = editIndex, i >= 0, i < store.customPlans.count {
@@ -147,37 +132,6 @@ struct PlanEditorSheet: View {
                 .environmentObject(store)
             }
         }
-    }
-
-    /// 下阶段：每个动作取最近一次实际重量，加 2.5kg 写回方案
-    private func generateNextPhase() {
-        for di in draft.days.indices {
-            for si in draft.days[di].sets.indices {
-                let name = draft.days[di].sets[si].name
-                guard !name.isEmpty else { continue }
-                var base: Double = 0
-                if let rec = store.lastRecord(move: name), rec.weight > 0 {
-                    base = rec.weight
-                } else if let w = number(in: draft.days[di].sets[si].weight), w > 0 {
-                    base = w
-                }
-                guard base > 0 else { continue }
-                let next = ((base + 2.5) * 2).rounded() / 2
-                draft.days[di].sets[si].weight = next == next.rounded()
-                    ? String(Int(next))
-                    : String(format: "%.1f", next)
-            }
-        }
-        store.persist()
-    }
-
-    private func number(in text: String) -> Double? {
-        var s = ""
-        for ch in text {
-            if ch.isNumber || ch == "." { s.append(ch) }
-            else if !s.isEmpty { break }
-        }
-        return Double(s)
     }
 
     private func save() {
@@ -264,24 +218,18 @@ struct RestSettingSheet: View {
     @EnvironmentObject var store: TWStore
     @Environment(\.dismiss) private var dismiss
     @State private var value: Double = 0
-    /// 传了动作名就只改这个动作的休息，之后一直记住；留空改全局
-    var move: String = ""
 
     private let presets = [0, 30, 45, 60, 90, 120]
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 18) {
-                Text(move.isEmpty ? "组间休息" : "组间休息 · \(move)")
+                Text("组间休息")
                     .font(.tw(26, .heavy, .rounded))
 
                 Text(value == 0
-                     ? (move.isEmpty
-                        ? "跟随动作自带：每个方案里写多少秒就歇多少秒。"
-                        : "跟随动作自带：这个动作先按方案里的秒数歇。")
-                     : (move.isEmpty
-                        ? "统一 \(Int(value)) 秒：不管方案里写多少，每组做完都歇这么久。"
-                        : "\(move) 以后都歇 \(Int(value)) 秒，换个动作不受影响。"))
+                     ? "跟随动作自带：每个方案里写多少秒就歇多少秒。"
+                     : "统一 \(Int(value)) 秒：不管方案里写多少，每组做完都歇这么久。")
                     .font(.tw(13))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -318,12 +266,7 @@ struct RestSettingSheet: View {
                 Spacer()
 
                 Button {
-                    let sec = Int(value)
-                    if move.isEmpty {
-                        store.restOverride = sec
-                    } else {
-                        store.restByMove[move] = sec
-                    }
+                    store.restOverride = Int(value)
                     store.persist()
                     dismiss()
                 } label: {
@@ -347,11 +290,7 @@ struct RestSettingSheet: View {
                     Button("关闭") { dismiss() }
                 }
             }
-            .onAppear {
-                value = Double(move.isEmpty
-                               ? store.restOverride
-                               : (store.restByMove[move] ?? store.restOverride))
-            }
+            .onAppear { value = Double(store.restOverride) }
         }
     }
 }

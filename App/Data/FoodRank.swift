@@ -172,15 +172,9 @@ enum FoodRank {
                 // 拼音：手打或语音进来「leshi」「lssp」
                 let py = FoodLex.pinyin(f.name)
                 let ini = FoodLex.initials(f.name)
-                if !py.isEmpty, py == key {
-                    s = 88
-                    why = "拼音全拼完全对得上"
-                } else if !py.isEmpty, py.hasPrefix(key) || py.contains(key) {
+                if !py.isEmpty, py.hasPrefix(key) || py.contains(key) {
                     s = 74
                     why = "拼音对得上"
-                } else if !ini.isEmpty, ini == key {
-                    s = 80
-                    why = "首字母完全对得上"
                 } else if !ini.isEmpty, ini.hasPrefix(key) {
                     s = 66
                     why = "首字母对得上"
@@ -248,23 +242,16 @@ enum FoodLex {
         return out
     }
 
-    /// ICU 对多音字会挑一个默认读音：食物里的「茄」要 qié，不是 jiā。
-    private static func foodPhonetics(_ s: String) -> String {
-        String(s.map { $0 == "茄" ? "且" : $0 })
-    }
-
     /// 全拼（无声调、小写）；已经是英文的会原样返回
     static func pinyin(_ s: String) -> String {
-        let source = foodPhonetics(s)
-        guard let latin = source.applyingTransform(.toLatin, reverse: false) else { return "" }
+        guard let latin = s.applyingTransform(.toLatin, reverse: false) else { return "" }
         let plain = latin.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
         return plain.filter { $0.isASCII && $0.isLetter }.lowercased()
     }
 
     /// 首字母：乐事薯片 → lssp
     static func initials(_ s: String) -> String {
-        let source = foodPhonetics(s)
-        guard let latin = source.applyingTransform(.toLatin, reverse: false) else { return "" }
+        guard let latin = s.applyingTransform(.toLatin, reverse: false) else { return "" }
         let plain = latin.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
         let parts = plain.split { $0 == " " || $0 == "-" || $0 == "'" }
         var out = ""

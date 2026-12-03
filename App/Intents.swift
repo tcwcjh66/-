@@ -9,8 +9,8 @@ struct LogWaterIntent: AppIntent {
     static var openAppWhenRun: Bool = false
 
     // 有默认值：说「记一杯水」Siri 不会再追问「几杯」
-    @Parameter(title: "杯数", default: 1)
-    var cups: Int
+    @Parameter(title: "杯数")
+    var cups: Int = 1
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let left = await MainActor.run { () -> Int in
@@ -301,9 +301,91 @@ struct FinishTrainingIntent: AppIntent {
     }
 }
 
+// MARK: - 记一餐
+
+/// 手上带油、手机架在一边，说一句「记一份鸡胸三百大卡」就够了。
+/// 蛋白/碳水/脂肪按 25% / 45% / 30% 的能量比折算成克数：
+/// 这是通用配比，只在大卡数是模糊录入时用，比一律记 0 克有用得多。
+struct LogMealIntent: AppIntent {
+    static var title: LocalizedStringResource = "记一餐"
+    static var description: IntentDescription = IntentDescription("按名字和大卡数记一餐，蛋白质和碳水按通用比例折算。")
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "吃了什么")
+    var name: String
+
+    @Parameter(title: "多少大卡")
+    var kcal: Double
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return .result(dialog: "得先说吃了什么，这次没记。")
+        }
+        guard kcal > 0, kcal <= 4000 else {
+            return .result(dialog: "一餐的大卡数得在 0 到 4000 之间，这次没记。")
+        }
+
+        let left = await MainActor.run { () -> Int in
+            let s = TWStore.shared
+            s.addMeal(MealEntry(name: trimmed,
+                                grams: 0,
+                                kcal: kcal,
+                                protein: kcal * 0.25 / 4,
+                                carb: kcal * 0.45 / 4,
+                                fat: kcal * 0.30 / 9,
+                                veg: 0,
+                                slot: twMealSlot(),
+                                time: Date()))
+            return Int(s.dietLeft.rounded())
+        }
+
+        let k = Int(kcal.rounded())
+        if left > 0 {
+            return .result(dialog: "记下了，\(trimmed) \(k) 千卡。今天还剩 \(left) 千卡。")
+        }
+        return .result(dialog: "记下了，\(trimmed) \(k) 千卡。今天已经到量了。")
+    }
+}
+
+// MARK: - 还能吃多少
+
+struct CaloriesLeftIntent: AppIntent {
+    static var title: LocalizedStringResource = "今天还能吃多少"
+    static var description: IntentDescription = IntentDescription("读出今天还剩多少千卡，以及蛋白质还差多少。")
+    static var openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let r = await MainActor.run { () -> (Int, Int, Int) in
+            let s = TWStore.shared
+            return (Int(s.dietLeft.rounded()), Int(s.protein.rounded()), Int(s.proteinGoal.rounded()))
+        }
+        let gap = r.2 - r.1
+        if r.0 <= 0 {
+            return .result(dialog: gap > 0
+                           ? "今天的热量已经吃满了，蛋白质还差 \(gap) 克。"
+                           : "今天的热量已经吃满，蛋白质也够了。")
+        }
+        if gap > 0 {
+            return .result(dialog: "今天还剩 \(r.0) 千卡，蛋白质还差 \(gap) 克。")
+        }
+        return .result(dialog: "今天还剩 \(r.0) 千卡，蛋白质也够了。")
+    }
+}
+
 /// 「4 组」→ 4；解析不出就按 3 算，和训练页的口径一致
 private func twLeadInt(_ s: String) -> Int {
     Int(s.prefix { $0.isNumber }) ?? 3
+}
+
+/// 时段和饮食页 autoSlot 同一套口径（那边是 private，这里留一份等价的）
+private func twMealSlot(_ date: Date = Date()) -> String {
+    switch Calendar.current.component(.hour, from: date) {
+    case 5..<10:  return "早餐"
+    case 10..<15: return "午餐"
+    case 15..<21: return "晚餐"
+    default:      return "加餐"
+    }
 }
 
 /// 把 PlanItem.rest 的文案换成秒：「45 秒」/「2 分钟」/「3–5 分钟」都按上限取下界算，
@@ -398,6 +480,24 @@ struct TWAppShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "训练进度",
             systemImageName: "chart.bar.fill"
+        )
+        AppShortcut(
+            intent: LogMealIntent(),
+            phrases: [
+                "用\(.applicationName)记一餐",
+                "\(.applicationName)记一餐"
+            ],
+            shortTitle: "记一餐",
+            systemImageName: "fork.knife"
+        )
+        AppShortcut(
+            intent: CaloriesLeftIntent(),
+            phrases: [
+                "\(.applicationName)今天还能吃多少",
+                "\(.applicationName)还剩多少热量"
+            ],
+            shortTitle: "还能吃多少",
+            systemImageName: "flame.fill"
         )
     }
 }

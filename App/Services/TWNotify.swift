@@ -6,7 +6,7 @@ import AudioToolbox
 /// 全部用 UNCalendarNotificationTrigger 每天重复，不联网、不需要任何 entitlement。
 enum TWNotify {
     enum Kind: String, CaseIterable, Identifiable {
-        case water, train, weigh, sleep, weekly
+        case water, train, weigh, sleep
 
         var id: String { rawValue }
 
@@ -16,7 +16,6 @@ enum TWNotify {
             case .train: return "训练"
             case .weigh: return "称体重"
             case .sleep: return "睡前记录"
-            case .weekly: return "周报"
             }
         }
 
@@ -26,7 +25,6 @@ enum TWNotify {
             case .train: return "figure.strengthtraining.traditional"
             case .weigh: return "scalemass.fill"
             case .sleep: return "moon.zzz.fill"
-            case .weekly: return "doc.text.image"
             }
         }
 
@@ -36,7 +34,6 @@ enum TWNotify {
             case .train: return "每天 19:00"
             case .weigh: return "每天 07:30"
             case .sleep: return "每天 22:30"
-            case .weekly: return "每周一 09:00"
             }
         }
 
@@ -46,7 +43,6 @@ enum TWNotify {
             case .train: return "15 分钟也能补一组，练完记得点结束。"
             case .weigh: return "空腹上秤，记一笔体重，趋势才有意义。"
             case .sleep: return "记下今晚的睡眠，明天能看到恢复情况。"
-            case .weekly: return "上周练了几次、容量涨没涨，点开看一眼。"
             }
         }
     }
@@ -119,7 +115,6 @@ enum TWNotify {
         if isOn(.train) { add(id: "train", kind: .train, hour: 19, minute: 0) }
         if isOn(.weigh) { add(id: "weigh", kind: .weigh, hour: 7, minute: 30) }
         if isOn(.sleep) { add(id: "sleep", kind: .sleep, hour: 22, minute: 30) }
-        if isOn(.weekly) { add(id: "weekly", kind: .weekly, hour: 9, minute: 0, weekday: 2) }
     }
 
     // MARK: - 锁屏按钮
@@ -151,7 +146,7 @@ enum TWNotify {
         UNUserNotificationCenter.current().setNotificationCategories([water, train, rest])
     }
 
-    private static func add(id: String, kind: Kind, hour: Int, minute: Int, weekday: Int? = nil) {
+    private static func add(id: String, kind: Kind, hour: Int, minute: Int) {
         let content = UNMutableNotificationContent()
         content.title = kind.label
         content.body = kind.body
@@ -161,7 +156,6 @@ enum TWNotify {
         var comps = DateComponents()
         comps.hour = hour
         comps.minute = minute
-        if let weekday { comps.weekday = weekday }
         let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)
         UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: "tw.notif.req." + id, content: content, trigger: trigger)
@@ -171,9 +165,9 @@ enum TWNotify {
     private static func allIDs() -> [String] {
         var ids: [String] = []
         for i in 0..<4 { ids.append("tw.notif.req.water-\(i)") }
-        ids += ["tw.notif.req.train", "tw.notif.req.weigh", "tw.notif.req.sleep", "tw.notif.req.weekly"]
+        ids += ["tw.notif.req.train", "tw.notif.req.weigh", "tw.notif.req.sleep"]
         // 下面这些以前只 add 从不 remove，会一直挂在通知中心
-        ids += [waterSnoozeID, restAgainID, restID, backupID, expiryID, overtimeID]
+        ids += [waterSnoozeID, restAgainID, restID, backupID, expiryID]
         for w in 1...7 { ids.append(smartPlanPrefix + "\(w)") }
         ids += [smartGapID, smartWeekID]
         return ids
@@ -344,31 +338,6 @@ enum TWNotify {
         comps.minute = minute
         guard let at = cal.date(from: comps) else { return 3600 }
         return max(60, at.timeIntervalSinceNow)
-    }
-
-    // MARK: - 训练忘结束
-
-    private static let overtimeID = "tw.notif.req.sessionOvertime"
-
-    /// 开练后排一条 2 小时的一次性提醒；正常结束会撤掉。
-    static func scheduleSessionOvertime(after sec: Int = 2 * 60 * 60) {
-        let c = UNUserNotificationCenter.current()
-        c.removePendingNotificationRequests(withIdentifiers: [overtimeID])
-        let content = UNMutableNotificationContent()
-        content.title = "还在练吗？"
-        content.body = "这次训练已经 2 小时了。练完点一下「结束」，别让记录和锁屏卡一直挂着。"
-        content.sound = .default
-        content.categoryIdentifier = trainCategory
-        content.userInfo = ["route": "train"]
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(60, Double(sec)), repeats: false)
-        c.add(UNNotificationRequest(identifier: overtimeID, content: content, trigger: trigger))
-    }
-
-    static func cancelSessionOvertime() {
-        UNUserNotificationCenter.current()
-            .removePendingNotificationRequests(withIdentifiers: [overtimeID])
-        UNUserNotificationCenter.current()
-            .removeDeliveredNotifications(withIdentifiers: [overtimeID])
     }
 
     // MARK: - 组间休息

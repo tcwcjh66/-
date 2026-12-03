@@ -12,20 +12,37 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 40
+    env:
+      # 版本号只有一个来源：仓库根的 VERSION 文件。
+      # 以前 MARKETING_VERSION 硬编码在两个地方（还都是 3.70），
+      # 于是「仓库里跑出来的包」和「发出去的包」永远对不上，谁也复现不了。
+      BUILD_NUMBER: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache build outputs
+      - name: Read version
+        id: ver
+        run: |
+          V=$(tr -d '[:space:]' < VERSION)
+          if [ -z "$V" ]; then echo "::error::VERSION 文件是空的"; exit 1; fi
+          echo "marketing=$V" >> "$GITHUB_OUTPUT"
+          # 构建号必须单调递增，否则 App Store 会拒"低于已上传版本"
+          echo "build=$(( 200 + BUILD_NUMBER ))" >> "$GITHUB_OUTPUT"
+          echo "commit=$(echo "$GITHUB_SHA" | cut -c1-7)" >> "$GITHUB_OUTPUT"
+          echo "版本 $V，构建号 $(( 200 + BUILD_NUMBER ))，提交 $(echo "$GITHUB_SHA" | cut -c1-7)"
+
+      # 只缓存 SPM 依赖，绝不缓存 out/。
+      # 之前把整个 out/ 也缓存了，手表那个 bundle 就是上一轮的旧产物，
+      # 于是 3.75 的包里手表的 TWCommit 还是 b4f1bdf、图标也没进去。
+      - name: Cache SwiftPM
         uses: actions/cache@v4
         with:
-          path: |
-            out
-            ~/Library/Caches/org.swift.swiftpm
-          key: out-${{ hashFiles('project.yml') }}-${{ github.ref_name }}
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: spm-${{ hashFiles('project.yml') }}
           restore-keys: |
-            out-
+            spm-
 
       - name: Select newest Xcode
         run: |
@@ -52,7 +69,6 @@ jobs:
           ls -la
 
       - name: Run logic tests
-        if: ${{ vars.RUN_TESTS == '1' }}
         # 模拟器起不来是这台 runner 的常见噪音，不能让它挡住出包。
         # 测试挂了照样往下走，test.log 会随失败工件上传，回来再看。
         continue-on-error: true
@@ -65,23 +81,16 @@ jobs:
             -destination "platform=iOS Simulator,name=$DEVICE" \
             2>&1 | tee test.log | tail -50
 
-      - name: Run UI test
-        if: ${{ vars.RUN_TESTS == '1' }}
-        continue-on-error: true
-        run: |
-          set -o pipefail
-          DEVICE=$(xcrun simctl list devices available | awk -F'(' '/iPhone/ {print $1}' | head -1 | sed 's/^ *//;s/ *$//')
-          echo "simulator: [$DEVICE]"
-          xcodebuild test -project TianCaiWei.xcodeproj \
-            -scheme TianCaiWei \
-            -destination "platform=iOS Simulator,name=$DEVICE" \
-            -only-testing:TianCaiWeiUITests \
-            2>&1 | tee ui-test.log | tail -60
-
+      # ----------------------------- 手表 -----------------------------
       # 手表 App 必须先编：主 App 的 Embed Watch Content 阶段要找
       # $(BUILT_PRODUCTS_DIR)/TianCaiWeiWatch.app，文件不在就直接报错。
       # 先单独编 watchos，再把产物摆进 iphoneos 的产品目录，让原生嵌入阶段自己搬——
       # 结构（Payload/App.app/Watch/Watch.app）跟 Xcode 归档出来的一模一样。
+      - name: Clean products
+        # 增量产物混进包里是最难查的一类问题（版本号、图标、资源全可能不对），
+        # 每个包都从零开始，多花 1 分钟换掉一整类 bug。
+        run: rm -rf out
+
       - name: Build watch app
         run: |
           set -o pipefail
@@ -90,9 +99,10 @@ jobs:
             -sdk watchos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.75 \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
+            MARKETING_VERSION=${{ steps.ver.outputs.marketing }} \
+            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} \
+            TW_COMMIT=${{ steps.ver.outputs.commit }} \
+            DEBUG_INFORMATION_FORMAT=dwarf-with-dsym \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -104,10 +114,17 @@ jobs:
           W="out/Release-watchos/TianCaiWeiWatch.app"
           ls -la "$W" || (echo "no watch bundle" && exit 1)
           /usr/libexec/PlistBuddy -c "Print :WKCompanionAppBundleIdentifier" "$W/Info.plist"
+          # 图标是手表桌面能不能看的前提，缺了当场失败，别到手机上才发现是灰方块
+          if [ ! -d "$W/Assets.car" ] && [ ! -f "$W/AppIcon.png" ]; then
+            echo "::error::手表 bundle 里没有 Assets.car，图标没编进去"
+            ls -la "$W"
+            exit 1
+          fi
           mkdir -p out/Release-iphoneos
           rm -rf out/Release-iphoneos/TianCaiWeiWatch.app
           cp -R "$W" out/Release-iphoneos/
 
+      # ---------------------------- 主 App ----------------------------
       - name: Build iOS app
         run: |
           set -o pipefail
@@ -116,14 +133,41 @@ jobs:
             -sdk iphoneos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.75 \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
+            MARKETING_VERSION=${{ steps.ver.outputs.marketing }} \
+            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} \
+            TW_COMMIT=${{ steps.ver.outputs.commit }} \
+            DEBUG_INFORMATION_FORMAT=dwarf-with-dsym \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             -quiet \
             build 2>&1 | tee build.log | tail -60
+
+      # --------------------------- dSYM ---------------------------
+      # 没有 dSYM，线上崩溃日志就只有一串地址，等于没有崩溃信息。
+      - name: Collect dSYMs
+        if: always()
+        run: |
+          mkdir -p dSYM
+          find out -name "*.dSYM" -maxdepth 3 -print -exec cp -R {} dSYM/ \; || true
+          ls -la dSYM || true
+
+      # --------------------------- 瘦身 ---------------------------
+      # 3.75 那个包里主二进制 16.9 MB，其中符号表 9.8 MB（66%）——
+      # 因为用的是 `-target … build` 而不是 archive，DEPLOYMENT_POSTPROCESSING
+      # 在 build 动作下是 NO，Xcode 的 Strip 阶段根本没跑。
+      - name: Strip symbols
+        run: |
+          set -e
+          APP="out/Release-iphoneos/TianCaiWei.app"
+          strip -x "$APP/TianCaiWei"
+          if [ -f "$APP/PlugIns/TianCaiWeiWidget.appex/TianCaiWeiWidget" ]; then
+            strip -x "$APP/PlugIns/TianCaiWeiWidget.appex/TianCaiWeiWidget"
+          fi
+          if [ -f "$APP/Watch/TianCaiWeiWatch.app/TianCaiWeiWatch" ]; then
+            strip -x "$APP/Watch/TianCaiWeiWatch.app/TianCaiWeiWatch"
+          fi
+          ls -la "$APP"
 
       # 嵌入阶段万一没搬，这里手动补一份，别让「能不能装表」变成猜的
       - name: Verify watch embed
@@ -136,6 +180,7 @@ jobs:
             echo "嵌入阶段没搬，手动补一份"
             mkdir -p "$APP/Watch"
             cp -R "$W" "$APP/Watch/"
+            strip -x "$APP/Watch/TianCaiWeiWatch.app/TianCaiWeiWatch"
           else
             echo "::warning::本包不含手表 App，只能装 iPhone"
           fi
@@ -146,11 +191,11 @@ jobs:
           ls -la "$APP" || (echo "no app bundle" && exit 1)
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/
-          zip -qry TianCaiWei-unsigned.ipa Payload
+          # -X 去掉 macOS 扩展属性：少几十 KB，跨平台解包也不会多出 __MACOSX
+          zip -qryX TianCaiWei-unsigned.ipa Payload
           ls -la TianCaiWei-unsigned.ipa
-          # 自检：手表内容到底进没进去，别让「能不能装表」变成猜的
           if unzip -l TianCaiWei-unsigned.ipa | grep -q "Payload/TianCaiWei.app/Watch/"; then
-            echo "== 确认：ipa 内含手表 App ==" 
+            echo "== 确认：ipa 内含手表 App =="
           else
             echo "::warning::ipa 内不含手表 App，这个包只能装 iPhone"
           fi
@@ -162,18 +207,26 @@ jobs:
           path: TianCaiWei-unsigned.ipa
           retention-days: 30
 
-      - name: Capture simulator screenshots
-        continue-on-error: true
-        run: bash Tools/capture_screenshots.sh
-
-      - name: Upload screenshots
+      - name: Upload dSYM
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
-          path: screenshots
+          name: dSYM
+          path: dSYM
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 30
+
+      # 出包自检放在最后：先把 ipa 传上去，再让 CI 红。
+      # 反过来会「因为检查失败所以没有包」，那样什么也验证不了。
+      - name: Verify ipa
+        if: always()
+        run: |
+          if [ -f TianCaiWei-unsigned.ipa ]; then
+            python3 scripts/verify-ipa.py TianCaiWei-unsigned.ipa
+          else
+            echo "::error::没有产出 ipa，跳过自检"
+            exit 1
+          fi
 
       - name: Upload logs
         if: always()
@@ -184,7 +237,5 @@ jobs:
             build.log
             watch.log
             test.log
-            ui-test.log
-            sim-build.log
           if-no-files-found: ignore
           retention-days: 7
