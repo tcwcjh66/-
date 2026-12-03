@@ -72,6 +72,11 @@ struct FourRings: View {
     /// 首页紧凑卡会传 122；默认仍是原来的 176，其他页面不受影响。
     var size: CGFloat = 176
 
+    private var completion: Int {
+        let avg = (move + exercise + stand + hrv) / 4
+        return Int((avg * 100).rounded())
+    }
+
     var body: some View {
         let line = max(5, size * 0.0625)
         ZStack {
@@ -87,7 +92,7 @@ struct FourRings: View {
 
             // 中间给一个总完成度，四环为 0 时也不至于只剩一个空靶心
             VStack(spacing: 0) {
-                Text("\(Int((((move + exercise + stand + hrv) / 4) * 100).rounded()))%")
+                Text("\(completion)%")
                     .font(.system(size: max(12, size * 0.15), weight: .heavy, design: .rounded))
                     .foregroundStyle(TWColor.ink)
                     .monospacedDigit()
