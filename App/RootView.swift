@@ -167,24 +167,35 @@ struct RootView: View {
         }
     }
 
-    /// 底部标签栏下面垫一层渐隐的磨砂，避免页面文字从玻璃里透出来
+    /// 底部标签栏下面垫一层渐隐的磨砂 + 底色，避免页面文字从玻璃里透出来
     private var bottomScrim: some View {
-        Rectangle()
-            .fill(.ultraThinMaterial)
-            .mask {
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0.0),
-                        .init(color: .black.opacity(0.52), location: 0.52),
-                        .init(color: .black, location: 1.0)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 138)
-            .allowsHitTesting(false)
+        ZStack {
+            Rectangle()
+                .fill(.bar)
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: Color(UIColor.systemBackground).opacity(0.10), location: 0.55),
+                    .init(color: Color(UIColor.systemBackground).opacity(0.50), location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .mask {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: .black.opacity(0.55), location: 0.45),
+                    .init(color: .black, location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 148)
+        .allowsHitTesting(false)
     }
 
     private var content: some View {

@@ -1542,8 +1542,8 @@ struct BioPage: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 Text(store.measuredHR > 0 ? "\(store.measuredHR)" : "--")
-                    .font(.tw(56, .heavy))
-                    .foregroundStyle(TWColor.ink)
+                    .font(.tw(store.measuredHR > 0 ? 56 : 34, .heavy))
+                    .foregroundStyle(store.measuredHR > 0 ? TWColor.ink : TWColor.ink3)
                     .contentTransition(store.measuredHR > 0 ? .numericText() : .identity)
                 Text("bpm")
                     .font(.tw(14, .semibold))
