@@ -126,6 +126,17 @@ struct RootView: View {
             destination = nil
         }
         guard let destination else { return }
+        // 深链直达的页面先同步切过去，避免首页先加载一遍重卡片再跳页；
+        // 截图和用户点通知都走这里，少一次无谓的首屏渲染。
+        if destination == "lib" || destination.hasPrefix("lib:") {
+            tab = .lib
+        } else if destination == "train" {
+            tab = .flow
+        } else if destination == "meal" {
+            tab = .diet
+        } else if destination == "weight" {
+            tab = .bio
+        }
         // 等首帧落稳再切页，避免在 onAppear 里改 tab 触发黑屏/布局竞态
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
             go(to: destination)

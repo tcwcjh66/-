@@ -68,6 +68,8 @@ shoot() {
   snap "$out"
 }
 
+# 首页首帧最重，冷启动多给 12 秒；后面的页面已经热了
+sleep 12
 shoot screenshots/01-home.png
 shoot screenshots/02-library.png -twTab lib
 shoot screenshots/03-move-detail.png -twMoveCode mv_01
