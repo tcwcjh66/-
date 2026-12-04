@@ -71,5 +71,8 @@ shoot() {
 shoot screenshots/01-home.png
 shoot screenshots/02-library.png -twTab lib
 shoot screenshots/03-move-detail.png -twMoveCode mv_01
+shoot screenshots/04-flow.png -twTab train
+shoot screenshots/05-diet.png -twTab meal
+shoot screenshots/06-bio.png -twTab weight
 
 ls -lh screenshots
