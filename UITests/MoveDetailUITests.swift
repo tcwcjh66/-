@@ -6,7 +6,11 @@ final class MoveDetailUITests: XCTestCase {
         app.launchArguments = ["-twSkipOnboarding", "-twMoveCode", "mv_01"]
         app.launch()
 
-        let sheet = app.otherElements["moveDetailSheet"]
+        // SwiftUI 的 ScrollView 在 XCUI 里可能是 scrollViews，不一定是 otherElements；
+        // 用任意后代按 identifier 找，避免因为元素类型变化把真功能判失败。
+        let sheet = app.descendants(matching: .any)
+            .matching(identifier: "moveDetailSheet")
+            .firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 25),
                       "动作详情没有在 25 秒内出现；检查深链参数和 sheet 时序")
         XCTAssertTrue(app.staticTexts["杠铃平板卧推"].exists,

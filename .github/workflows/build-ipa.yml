@@ -164,6 +164,8 @@ jobs:
           retention-days: 30
 
       - name: Capture simulator screenshots
+        # 只改测试代码时可用仓库变量跳过，避免重复跑 25 张截图。
+        if: ${{ vars.SKIP_SCREENSHOTS != '1' }}
         continue-on-error: true
         run: bash Tools/capture_screenshots.sh
 
