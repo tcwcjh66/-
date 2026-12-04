@@ -30,7 +30,7 @@ struct BackfillSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
                         Text("补录一次训练")
-                            .font(TWFont.headline.weight(.heavy).design(.rounded))
+                            .font(.tw(22, .heavy, .rounded))
                             .foregroundStyle(TWColor.ink)
                         Spacer()
                         Button { dismiss() } label: {

@@ -75,7 +75,7 @@ struct WaterSheet: View {
                         }
                     } label: {
                         Text("\(v)")
-                            .font(TWFont.caption.weight(.bold).design(.rounded))
+                            .font(.tw(12, .bold, .rounded))
                             .foregroundStyle(cup == v ? .white : TWColor.ink2)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 9)

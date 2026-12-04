@@ -203,7 +203,7 @@ struct SleepSheet: View {
                             .foregroundStyle(TWColor.ink3)
                         Spacer()
                         Text("\(Int(tracker.liveAct))")
-                            .font(TWFont.caption.weight(.bold).design(.rounded))
+                            .font(.tw(12, .bold, .rounded))
                             .foregroundStyle(TWColor.ink2)
                             .monospacedDigit()
                     }
@@ -515,7 +515,7 @@ struct SleepSheet: View {
             ForEach(store.sleepLogs.prefix(6)) { log in
                 HStack(spacing: 10) {
                     Text(log.date.suffix(5))
-                        .font(TWFont.caption.weight(.semibold).design(.rounded))
+                        .font(.tw(12, .semibold, .rounded))
                         .foregroundStyle(TWColor.ink3)
                         .frame(width: 46, alignment: .leading)
                     Text(log.scoreLabel)
@@ -523,7 +523,7 @@ struct SleepSheet: View {
                         .foregroundStyle(TWColor.ink2)
                     Spacer()
                     Text("\(log.score)")
-                        .font(TWFont.body.weight(.heavy).design(.rounded))
+                        .font(.tw(14, .heavy, .rounded))
                         .foregroundStyle(scoreColor(log.score))
                         .monospacedDigit()
                     Text(log.durationText)

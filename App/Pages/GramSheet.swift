@@ -142,7 +142,7 @@ struct GramSheet: View {
                     .foregroundStyle(TWColor.ink3)
                 Spacer()
                 Text(String(format: "%.0f kcal", kcal))
-                    .font(TWFont.title.weight(.heavy).design(.rounded))
+                    .font(.tw(17, .heavy, .rounded))
                     .foregroundStyle(TWColor.ink)
                     .monospacedDigit()
             }

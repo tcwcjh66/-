@@ -104,7 +104,7 @@ struct WaterLogSheet: View {
                     .foregroundStyle(TWColor.ink3)
             }
             TextField("自己填，1–2000", text: $text)
-                .font(TWFont.display.weight(.heavy).design(.rounded))
+                .font(.tw(28, .heavy, .rounded))
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(TWColor.ink)
