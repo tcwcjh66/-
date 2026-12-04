@@ -167,6 +167,26 @@ struct RootView: View {
         }
     }
 
+    /// 底部标签栏下面垫一层渐隐的磨砂，避免页面文字从玻璃里透出来
+    private var bottomScrim: some View {
+        Rectangle()
+            .fill(.ultraThinMaterial)
+            .mask {
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: .black.opacity(0.52), location: 0.52),
+                        .init(color: .black, location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 138)
+            .allowsHitTesting(false)
+    }
+
     private var content: some View {
         ZStack(alignment: .bottom) {
             AuroraBG()
@@ -198,6 +218,9 @@ struct RootView: View {
                 DragGesture(minimumDistance: 8)
                     .onChanged { _ in markScrolling() }
             )
+
+            bottomScrim
+                .ignoresSafeArea(edges: .bottom)
 
             GlassTabBar(selected: $tab)
                 .padding(.horizontal, 18)

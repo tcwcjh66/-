@@ -889,13 +889,13 @@ struct DietPage: View {
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(TWColor.glass(0.5))
+                    Capsule().fill(TWColor.ink3.opacity(0.12))
                     Capsule()
                         .fill(tint.opacity(0.8))
                         .frame(width: geo.size.width * CGFloat(ratio))
                 }
             }
-            .frame(height: 4)
+            .frame(height: 5)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -910,7 +910,7 @@ struct DietPage: View {
             GeometryReader { geo in
                 let usable = max(0, geo.size.width - 4)
                 ZStack(alignment: .leading) {
-                    Capsule().fill(TWColor.glass(0.45))
+                    Capsule().fill(TWColor.ink3.opacity(0.12))
                     HStack(spacing: 2) {
                         Capsule()
                             .fill(TWColor.coral.opacity(0.78))
