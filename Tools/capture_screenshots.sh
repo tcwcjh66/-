@@ -75,4 +75,9 @@ shoot screenshots/04-flow.png -twTab train
 shoot screenshots/05-diet.png -twTab meal
 shoot screenshots/06-bio.png -twTab weight
 
+# 七套主题逐套起一次，确认品牌色和背景光晕真的跟着换。
+for theme in mist ocean sunset forest sakura graphite cream; do
+  shoot "screenshots/07-theme-${theme}.png" -twTheme "$theme"
+done
+
 ls -lh screenshots

@@ -103,6 +103,10 @@ struct RootView: View {
     /// 正常用户不会带这些参数，行为不变。
     private func applyLaunchDestination() {
         let args = ProcessInfo.processInfo.arguments
+        // 模拟器验收：-twTheme ocean 直接以指定主题启动，正常用户不带这个参数。
+        if let i = args.firstIndex(of: "-twTheme"), args.count > i + 1 {
+            TWThemeManager.shared.apply(args[i + 1])
+        }
         let destination: String?
         if let i = args.firstIndex(of: "-twMoveCode"), args.count > i + 1,
            let move = MoveRepository.all.first(where: { $0.code == args[i + 1] }) {
