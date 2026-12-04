@@ -447,7 +447,7 @@ struct FlowPage: View {
                         }
                         .padding(.horizontal, 13)
                         .padding(.vertical, 8)
-                        .frame(width: 112, alignment: .leading)
+                        .frame(width: 108, alignment: .leading)
                         .background {
                             RoundedRectangle(cornerRadius: 13, style: .continuous)
                                 .fill(planIndex == pair.offset

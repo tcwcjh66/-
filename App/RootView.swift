@@ -573,7 +573,7 @@ struct GlassTabBar: View {
                     .background {
                         if t == selected {
                             Capsule(style: .continuous)
-                                .fill(TWColor.purple.opacity(0.13))
+                                .fill(TWColor.purple.opacity(0.16))
                                 .matchedGeometryEffect(id: "tabPill", in: pill)
                         }
                     }
