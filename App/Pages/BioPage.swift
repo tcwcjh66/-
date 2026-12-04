@@ -219,7 +219,7 @@ struct BioPage: View {
                         .lineLimit(2)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 108, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
             .padding(13)
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
@@ -260,7 +260,7 @@ struct BioPage: View {
                         .lineLimit(2)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 108, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
             .padding(13)
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }

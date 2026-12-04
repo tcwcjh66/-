@@ -64,7 +64,7 @@ shoot() {
   local out="$1"; shift
   xcrun simctl terminate "$DEVICE" com.tiancaiwei.app 2>/dev/null || true
   sleep 1
-  xcrun simctl launch "$DEVICE" com.tiancaiwei.app -twSkipOnboarding "$@" >/dev/null
+  xcrun simctl launch "$DEVICE" com.tiancaiwei.app -twSkipOnboarding -twSkipNotifyPrompt "$@" >/dev/null
   snap "$out"
 }
 

@@ -196,7 +196,10 @@ struct FlowPage: View {
         }
         .onAppear {
             // 休息提醒要靠通知权限，第一次进来问一次，之后不再弹
-            Task { await TWNotify.requestPermission() }
+            // 模拟器截图时用启动参数跳过，避免系统弹窗盖住整页
+            if !ProcessInfo.processInfo.arguments.contains("-twSkipNotifyPrompt") {
+                Task { await TWNotify.requestPermission() }
+            }
             // 只有真的在练才挂卡；顺手接管上次没结束的活动，避免冷启动后卡冻结
             TWRestLive.adopt()
             if store.sessionStart != nil {
