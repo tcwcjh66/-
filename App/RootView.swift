@@ -473,11 +473,12 @@ struct GlassTabBar: View {
     @Namespace private var pill
 
     var body: some View {
-        if #available(iOS 26.0, *) {
-            bar.glassEffect(.regular, in: .rect(cornerRadius: 29))
-        } else {
-            bar.twGlass(radius: 29, tintAmount: 0.04)
-        }
+        bar
+            .background {
+                RoundedRectangle(cornerRadius: 29, style: .continuous)
+                    .fill(.regularMaterial)
+            }
+            .twGlass(radius: 29, tintAmount: 0.04)
     }
 
     private var bar: some View {
