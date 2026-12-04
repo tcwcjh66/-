@@ -76,6 +76,7 @@ jobs:
             -scheme TianCaiWei \
             -destination "platform=iOS Simulator,name=$DEVICE" \
             -only-testing:TianCaiWeiUITests \
+            -parallel-testing-enabled NO \
             2>&1 | tee ui-test.log | tail -60
 
       # 手表 App 必须先编：主 App 的 Embed Watch Content 阶段要找

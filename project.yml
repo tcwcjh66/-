@@ -152,7 +152,12 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.tiancaiwei.app.uitests
         GENERATE_INFOPLIST_FILE: "YES"
         SWIFT_VERSION: "5.9"
-        CODE_SIGNING_ALLOWED: "NO"
+        TEST_TARGET_NAME: TianCaiWei
+        # XCTRunner 是独立的宿主 App；模拟器上也必须让它带 ad-hoc 签名，
+        # 否则会在 bootstrap 阶段被系统 kill（不是测试用例失败）。
+        CODE_SIGNING_ALLOWED: "YES"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: "-"
 
   TianCaiWeiTests:
     type: bundle.unit-test

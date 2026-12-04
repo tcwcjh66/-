@@ -96,6 +96,12 @@ struct TodayPage: View {
         .offset(y: appeared ? 0 : 12)
         .onAppear {
             withAnimation(.easeOut(duration: 0.5)) { appeared = true }
+            // 模拟器截图专用：直接打开设置页，验收主题选择卡本身。
+            if ProcessInfo.processInfo.arguments.contains("-twOpenSettings") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                    showSettings = true
+                }
+            }
         }
         .sheet(isPresented: $showSettings) {
             SettingsSheet()

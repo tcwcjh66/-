@@ -82,11 +82,21 @@ for theme in mist ocean sunset forest sakura graphite cream; do
   shoot "screenshots/07-theme-${theme}.png" -twTheme "$theme"
 done
 
+# 训练页偶发在模拟器冷启动时只出黑底；暖机后补拍一次。
+if [ "$(stat -f%z screenshots/04-flow.png 2>/dev/null || echo 0)" -le 200000 ]; then
+  echo "retrying 04-flow after warm-up"
+  shoot screenshots/04-flow.png -twTab train
+fi
+
+# 主题选择卡本身也要有图：直接让首页把设置 sheet 打开。
+shoot screenshots/12-theme-picker.png -twTheme mist -twOpenSettings
+
 # 深色模式单独跑一套：首页 / 动作库 / 新动作详情 + 七套主题，
 # 避免只验收浅色、深色下玻璃和文字糊成一片。
 xcrun simctl ui "$DEVICE" appearance dark
 sleep 2
 shoot screenshots/08-dark-home.png -twTheme mist
+shoot screenshots/13-theme-picker-dark.png -twTheme mist -twOpenSettings
 shoot screenshots/09-dark-library.png -twTheme mist -twTab lib
 shoot screenshots/10-dark-detail.png -twTheme mist -twMoveCode mv_89
 for theme in mist ocean sunset forest sakura graphite cream; do
