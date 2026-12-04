@@ -53,6 +53,9 @@ final class TWRestClock: ObservableObject {
                 NotificationCenter.default.post(name: .twRestFinished, object: nil)
             } else {
                 NotificationCenter.default.post(name: .twRestSync, object: remain)
+                // 后台期间全局 Timer 被系统挂起了，回前台补齐后要重新挂上，
+                // 否则用户停在饮食/身体页时迷你计时条会停在补算后的那一秒
+                startTimerIfNeeded()
             }
             return
         }
