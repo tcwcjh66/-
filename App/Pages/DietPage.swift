@@ -71,15 +71,17 @@ struct DietPage: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            PageHeader(title: "饮食", subtitle: "今日摄入 · 拍照识别")
-            aiCard
+            PageHeader(title: "饮食",
+                       subtitle: "今日摄入 · 拍照识别",
+                       trailing: AnyView(aiCard))
             kcalCard
-            macroCard
-            nextBiteCard
-            proteinSpreadCard
-            copyYesterdayCard
-            fixCard
             addCard
+            macroCard
+            if !store.meals.isEmpty {
+                nextBiteCard
+                proteinSpreadCard
+            }
+            copyYesterdayCard
             searchCard
             topFoodCard
             if !store.todayPhotos.isEmpty { photoCard }
@@ -416,37 +418,21 @@ struct DietPage: View {
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
             showAI = true
         } label: {
-            HStack(spacing: 11) {
-                ZStack {
-                    Circle()
-                        .fill(LinearGradient(colors: [TWColor.purple, TWColor.mintSoft],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 40, height: 40)
-                    Image(systemName: "sparkles")
-                        .font(.tw(16, .bold))
-                        .foregroundStyle(.white)
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("问 AI 教练")
-                        .font(.tw(15, .bold))
-                        .foregroundStyle(TWColor.ink)
-                    Text(AIClient.shared.ready
-                         ? "\(AIClient.shared.provider.label) · 结合你今天的数据回答"
-                         : "本地引擎可用 · 接上 Key 换成大模型")
-                        .font(.tw(11.5))
-                        .foregroundStyle(TWColor.ink3)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.tw(12, .bold))
-                    .foregroundStyle(TWColor.ink3)
+            HStack(spacing: 4) {
+                Image(systemName: "sparkles")
+                    .font(.tw(10.5, .bold))
+                Text("AI 教练")
+                    .font(.tw(11, .semibold))
             }
-            .padding(14)
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .foregroundStyle(TWColor.purple)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background {
+                Capsule().fill(TWColor.purple.opacity(0.10))
+            }
         }
         .buttonStyle(.twQuiet)
-        .twGlass(radius: 18)
+        .accessibilityLabel("问 AI 教练")
     }
 
     private var kcalCard: some View {
@@ -506,10 +492,6 @@ struct DietPage: View {
 
     private var proteinTarget: Double { max(store.proteinGoal, proteinNeed) }
 
-    private var proteinHint: String {
-        proteinLeft <= 0 ? "蛋白已达标" : "还差 \(Int(proteinLeft))g 蛋白"
-    }
-
     // MARK: - 缺口补什么
 
     private var fixPicks: [MealFixPick] {
@@ -558,43 +540,37 @@ struct DietPage: View {
                 GlassPill(text: "每餐 \(Int(per))g 起", tint: TWColor.purple)
             }
 
-            if store.meals.isEmpty {
-                Text("今天还没记吃的。记了之后这里按早、午、晚、加餐分开看。")
-                    .font(.tw(11.5))
-                    .foregroundStyle(TWColor.ink3)
-            } else {
-                ForEach(slots, id: \.self) { slot in
-                    let g = map[slot] ?? 0
-                    HStack(spacing: 9) {
-                        Text(slot)
-                            .font(.tw(11.5, .semibold))
-                            .foregroundStyle(TWColor.ink2)
-                            .frame(width: 32, alignment: .leading)
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(TWColor.ink3.opacity(0.12))
-                                Capsule()
-                                    .fill(g >= per ? TWColor.mint : TWColor.amber)
-                                    .frame(width: geo.size.width * CGFloat(min(g / per, 1.0)))
-                            }
+            ForEach(slots, id: \.self) { slot in
+                let g = map[slot] ?? 0
+                HStack(spacing: 9) {
+                    Text(slot)
+                        .font(.tw(11.5, .semibold))
+                        .foregroundStyle(TWColor.ink2)
+                        .frame(width: 32, alignment: .leading)
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(TWColor.ink3.opacity(0.12))
+                            Capsule()
+                                .fill(g >= per ? TWColor.mint : TWColor.coral)
+                                .frame(width: geo.size.width * CGFloat(min(g / per, 1.0)))
                         }
-                        .frame(height: 6)
-                        Text(String(format: "%.0f g", g))
-                            .font(.tw(11, .bold))
-                            .foregroundStyle(g >= per ? TWColor.mint : TWColor.ink2)
-                            .frame(width: 38, alignment: .trailing)
-                        Text(g >= per ? "够" : (g > 0 ? "差 \(Int(per - g))" : "没记"))
-                            .font(.tw(10))
-                            .foregroundStyle(TWColor.ink3)
-                            .frame(width: 34, alignment: .leading)
                     }
-                }
-                if map["晚餐", default: 0] < per {
-                    Text("晚餐还差 \(Int(per - map["晚餐", default: 0]))g 蛋白，睡前补一杯牛奶或一份鸡胸就够。")
+                    .frame(height: 6)
+                    Text(String(format: "%.0f g", g))
+                        .font(.tw(11, .bold))
+                        .foregroundStyle(g >= per ? TWColor.mint : TWColor.coral)
+                        .frame(width: 38, alignment: .trailing)
+                    Text(g >= per ? "够" : (g > 0 ? "差 \(Int(per - g))" : "没记"))
                         .font(.tw(10))
                         .foregroundStyle(TWColor.ink3)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: 34, alignment: .leading)
                 }
+            }
+            if map["晚餐", default: 0] < per {
+                Text("晚餐还差 \(Int(per - map["晚餐", default: 0]))g 蛋白，睡前补一杯牛奶或一份鸡胸就够。")
+                    .font(.tw(10))
+                    .foregroundStyle(TWColor.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(16)
@@ -769,9 +745,9 @@ struct DietPage: View {
                 deficitTile(value: "\(max(0, Int(leftKcal)))", unit: "kcal",
                             label: "热量", tint: leftKcal > 0 ? TWColor.amber : TWColor.mint)
                 deficitTile(value: "\(Int(leftProtein))", unit: "g",
-                            label: "蛋白", tint: leftProtein > 0 ? TWColor.blue : TWColor.mint)
+                            label: "蛋白", tint: leftProtein > 0 ? TWColor.coral : TWColor.mint)
                 deficitTile(value: "\(Int(leftCarb))", unit: "g",
-                            label: "碳水", tint: leftCarb > 0 ? TWColor.purple : TWColor.mint)
+                            label: "碳水", tint: leftCarb > 0 ? TWColor.blue : TWColor.mint)
             }
 
             if leftProtein <= 0 && leftKcal <= 0 {
@@ -837,18 +813,13 @@ struct DietPage: View {
 
     private var macroCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("三大营养素")
-                        .font(.tw(16, .bold))
-                        .foregroundStyle(TWColor.ink)
-                    Text("按今日目标计算")
-                        .font(.tw(10.5))
-                        .foregroundStyle(TWColor.ink3)
-                }
-                Spacer()
-                GlassPill(text: proteinHint,
-                          tint: proteinLeft <= 0 ? TWColor.mint : TWColor.coral)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("三大营养素")
+                    .font(.tw(15, .bold))
+                    .foregroundStyle(TWColor.ink)
+                Text("按今日目标计算")
+                    .font(.tw(10.5))
+                    .foregroundStyle(TWColor.ink3)
             }
 
             HStack(alignment: .top, spacing: 10) {
@@ -859,8 +830,6 @@ struct DietPage: View {
                 macroTile(title: "脂肪", value: store.fat,
                           target: fatNeed, tint: TWColor.amber)
             }
-
-            macroRatioBar
         }
         .padding(16)
         .twGlass(radius: 18)
@@ -898,51 +867,6 @@ struct DietPage: View {
             .frame(height: 5)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var macroRatioBar: some View {
-        let pKcal = store.protein * 4
-        let cKcal = store.carb * 4
-        let fKcal = store.fat * 9
-        let total = max(pKcal + cKcal + fKcal, 1)
-
-        return VStack(alignment: .leading, spacing: 6) {
-            GeometryReader { geo in
-                let usable = max(0, geo.size.width - 4)
-                ZStack(alignment: .leading) {
-                    Capsule().fill(TWColor.ink3.opacity(0.12))
-                    HStack(spacing: 2) {
-                        Capsule()
-                            .fill(TWColor.coral.opacity(0.78))
-                            .frame(width: usable * CGFloat(pKcal / total))
-                        Capsule()
-                            .fill(TWColor.blue.opacity(0.78))
-                            .frame(width: usable * CGFloat(cKcal / total))
-                        Capsule()
-                            .fill(TWColor.amber.opacity(0.78))
-                            .frame(width: usable * CGFloat(fKcal / total))
-                    }
-                }
-            }
-            .frame(height: 6)
-
-            HStack(spacing: 10) {
-                ratioTag("蛋白", pKcal / total, TWColor.coral)
-                ratioTag("碳水", cKcal / total, TWColor.blue)
-                ratioTag("脂肪", fKcal / total, TWColor.amber)
-                Spacer(minLength: 0)
-            }
-        }
-        .padding(.top, 2)
-    }
-
-    private func ratioTag(_ name: String, _ ratio: Double, _ tint: Color) -> some View {
-        HStack(spacing: 3) {
-            Circle().fill(tint).frame(width: 5, height: 5)
-            Text("\(name) \(Int(ratio * 100))%")
-                .font(.tw(10.5, .semibold))
-                .foregroundStyle(TWColor.ink3)
-        }
     }
 
     private var addCard: some View {

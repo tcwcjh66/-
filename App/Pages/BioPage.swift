@@ -188,6 +188,16 @@ struct BioPage: View {
         }
     }
 
+    private var weekTons: Int { Int(store.weeklyTonnage()) }
+
+    private var yearStats: (days: Int, tons: Int) {
+        let y = "\(Calendar.current.component(.year, from: Date()))-"
+        let list = store.sessions.filter { $0.date.hasPrefix(y) }
+        let days = Set(list.map(\.date)).count
+        let tons = list.reduce(0.0) { $0 + ($1.tonnage ?? 0) }
+        return (days, Int(tons))
+    }
+
     private var weeklyCard: some View {
         Button {
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -213,10 +223,11 @@ struct BioPage: View {
                     Text("本周报告")
                         .font(.tw(14.5, .bold))
                         .foregroundStyle(TWColor.ink)
-                    Text("最近 7 天 · 训练 / 体重")
+                    Text("本周 \(store.weeklyDone()) 次 · \(weekTons) 吨")
                         .font(.tw(10))
                         .foregroundStyle(TWColor.ink3)
-                        .lineLimit(2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
@@ -228,7 +239,8 @@ struct BioPage: View {
     }
 
     private var yearCard: some View {
-        Button {
+        let stats = yearStats
+        return Button {
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
             showYear = true
         } label: {
@@ -254,10 +266,11 @@ struct BioPage: View {
                         .foregroundStyle(TWColor.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.9)
-                    Text("练了多少天 · 举起多少吨")
+                    Text("\(stats.days) 天 · \(stats.tons) 吨")
                         .font(.tw(10))
                         .foregroundStyle(TWColor.ink3)
-                        .lineLimit(2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
@@ -1515,7 +1528,9 @@ struct BioPage: View {
     // MARK: - 心率
 
     private var heatmapCard: some View {
-        TrainingHeatmap(values: trainingHeat)
+        TrainingHeatmap(values: trainingHeat,
+                        weeks: trainingHeat.isEmpty ? 8 : 18,
+                        cell: trainingHeat.isEmpty ? 16 : 12)
     }
 
     /// 每次训练的总吨位，没记吨位的老记录按组数折算一下，不然整格是空的
@@ -1529,7 +1544,8 @@ struct BioPage: View {
     }
 
     private var hrCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let hasHR = store.measuredHR > 0
+        return VStack(alignment: .leading, spacing: hasHR ? 14 : 12) {
             HStack {
                 Text("心率")
                     .font(.tw(16, .bold))
@@ -1540,35 +1556,53 @@ struct BioPage: View {
                 }
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Text(store.measuredHR > 0 ? "\(store.measuredHR)" : "--")
-                    .font(.tw(store.measuredHR > 0 ? 56 : 34, .heavy))
-                    .foregroundStyle(store.measuredHR > 0 ? TWColor.ink : TWColor.ink3)
-                    .contentTransition(store.measuredHR > 0 ? .numericText() : .identity)
-                Text("bpm")
-                    .font(.tw(14, .semibold))
-                    .foregroundStyle(TWColor.ink3)
-
-                Spacer()
-
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text("HRV")
-                        .font(.tw(11, .semibold))
+            if hasHR {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Text("\(store.measuredHR)")
+                        .font(.tw(56, .heavy))
+                        .foregroundStyle(TWColor.ink)
+                        .contentTransition(.numericText())
+                    Text("bpm")
+                        .font(.tw(14, .semibold))
                         .foregroundStyle(TWColor.ink3)
-                    Text(store.measuredHRV > 0 ? "\(store.measuredHRV) ms" : "--")
-                        .font(.tw(18, .bold))
-                        .foregroundStyle(TWColor.amber)
-                }
-            }
 
-            if let at = store.measuredAt {
-                Text("最近一次：" + timeText(at))
-                    .font(.tw(12))
-                    .foregroundStyle(TWColor.ink3)
+                    Spacer()
+
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text("HRV")
+                            .font(.tw(11, .semibold))
+                            .foregroundStyle(TWColor.ink3)
+                        Text(store.measuredHRV > 0 ? "\(store.measuredHRV) ms" : "--")
+                            .font(.tw(18, .bold))
+                            .foregroundStyle(TWColor.amber)
+                    }
+                }
+
+                if let at = store.measuredAt {
+                    Text("最近一次：" + timeText(at))
+                        .font(.tw(12))
+                        .foregroundStyle(TWColor.ink3)
+                }
             } else {
-                Text("还没有测量记录")
-                    .font(.tw(12))
-                    .foregroundStyle(TWColor.ink3)
+                HStack(spacing: 11) {
+                    Image(systemName: "waveform.path.ecg")
+                        .font(.tw(18, .semibold))
+                        .foregroundStyle(TWColor.coral)
+                        .frame(width: 42, height: 42)
+                        .background {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(TWColor.coral.opacity(0.10))
+                        }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("还没有测量记录")
+                            .font(.tw(13.5, .semibold))
+                            .foregroundStyle(TWColor.ink)
+                        Text("食指轻压后置镜头，30 秒出数")
+                            .font(.tw(10.5))
+                            .foregroundStyle(TWColor.ink3)
+                    }
+                    Spacer(minLength: 0)
+                }
             }
 
             HStack(spacing: 10) {
@@ -1923,19 +1957,24 @@ struct SparkLine: View {
 struct PageHeader: View {
     let title: String
     var subtitle: String = ""
+    var trailing: AnyView? = nil
 
     var body: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 3) {
                 if !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(.tw(11.5, .semibold))
+                        .font(.tw(11, .semibold))
                         .tracking(1.0)
                         .foregroundStyle(TWColor.ink3)
                 }
-                TwGradientText(text: title, size: 30)
+                TwGradientText(text: title, size: 28)
             }
             Spacer()
+            if let trailing {
+                trailing
+                    .padding(.bottom, 3)
+            }
         }
     }
 }

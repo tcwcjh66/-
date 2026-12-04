@@ -93,7 +93,7 @@ struct FlowPage: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            PageHeader(title: "训练", subtitle: "\(plan.name) · \(day.title)")
+            PageHeader(title: "训练", subtitle: "\(plan.name) · \(day.title) · \(plan.days.count) 日轮换")
 
             planPicker
             planTools
@@ -106,9 +106,9 @@ struct FlowPage: View {
             tipCard
             warmupCard
             sessionBar
-            sessionCard
             setCard
-            timerCard
+            sessionCard
+            timerCard.id("flowRestTimer")
             progressionCard
             stallCard
             deloadCard
@@ -149,6 +149,7 @@ struct FlowPage: View {
                     running = false
                     remain = 0
                 }
+                TWRestClock.shared.stop()
                 if !restNext.isEmpty { activeMove = restNext }
                 TWHaptic.tap(.rigid)
             } else if cmd == "train:log" {
@@ -164,6 +165,21 @@ struct FlowPage: View {
                 TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets, move: activeMove, kg: setWeight)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .twRestSkip)) { _ in
+            guard running else { return }
+            TWNotify.cancelRest()
+            withAnimation(.snappy(duration: 0.25)) {
+                running = false
+                remain = 0
+            }
+            TWRestClock.shared.stop()
+            TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets,
+                                   total: planTotalSets, move: activeMove, kg: setWeight)
+        }
+        .onDisappear {
+            // 离开训练页时本地计时状态会销毁，底部迷你条也一起收掉，避免留下假倒计时
+            TWRestClock.shared.stop()
         }
         .onAppear {
             // Siri「换个动作」先记名字，页面出现时再接走
@@ -184,9 +200,11 @@ struct FlowPage: View {
             guard running else { return }
             if remain > 0 {
                 remain -= 1
+                TWRestClock.shared.tick(remain: remain)
                 TWVoice.tick(remain)
             } else {
                 running = false
+                TWRestClock.shared.stop()
                 // 前台自己响（系统不会弹横幅），顺带撤掉还没触发的那条通知
                 TWNotify.cancelRest()
                 TWRestLive.endAll()
@@ -417,14 +435,19 @@ struct FlowPage: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(pair.element.name)
-                                .font(.tw(13.5, planIndex == pair.offset ? .heavy : .bold))
+                                .font(.tw(12.5, planIndex == pair.offset ? .heavy : .bold))
                                 .foregroundStyle(planIndex == pair.offset ? .white : TWColor.ink)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                             Text("\(pair.element.daysPerWeek) 天/周 · \(pair.element.level)")
-                                .font(.tw(10.5, .medium))
+                                .font(.tw(10, .medium))
                                 .foregroundStyle(planIndex == pair.offset ? TWColor.glass(0.80) : TWColor.ink3)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                         }
                         .padding(.horizontal, 13)
                         .padding(.vertical, 8)
+                        .frame(width: 112, alignment: .leading)
                         .background {
                             RoundedRectangle(cornerRadius: 13, style: .continuous)
                                 .fill(planIndex == pair.offset
@@ -800,6 +823,7 @@ struct FlowPage: View {
                 restFrom = name
                 restNext = next
             }
+            TWRestClock.shared.show(remain: sec, total: sec, move: name, next: next)
             // 就算把手机揣兜里、切出去刷视频，到点也会响
             TWNotify.scheduleRest(after: sec, move: name)
             TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets, move: activeMove, kg: setWeight)
@@ -1189,6 +1213,8 @@ struct FlowPage: View {
                                     .background {
                                         Circle().fill((isSkipped ? TWColor.mint : TWColor.ink3).opacity(0.09))
                                     }
+                                    .frame(width: 36, height: 36)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.twQuiet)
                             .accessibilityLabel(isSkipped ? "恢复这个动作" : "跳过这个动作")
@@ -1203,6 +1229,8 @@ struct FlowPage: View {
                                 .foregroundStyle(swapped[pair.element.name] == nil ? TWColor.ink3 : TWColor.mint)
                                 .frame(width: 26, height: 26)
                                 .background { Circle().fill(TWColor.ink3.opacity(0.09)) }
+                                .frame(width: 36, height: 36)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.twQuiet)
                         .accessibilityLabel(swapped[pair.element.name] == nil ? "换一个动作" : "已换动作")
@@ -1214,7 +1242,7 @@ struct FlowPage: View {
                             .frame(width: 60, alignment: .trailing)
                     }
                     .opacity(isSkipped ? 0.55 : 1)
-                    .padding(.vertical, 7)
+                    .padding(.vertical, 3)
                     .contextMenu {
                         Button {
                             withAnimation(.snappy(duration: 0.2)) { toggleSkip(pair.element, key: key) }
@@ -1472,7 +1500,49 @@ struct FlowPage: View {
         }
     }
 
+    @ViewBuilder
     private var setCard: some View {
+        if setElapsed == 0 && !setRun {
+            HStack(spacing: 10) {
+                Image(systemName: "timer")
+                    .font(.tw(14, .bold))
+                    .foregroundStyle(TWColor.mint)
+                    .frame(width: 34, height: 34)
+                    .background { Circle().fill(TWColor.mint.opacity(0.12)) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(activeMove.isEmpty ? "这组计时" : "\(activeMove) · 这组")
+                        .font(.tw(14, .semibold))
+                        .foregroundStyle(TWColor.ink2)
+                        .lineLimit(1)
+                    Text("目标 \(setTarget) 秒 · 按 \(setReps) 次估")
+                        .font(.tw(10.5))
+                        .foregroundStyle(TWColor.ink3)
+                }
+                Spacer(minLength: 0)
+                Button {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    withAnimation(.snappy) { setRun = true }
+                } label: {
+                    Text("开始")
+                        .font(.tw(12.5, .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 9)
+                        .background {
+                            Capsule().fill(LinearGradient(colors: [TWColor.mint, TWColor.blue],
+                                                          startPoint: .leading, endPoint: .trailing))
+                        }
+                }
+                .buttonStyle(.twQuiet)
+            }
+            .padding(14)
+            .twGlass(radius: 18)
+        } else {
+            setCardFull
+        }
+    }
+
+    private var setCardFull: some View {
         VStack(spacing: 13) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -1645,12 +1715,14 @@ struct FlowPage: View {
                     withAnimation(.snappy) { running.toggle() }
                     // 暂停就撤通知，继续就按剩余秒数重约一条
                     if running {
+                        TWRestClock.shared.show(remain: remain, total: total, move: restFrom, next: restNext)
                         TWNotify.scheduleRest(after: remain, move: restFrom)
                         TWRestLive.start(seconds: remain, move: restFrom, next: restNext,
                                          setNo: store.sessionSets + 1,
                                          done: planDoneSets, total: planTotalSets,
                                          nextKg: progressKg(for: restNext))
                     } else {
+                        TWRestClock.shared.stop()
                         TWNotify.cancelRest()
                         // 暂停休息不等于结束训练：锁屏切回「训练中 · 第 N 组」
                         TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets, move: activeMove, kg: setWeight)
@@ -1680,6 +1752,7 @@ struct FlowPage: View {
                         running = false
                         remain = total
                     }
+                    TWRestClock.shared.stop()
                     TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets, move: activeMove, kg: setWeight)
                 } label: {
                     Image(systemName: "arrow.counterclockwise")
@@ -1705,6 +1778,7 @@ struct FlowPage: View {
                             remain = s
                             running = false
                         }
+                        TWRestClock.shared.stop()
                         TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets, move: activeMove, kg: setWeight)
                     } label: {
                         Text("\(s)s")

@@ -12,14 +12,14 @@ struct TrainingHeatmap: View {
         max(values.values.max() ?? 1, 1)
     }
 
-    /// 一天只算一次，滚页面时不去反复跑 126 次 DateFormatter
-    private static var keyCache: (day: String, cols: [[String]])?
+    /// 一天只算一次；weeks 也要进缓存键，空状态 8 周和有记录 18 周不能串
+    private static var keyCache: (day: String, weeks: Int, cols: [[String]])?
 
     private var dayKeys: [[String]] {
         let stamp = DateFormatter.twDay.string(from: Date())
-        if let c = Self.keyCache, c.day == stamp { return c.cols }
+        if let c = Self.keyCache, c.day == stamp, c.weeks == weeks { return c.cols }
         let cols = buildKeys()
-        Self.keyCache = (stamp, cols)
+        Self.keyCache = (stamp, weeks, cols)
         return cols
     }
 
@@ -41,7 +41,7 @@ struct TrainingHeatmap: View {
     }
 
     private func tint(_ v: Double) -> Color {
-        guard v > 0 else { return TWColor.ink3.opacity(0.10) }
+        guard v > 0 else { return TWColor.ink3.opacity(0.13) }
         let p = min(v / maxV, 1)
         return TWColor.purple.opacity(0.18 + 0.72 * p)
     }

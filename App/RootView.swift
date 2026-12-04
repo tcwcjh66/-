@@ -4,6 +4,7 @@ import Combine
 
 struct RootView: View {
     @EnvironmentObject var store: TWStore
+    @StateObject private var restClock = TWRestClock.shared
     @State private var tab: TWTab = .today
     @AppStorage("tw.onboarded.v3") private var onboarded = false
     /// 手指在拖 / 惯性未停，逐帧动画据此暂停
@@ -198,44 +199,110 @@ struct RootView: View {
         .allowsHitTesting(false)
     }
 
+    /// 组间休息时浮在标签栏上方的迷你计时条，滚多远都能看见
+    private var compactRestBar: some View {
+        HStack(spacing: 10) {
+            Button {
+                NotificationCenter.default.post(name: .twRestScroll, object: nil)
+            } label: {
+                HStack(spacing: 9) {
+                    Image(systemName: "timer")
+                        .font(.tw(13, .bold))
+                        .foregroundStyle(TWColor.purple)
+                    Text("组间休息")
+                        .font(.tw(11, .semibold))
+                        .foregroundStyle(TWColor.ink3)
+                    Text(restClock.clock)
+                        .font(.tw(15, .heavy, .rounded))
+                        .foregroundStyle(TWColor.ink)
+                        .monospacedDigit()
+                        .contentTransition(.numericText(countsDown: true))
+                    if !restClock.next.isEmpty {
+                        Text("下一个 \(restClock.next)")
+                            .font(.tw(10.5, .medium))
+                            .foregroundStyle(TWColor.ink3)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.twQuiet)
+
+            Button {
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                NotificationCenter.default.post(name: .twRestSkip, object: nil)
+            } label: {
+                Text("跳过")
+                    .font(.tw(11, .bold))
+                    .foregroundStyle(TWColor.purple)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 7)
+                    .background { Capsule().fill(TWColor.purple.opacity(0.12)) }
+            }
+            .buttonStyle(.twQuiet)
+        }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 8)
+        .background {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.regularMaterial)
+        }
+        .twGlass(radius: 18, tintAmount: 0.04)
+    }
+
     private var content: some View {
         ZStack(alignment: .bottom) {
             AuroraBG()
                 .ignoresSafeArea()
 
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 0) {
-                    switch tab {
-                    case .today: TodayPage(onOpenFlow: {
-                        withAnimation(.snappy(duration: 0.26)) { tab = .flow }
-                    }, onOpenMove: { name in
-                        withAnimation(.snappy(duration: 0.26)) { tab = .lib }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                            NotificationCenter.default.post(name: .twDeepLink, object: "lib:move:\(name)")
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        switch tab {
+                        case .today: TodayPage(onOpenFlow: {
+                            withAnimation(.snappy(duration: 0.26)) { tab = .flow }
+                        }, onOpenMove: { name in
+                            withAnimation(.snappy(duration: 0.26)) { tab = .lib }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                                NotificationCenter.default.post(name: .twDeepLink, object: "lib:move:\(name)")
+                            }
+                        })
+                        case .bio:   BioPage()
+                        case .lib:   LibPage()
+                        case .flow:  FlowPage()
+                        case .diet:  DietPage()
                         }
-                    })
-                    case .bio:   BioPage()
-                    case .lib:   LibPage()
-                    case .flow:  FlowPage()
-                    case .diet:  DietPage()
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 58)
+                    .padding(.bottom, 116)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 8)
+                        .onChanged { _ in markScrolling() }
+                )
+                .onReceive(NotificationCenter.default.publisher(for: .twRestScroll)) { _ in
+                    withAnimation(.snappy(duration: 0.3)) {
+                        proxy.scrollTo("flowRestTimer", anchor: .center)
                     }
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 58)
-                .padding(.bottom, 118)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 8)
-                    .onChanged { _ in markScrolling() }
-            )
 
             bottomScrim
                 .ignoresSafeArea(edges: .bottom)
 
-            GlassTabBar(selected: $tab)
-                .padding(.horizontal, 18)
-                .padding(.bottom, 6)
+            VStack(spacing: 8) {
+                if tab == .flow && restClock.active {
+                    compactRestBar
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                GlassTabBar(selected: $tab)
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 6)
+            .animation(.snappy(duration: 0.25), value: restClock.active)
 
             if let u = store.undo {
                 undoBar(u)
@@ -490,24 +557,23 @@ struct GlassTabBar: View {
                         selected = t
                     }
                 } label: {
-                    VStack(spacing: 3) {
+                    VStack(spacing: 2) {
                         Text(t.emoji)
-                            .font(.tw(23))
-                            .frame(height: 25)
-                            .scaleEffect(t == selected ? 1.08 : 1.0)
+                            .font(.tw(21))
+                            .frame(height: 22)
+                            .scaleEffect(t == selected ? 1.06 : 1.0)
                             .animation(TWMotion.panel, value: selected)
                         Text(t.title)
-                            .font(.tw(12.5, .semibold))
+                            .font(.tw(11, .semibold))
                     }
-                    .foregroundStyle(t == selected ? TWColor.ink : TWColor.ink3)
+                    .foregroundStyle(t == selected ? TWColor.purple : TWColor.ink3)
                     .frame(maxWidth: .infinity)
-                    .frame(minHeight: 48)
-                    .padding(.vertical, 8)
+                    .frame(minHeight: 42)
+                    .padding(.vertical, 5)
                     .background {
                         if t == selected {
                             Capsule(style: .continuous)
-                                .fill(TWColor.glass(0.82))
-                                .shadow(color: TWColor.cardShadow, radius: 4, y: 2)
+                                .fill(TWColor.purple.opacity(0.13))
                                 .matchedGeometryEffect(id: "tabPill", in: pill)
                         }
                     }
