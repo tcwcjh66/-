@@ -146,10 +146,8 @@ struct TwGradientText: View {
     @ObservedObject private var theme = TWThemeManager.shared
 
     private var colors: [Color] {
-        if scheme == .dark {
-            return [theme.current.brand, theme.current.brand2, TWColor.pink]
-        }
-        return [theme.current.brand, theme.current.brand2, TWColor.pink]
+        // 第三段用主题强调色，不能固定粉：石墨/奶油/森林下会拖一条不搭的粉尾。
+        return [theme.current.brand, theme.current.brand2, theme.current.accent]
     }
 
     var body: some View {
