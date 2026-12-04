@@ -32,6 +32,10 @@ struct TWTheme: Identifiable {
         let l = accentLight, d = accentDark
         return Color(UIColor { $0.userInterfaceStyle == .dark ? d : l })
     }
+    var highlight: Color {
+        let l = highlightLight, d = highlightDark
+        return Color(UIColor { $0.userInterfaceStyle == .dark ? d : l })
+    }
     var swatches: [Color] {
         [Color(uiColor: brandLight), Color(uiColor: brand2Light),
          Color(uiColor: accentLight), Color(uiColor: highlightLight)]
