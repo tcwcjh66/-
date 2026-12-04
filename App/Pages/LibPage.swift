@@ -74,7 +74,7 @@ struct LibPage: View {
                 }
                 .padding(.vertical, 2)
             }
-            .twTrailingFade(0.05)
+            .twTrailingFade(0.09)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 7) {
@@ -99,7 +99,7 @@ struct LibPage: View {
                     Spacer(minLength: 0)
                 }
             }
-            .twTrailingFade(0.05)
+            .twTrailingFade(0.09)
 
             if showingPicks, !picks.isEmpty {
                 todayPicksSection
@@ -211,7 +211,7 @@ struct LibPage: View {
                 }
                 .padding(.vertical, 2)
             }
-            .twTrailingFade(0.05)
+            .twTrailingFade(0.09)
         }
         .padding(14)
         .twGlass(radius: 22)
