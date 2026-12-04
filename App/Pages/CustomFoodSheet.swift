@@ -29,7 +29,7 @@ struct CustomFoodSheet: View {
                     .foregroundStyle(TWColor.ink)
 
                 Text("按每 100g 填写，记入时按分量自动换算")
-                    .font(.tw(12))
+                    .font(TWFont.caption)
                     .foregroundStyle(TWColor.ink3)
 
                 row(title: "名称", text: $name, unit: "", placeholder: "如 食堂红烧肉", decimal: false)
@@ -118,7 +118,7 @@ struct CustomFoodSheet: View {
                 }
 
             Text(unit)
-                .font(.tw(12, .semibold))
+                .font(TWFont.caption.weight(.semibold))
                 .foregroundStyle(TWColor.ink3)
                 .frame(width: 30, alignment: .leading)
         }

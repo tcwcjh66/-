@@ -172,7 +172,7 @@ struct SessionSummarySheet: View {
                     Button { saveCard() } label: {
                         HStack(spacing: 7) {
                             Image(systemName: cardMsg == nil ? "square.and.arrow.down" : "checkmark.circle.fill")
-                                .font(.tw(14, .bold))
+                                .font(TWFont.body.weight(.bold))
                             Text(cardMsg ?? "存一张成绩单")
                                 .font(.tw(15, .bold))
                         }
@@ -192,7 +192,7 @@ struct SessionSummarySheet: View {
                         ShareLink(item: Image(uiImage: img), preview: SharePreview("Persist 成绩单")) {
                             HStack(spacing: 7) {
                                 Image(systemName: "square.and.arrow.up")
-                                    .font(.tw(14, .bold))
+                                    .font(TWFont.body.weight(.bold))
                                 Text("发给朋友")
                                     .font(.tw(15, .bold))
                             }

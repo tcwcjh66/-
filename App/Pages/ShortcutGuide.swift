@@ -83,7 +83,7 @@ struct ShortcutGuideSheet: View {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 7) {
                     Image(systemName: "link")
-                        .font(.tw(12, .bold))
+                        .font(TWFont.caption.weight(.bold))
                         .foregroundStyle(TWColor.blue)
                         .frame(width: 24, height: 24)
                         .background { RoundedRectangle(cornerRadius: 7).fill(TWColor.blue.opacity(0.14)) }
@@ -95,7 +95,7 @@ struct ShortcutGuideSheet: View {
 
                 HStack(spacing: 0) {
                     Text(urlPrefix)
-                        .font(.tw(12))
+                        .font(TWFont.caption)
                         .foregroundStyle(TWColor.ink2)
                     Text("心率")
                         .font(.tw(11.5, .bold))
@@ -122,7 +122,7 @@ struct ShortcutGuideSheet: View {
             Button { copyPrefix() } label: {
                 HStack(spacing: 7) {
                     Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        .font(.tw(12, .bold))
+                        .font(TWFont.caption.weight(.bold))
                     Text(copied ? "已复制，去粘贴" : "复制 twfit://hr?bpm=")
                         .font(.tw(13.5, .bold))
                 }
@@ -183,7 +183,7 @@ struct ShortcutGuideSheet: View {
     private func voiceLine(_ title: String, _ phrase: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "waveform")
-                .font(.tw(11, .bold))
+                .font(TWFont.micro.weight(.bold))
                 .foregroundStyle(TWColor.purple)
                 .frame(width: 18, height: 18)
                 .background { Circle().fill(TWColor.purple.opacity(0.14)) }
@@ -251,7 +251,7 @@ struct ShortcutGuideSheet: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 7) {
                 Image(systemName: icon)
-                    .font(.tw(12, .bold))
+                    .font(TWFont.caption.weight(.bold))
                     .foregroundStyle(tint)
                     .frame(width: 24, height: 24)
                     .background { RoundedRectangle(cornerRadius: 7).fill(tint.opacity(0.14)) }

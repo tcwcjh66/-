@@ -72,7 +72,7 @@ struct FoodSearchSheet: View {
                             Image(systemName: "exclamationmark.circle.fill")
                                 .foregroundStyle(TWColor.amber)
                             Text(e)
-                                .font(.tw(12))
+                                .font(TWFont.caption)
                                 .foregroundStyle(TWColor.ink2)
                             Spacer(minLength: 0)
                         }
@@ -142,7 +142,7 @@ struct FoodSearchSheet: View {
     private var searchBar: some View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass")
-                .font(.tw(14, .semibold))
+                .font(TWFont.body.weight(.semibold))
                 .foregroundStyle(TWColor.ink3)
             TextField("搜食物或零食，例如 薯片 / 可乐 / 鸡胸", text: $query)
                 .font(.tw(14.5))
@@ -153,7 +153,7 @@ struct FoodSearchSheet: View {
                     query = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.tw(14))
+                        .font(TWFont.body)
                         .foregroundStyle(TWColor.ink3)
                 }
                 .buttonStyle(.twQuiet)
@@ -179,12 +179,12 @@ struct FoodSearchSheet: View {
                     Text("扫包装条码")
                         .font(.tw(14.5, .bold))
                     Text("包装零食最准：直接读到厂商申报的营养表和配料")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .opacity(0.8)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
-                    .font(.tw(11, .bold))
+                    .font(TWFont.micro.weight(.bold))
                     .opacity(0.7)
             }
             .foregroundStyle(.white)
@@ -239,7 +239,7 @@ struct FoodSearchSheet: View {
                 }
                 Spacer(minLength: 0)
                 Text("\(Int(f.portion))g")
-                    .font(.tw(11, .bold))
+                    .font(TWFont.micro.weight(.bold))
                     .foregroundStyle(TWColor.purple)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
@@ -279,7 +279,7 @@ struct FoodSearchSheet: View {
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(f.brand.isEmpty ? f.name : "\(f.brand) · \(f.name)")
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWColor.ink)
                         .lineLimit(2)
                     Text(f.macroLine)
@@ -290,7 +290,7 @@ struct FoodSearchSheet: View {
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "plus.circle.fill")
-                    .font(.tw(17))
+                    .font(TWFont.title)
                     .foregroundStyle(TWColor.purple)
             }
             .padding(14)

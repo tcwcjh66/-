@@ -310,7 +310,7 @@ struct DietPage: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 7) {
                 Image(systemName: "calendar")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.purple)
                 Text("饮食月历")
                     .font(.tw(15, .bold))
@@ -321,7 +321,7 @@ struct DietPage: View {
                     withAnimation(.snappy(duration: 0.2)) { monthOffset = max(0, monthOffset - 1) }
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.tw(11, .bold))
+                        .font(TWFont.micro.weight(.bold))
                         .foregroundStyle(monthOffset == 0 ? TWColor.ink3.opacity(0.4) : TWColor.ink2)
                         .frame(width: 26, height: 26)
                 }
@@ -329,7 +329,7 @@ struct DietPage: View {
                 .disabled(monthOffset == 0)
 
                 Text(monthTitle)
-                    .font(.tw(12, .semibold))
+                    .font(TWFont.caption.weight(.semibold))
                     .foregroundStyle(TWColor.ink2)
                     .monospacedDigit()
 
@@ -338,7 +338,7 @@ struct DietPage: View {
                     withAnimation(.snappy(duration: 0.2)) { monthOffset += 1 }
                 } label: {
                     Image(systemName: "chevron.right")
-                        .font(.tw(11, .bold))
+                        .font(TWFont.micro.weight(.bold))
                         .foregroundStyle(monthOffset == 0 ? TWColor.ink3.opacity(0.4) : TWColor.ink2)
                         .frame(width: 26, height: 26)
                 }
@@ -422,7 +422,7 @@ struct DietPage: View {
                 Image(systemName: "sparkles")
                     .font(.tw(10.5, .bold))
                 Text("AI 教练")
-                    .font(.tw(11, .semibold))
+                    .font(TWFont.micro.weight(.semibold))
             }
             .foregroundStyle(TWColor.purple)
             .padding(.horizontal, 10)
@@ -457,7 +457,7 @@ struct DietPage: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("还可以吃")
-                    .font(.tw(12, .semibold))
+                    .font(TWFont.caption.weight(.semibold))
                     .foregroundStyle(TWColor.ink3)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text("\(Int(remaining))")
@@ -469,7 +469,7 @@ struct DietPage: View {
                         .foregroundStyle(TWColor.ink3)
                 }
                 Text("目标 \(Int(store.dietTarget)) · 已记录 \(store.meals.count) 餐")
-                    .font(.tw(11, .regular))
+                    .font(TWFont.micro.weight(.regular))
                     .foregroundStyle(TWColor.ink3)
                     .lineLimit(1)
             }
@@ -555,7 +555,7 @@ struct DietPage: View {
                     }
                     .frame(height: 6)
                     Text(String(format: "%.0f g", g))
-                        .font(.tw(11, .bold))
+                        .font(TWFont.micro.weight(.bold))
                         .foregroundStyle(g >= per ? TWColor.mint : TWColor.coral)
                         .frame(width: 38, alignment: .trailing)
                     Text(g >= per ? "够" : (g > 0 ? "差 \(Int(per - g))" : "没记"))
@@ -673,7 +673,7 @@ struct DietPage: View {
 
             if leftProtein <= 0 && leftKcal <= 0 {
                 Text("今天的目标已经够了，别再硬塞。")
-                    .font(.tw(11))
+                    .font(TWFont.micro)
                     .foregroundStyle(TWColor.ink3)
             } else {
                 VStack(spacing: 0) {
@@ -684,7 +684,7 @@ struct DietPage: View {
                                 .foregroundStyle(TWColor.ink)
                             Spacer(minLength: 0)
                             Text(p.1)
-                                .font(.tw(11))
+                                .font(TWFont.micro)
                                 .foregroundStyle(TWColor.ink3)
                             Text(p.2)
                                 .font(.tw(10.5))
@@ -708,7 +708,7 @@ struct DietPage: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(value)
-                    .font(.tw(17, .heavy))
+                    .font(TWFont.title.weight(.heavy))
                     .foregroundStyle(tint)
                     .monospacedDigit()
                 Text(unit)
@@ -762,7 +762,7 @@ struct DietPage: View {
             HStack(spacing: 4) {
                 Circle().fill(tint).frame(width: 5.5, height: 5.5)
                 Text(title)
-                    .font(.tw(11, .semibold))
+                    .font(TWFont.micro.weight(.semibold))
                     .foregroundStyle(TWColor.ink2)
                     .lineLimit(1)
             }
@@ -813,8 +813,8 @@ struct DietPage: View {
 
             PhotosPicker(selection: $picks, maxSelectionCount: 3, matching: .images, photoLibrary: .shared()) {
                 VStack(spacing: 4) {
-                    Image(systemName: "camera.fill").font(.tw(17, .bold))
-                    Text(analyzing ? "识别中" : "拍照识别").font(.tw(12, .semibold))
+                    Image(systemName: "camera.fill").font(TWFont.title.weight(.bold))
+                    Text(analyzing ? "识别中" : "拍照识别").font(TWFont.caption.weight(.semibold))
                 }
                 .foregroundStyle(TWColor.purple)
                 .frame(width: 92, height: 52)
@@ -841,7 +841,7 @@ struct DietPage: View {
                 VStack(alignment: .leading, spacing: 11) {
                     HStack(spacing: 7) {
                         Image(systemName: "arrow.clockwise.circle.fill")
-                            .font(.tw(14, .bold))
+                            .font(TWFont.body.weight(.bold))
                             .foregroundStyle(TWColor.mint)
                         Text("常吃 · 一键复录")
                             .font(.tw(15, .bold))
@@ -860,7 +860,7 @@ struct DietPage: View {
                                     VStack(alignment: .leading, spacing: 3) {
                                         HStack(spacing: 4) {
                                             Text(f.name)
-                                                .font(.tw(12, .semibold))
+                                                .font(TWFont.caption.weight(.semibold))
                                                 .foregroundStyle(TWColor.ink)
                                                 .lineLimit(1)
                                             Text("×\(f.count)")
@@ -911,14 +911,14 @@ struct DietPage: View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 7) {
                 Image(systemName: "photo.on.rectangle.angled")
-                    .font(.tw(14, .bold))
+                    .font(TWFont.body.weight(.bold))
                     .foregroundStyle(TWColor.blue)
                 Text("今天的餐食照片")
                     .font(.tw(15, .bold))
                     .foregroundStyle(TWColor.ink)
                 Spacer()
                 Text("\(store.todayPhotos.count) 张 · 只留 40 天")
-                    .font(.tw(11))
+                    .font(TWFont.micro)
                     .foregroundStyle(TWColor.ink3)
             }
 
@@ -1033,7 +1033,7 @@ struct DietPage: View {
                         Text(copiedCount == nil
                              ? "复制昨天"
                              : ((copiedCount ?? 0) > 0 ? "已搬 \(copiedCount ?? 0) 条" : "昨天没记录"))
-                            .font(.tw(12, .bold))
+                            .font(TWFont.caption.weight(.bold))
                     }
                     .foregroundStyle((copiedCount ?? 0) > 0 ? TWColor.mint : TWColor.purple)
                     .padding(.horizontal, 9)
@@ -1163,12 +1163,12 @@ struct DietPage: View {
         HStack(spacing: 10) {
             if pickMode {
                 Image(systemName: pickedMeals.contains(m.id) ? "checkmark.circle.fill" : "circle")
-                    .font(.tw(17, .bold))
+                    .font(TWFont.title.weight(.bold))
                     .foregroundStyle(pickedMeals.contains(m.id) ? TWColor.purple : TWColor.ink3.opacity(0.6))
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(m.name)
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.ink)
                 Text("\(Int(m.grams))g · 蛋白 \(Int(m.protein))g · 碳 \(Int(m.carb))g · 脂 \(Int(m.fat))g")
                     .font(.tw(11.5, .regular))
@@ -1245,7 +1245,7 @@ struct DietPage: View {
     private func miniStat(title: String, value: String, unit: String, tint: Color) -> some View {
         VStack(spacing: 3) {
             Text(title)
-                .font(.tw(11, .semibold))
+                .font(TWFont.micro.weight(.semibold))
                 .foregroundStyle(TWColor.ink3)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(value)
@@ -1304,7 +1304,7 @@ struct FoodPicker: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "plus")
-                                .font(.tw(11, .bold))
+                                .font(TWFont.micro.weight(.bold))
                             Text("自定义")
                                 .font(.tw(12.5, .bold))
                         }
@@ -1347,7 +1347,7 @@ struct FoodPicker: View {
                     VStack(alignment: .leading, spacing: 7) {
                         HStack {
                             Text("最近吃过")
-                                .font(.tw(12, .bold))
+                                .font(TWFont.caption.weight(.bold))
                                 .foregroundStyle(TWColor.ink3)
                             Spacer(minLength: 0)
                             Text("点一下按原分量直接记")
@@ -1397,7 +1397,7 @@ struct FoodPicker: View {
                         if !customPresets.isEmpty {
                             HStack {
                                 Text("我的常吃")
-                                    .font(.tw(12, .bold))
+                                    .font(TWFont.caption.weight(.bold))
                                     .foregroundStyle(TWColor.ink3)
                                 Spacer()
                             }
@@ -1409,7 +1409,7 @@ struct FoodPicker: View {
 
                             HStack {
                                 Text("常见食物")
-                                    .font(.tw(12, .bold))
+                                    .font(TWFont.caption.weight(.bold))
                                     .foregroundStyle(TWColor.ink3)
                                 Spacer()
                             }
@@ -1631,10 +1631,10 @@ struct ShotResultSheet: View {
                             .font(.tw(15, .semibold))
                             .foregroundStyle(TWColor.ink)
                         Text("\(Int(g))g · \(Int(h.kcal * r)) kcal")
-                            .font(.tw(12))
+                            .font(TWFont.caption)
                             .foregroundStyle(TWColor.ink2)
                         Text("蛋白 \(Int(h.protein * r)) · 碳水 \(Int(h.carb * r)) · 脂肪 \(Int(h.fat * r)) g")
-                            .font(.tw(11))
+                            .font(TWFont.micro)
                             .foregroundStyle(TWColor.ink3)
                         HStack(spacing: 5) {
                             Text(confidenceLabel(h.confidence))
@@ -1673,7 +1673,7 @@ struct ShotResultSheet: View {
                     gramsStep("plus") { bump(h, 20) }
                     if gramsOf(h) != h.grams {
                         Button("还原") { gramsOverride[h.id] = nil }
-                            .font(.tw(11, .bold))
+                            .font(TWFont.micro.weight(.bold))
                             .foregroundStyle(TWColor.ink3)
                             .buttonStyle(.twQuiet)
                     }
@@ -1688,7 +1688,7 @@ struct ShotResultSheet: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "barcode.viewfinder")
-                                .font(.tw(11, .bold))
+                                .font(TWFont.micro.weight(.bold))
                             Text("扫码补克数")
                                 .font(.tw(11.5, .bold))
                         }
@@ -1716,7 +1716,7 @@ struct ShotResultSheet: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.triangle.2.circlepath")
-                                .font(.tw(11, .bold))
+                                .font(TWFont.micro.weight(.bold))
                             Text(fixTarget?.id == h.id ? "收起" : "认错了？换一个")
                                 .font(.tw(11.5, .bold))
                         }
@@ -1758,7 +1758,7 @@ struct ShotResultSheet: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .font(.tw(11, .semibold))
+                    .font(TWFont.micro.weight(.semibold))
                     .foregroundStyle(TWColor.ink3)
                 TextField("正确是哪个食物？", text: $fixQuery)
                     .font(.tw(12.5))
@@ -1792,7 +1792,7 @@ struct ShotResultSheet: View {
                             }
                             Spacer(minLength: 0)
                             Image(systemName: "arrow.right.circle.fill")
-                                .font(.tw(14, .semibold))
+                                .font(TWFont.body.weight(.semibold))
                                 .foregroundStyle(TWColor.mint)
                         }
                         .padding(.horizontal, 10)
@@ -1819,7 +1819,7 @@ struct ShotResultSheet: View {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "stethoscope")
-                        .font(.tw(11, .semibold))
+                        .font(TWFont.micro.weight(.semibold))
                     Text("识别调试台")
                         .font(.tw(11.5, .bold))
                     Spacer(minLength: 0)
@@ -1862,7 +1862,7 @@ struct ShotResultSheet: View {
 
             HStack(spacing: 8) {
                 Image(systemName: "square.and.pencil")
-                    .font(.tw(12, .semibold))
+                    .font(TWFont.caption.weight(.semibold))
                     .foregroundStyle(TWColor.ink3)
                 TextField("乐事原味薯片 70g、蜜雪柠檬水 500ml", text: $manualQuery)
                     .font(.tw(13.5))
@@ -1874,7 +1874,7 @@ struct ShotResultSheet: View {
                         manualQuery = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.tw(12))
+                            .font(TWFont.caption)
                             .foregroundStyle(TWColor.ink3)
                     }
                     .buttonStyle(.twQuiet)
@@ -1913,7 +1913,7 @@ struct ShotResultSheet: View {
                         } label: {
                             HStack(spacing: 5) {
                                 Image(systemName: "wand.and.stars")
-                                    .font(.tw(11, .bold))
+                                    .font(TWFont.micro.weight(.bold))
                                 Text("按同类估算加入")
                                     .font(.tw(11.5, .bold))
                             }
@@ -2057,7 +2057,7 @@ struct ShotResultSheet: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 5) {
                 Image(systemName: "questionmark.bubble")
-                    .font(.tw(11, .semibold))
+                    .font(TWFont.micro.weight(.semibold))
                     .foregroundStyle(TWColor.amber)
                 Text("这些字读到了，但没对上号")
                     .font(.tw(11.5, .bold))
@@ -2105,7 +2105,7 @@ struct ShotResultSheet: View {
     private func gramsStep(_ icon: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.tw(11, .bold))
+                .font(TWFont.micro.weight(.bold))
                 .foregroundStyle(TWColor.purple)
                 .frame(width: 32, height: 30)
                 .background {
@@ -2192,7 +2192,7 @@ struct ShotResultSheet: View {
     private func quickRow(_ icon: String, _ title: String, _ sub: String, _ tint: Color) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon)
-                .font(.tw(14, .semibold))
+                .font(TWFont.body.weight(.semibold))
                 .foregroundStyle(tint)
                 .frame(width: 30, height: 30)
                 .background { RoundedRectangle(cornerRadius: 8).fill(tint.opacity(0.13)) }
@@ -2320,7 +2320,7 @@ struct ShotResultSheet: View {
                         } label: {
                             HStack(spacing: 5) {
                                 Image(systemName: savedToast ? "checkmark.circle.fill" : "star")
-                                    .font(.tw(12, .bold))
+                                    .font(TWFont.caption.weight(.bold))
                                 Text(savedToast ? "已存进我的常吃" : "存进我的常吃")
                                     .font(.tw(12.5, .bold))
                             }
@@ -2346,7 +2346,7 @@ struct ShotResultSheet: View {
                             Image(systemName: "sparkles")
                                 .font(.tw(13, .bold))
                             Text("问 AI")
-                                .font(.tw(14, .bold))
+                                .font(TWFont.body.weight(.bold))
                         }
                         .foregroundStyle(TWColor.purple)
                         .padding(.horizontal, 15)
@@ -2498,7 +2498,7 @@ struct DietDaySheet: View {
                     Spacer()
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
-                            .font(.tw(12, .bold))
+                            .font(TWFont.caption.weight(.bold))
                             .foregroundStyle(TWColor.ink2)
                             .frame(width: 34, height: 34)
                             .background { Circle().fill(TWColor.ink3.opacity(0.1)) }
@@ -2513,11 +2513,11 @@ struct DietDaySheet: View {
                                 HStack(spacing: 6) {
                                     Circle().fill(tint(pair.element.0)).frame(width: 7, height: 7)
                                     Text(pair.element.0)
-                                        .font(.tw(12, .bold))
+                                        .font(TWFont.caption.weight(.bold))
                                         .foregroundStyle(TWColor.ink2)
                                     Spacer()
                                     Text("\(Int(pair.element.1.reduce(0) { $0 + $1.kcal })) kcal")
-                                        .font(.tw(11, .medium))
+                                        .font(TWFont.micro.weight(.medium))
                                         .foregroundStyle(TWColor.ink3)
                                 }
                                 ForEach(pair.element.1) { m in

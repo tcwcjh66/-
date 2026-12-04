@@ -120,7 +120,7 @@ struct FlowPage: View {
             if let b = store.prBurst {
                 HStack(spacing: 6) {
                     Image(systemName: "trophy.fill")
-                        .font(.tw(12, .bold))
+                        .font(TWFont.caption.weight(.bold))
                         .foregroundStyle(TWColor.amber)
                     Text(b)
                         .font(.tw(12.5, .bold))
@@ -187,6 +187,13 @@ struct FlowPage: View {
             guard !pick.isEmpty else { return }
             activeMove = pick
             store.pendingMovePick = ""
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .twRestSync)) { note in
+            // 后台回来：全局时钟按真实时间扣完，训练页接回同一条时间线
+            guard let seconds = note.object as? Int else { return }
+            remain = max(0, seconds)
+            total = max(total, TWRestClock.shared.total)
+            running = remain > 0
         }
         .onReceive(tick) { _ in
             tickSet()
@@ -310,10 +317,10 @@ struct FlowPage: View {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 6) {
                     Image(systemName: "clock.arrow.circlepath")
-                        .font(.tw(12, .semibold))
+                        .font(TWFont.caption.weight(.semibold))
                         .foregroundStyle(TWColor.amber)
                     Text("上次的训练没结算")
-                        .font(.tw(14, .bold))
+                        .font(TWFont.body.weight(.bold))
                         .foregroundStyle(TWColor.ink)
                     Spacer(minLength: 0)
                     Text(p.start.formatted(date: .omitted, time: .shortened))
@@ -321,7 +328,7 @@ struct FlowPage: View {
                         .foregroundStyle(TWColor.ink3)
                 }
                 Text("\(p.records.count) 组明细 · 容量 \(Int(p.tonnage)) kg")
-                    .font(.tw(11))
+                    .font(TWFont.micro)
                     .foregroundStyle(TWColor.ink2)
                 Text("接着记会把这批组带回来，收工后一起进统计。")
                     .font(.tw(10.5))
@@ -347,7 +354,7 @@ struct FlowPage: View {
                         store.discardPendingSession()
                     } label: {
                         Text("丢弃")
-                            .font(.tw(12, .semibold))
+                            .font(TWFont.caption.weight(.semibold))
                             .foregroundStyle(TWColor.ink3)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
@@ -411,7 +418,7 @@ struct FlowPage: View {
     private func toolChip(_ text: String, icon: String, active: Bool) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon)
-                .font(.tw(11, .bold))
+                .font(TWFont.micro.weight(.bold))
             Text(text)
                 .font(.tw(11.5, .bold))
         }
@@ -664,7 +671,7 @@ struct FlowPage: View {
                         TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets, move: activeMove, kg: setWeight)
                     } label: {
                         Text(isWarmupSet ? "记热身" : "记一组")
-                            .font(.tw(14, .bold))
+                            .font(TWFont.body.weight(.bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
@@ -704,7 +711,7 @@ struct FlowPage: View {
                         TWRestLive.endAll()
                     } label: {
                         Text("结束")
-                            .font(.tw(14, .bold))
+                            .font(TWFont.body.weight(.bold))
                             .foregroundStyle(TWColor.ink2)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 10)
@@ -734,7 +741,7 @@ struct FlowPage: View {
                 } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "play.circle.fill")
-                            .font(.tw(17, .bold))
+                            .font(TWFont.title.weight(.bold))
                         Text("开始今天的训练")
                             .font(.tw(15, .bold))
                     }
@@ -963,7 +970,7 @@ struct FlowPage: View {
                             .frame(width: 4, height: 4)
                             .padding(.top, 6)
                         Text("本周 \(j.now) 组，比上周 \(j.prev) 组多了 \(j.pct)%，先别再加量，把吃和睡跟上")
-                            .font(.tw(12))
+                            .font(TWFont.caption)
                             .foregroundStyle(TWColor.ink2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -1149,7 +1156,7 @@ struct FlowPage: View {
                         .tracking(0.8)
                         .foregroundStyle(TWColor.ink3)
                     Text(day.focus)
-                        .font(.tw(17, .heavy))
+                        .font(TWFont.title.weight(.heavy))
                         .foregroundStyle(TWColor.ink)
                     Text(plan.summary)
                         .font(.tw(11.5, .regular))
@@ -1186,11 +1193,11 @@ struct FlowPage: View {
                                     .frame(width: 24, height: 24)
                                 if done {
                                     Image(systemName: "checkmark")
-                                        .font(.tw(11, .bold))
+                                        .font(TWFont.micro.weight(.bold))
                                         .foregroundStyle(.white)
                                 } else {
                                     Text("\(pair.offset + 1)")
-                                        .font(.tw(12, .bold))
+                                        .font(TWFont.caption.weight(.bold))
                                         .foregroundStyle(.white)
                                 }
                             }
@@ -1312,7 +1319,7 @@ struct FlowPage: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 7) {
                     Image(systemName: "arrow.down.right.circle.fill")
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWColor.blue)
                     Text("这周是减载周")
                         .font(.tw(14.5, .bold))
@@ -1322,11 +1329,11 @@ struct FlowPage: View {
                         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                         store.toggleDeloadWeek()
                     }
-                    .font(.tw(11, .bold))
+                    .font(TWFont.micro.weight(.bold))
                     .foregroundStyle(TWColor.ink3)
                 }
                 Text("每个动作组数砍一半，重量保持；练完应该还有余力，下周再爬。")
-                    .font(.tw(12))
+                    .font(TWFont.caption)
                     .foregroundStyle(TWColor.ink2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1336,7 +1343,7 @@ struct FlowPage: View {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 7) {
                     Image(systemName: "arrow.down.right.circle")
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWColor.blue)
                     Text("该减载了")
                         .font(.tw(14.5, .bold))
@@ -1344,7 +1351,7 @@ struct FlowPage: View {
                     Spacer()
                 }
                 Text(advice)
-                    .font(.tw(12))
+                    .font(TWFont.caption)
                     .foregroundStyle(TWColor.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                 Button {
@@ -1352,7 +1359,7 @@ struct FlowPage: View {
                     withAnimation(.snappy(duration: 0.2)) { store.toggleDeloadWeek() }
                 } label: {
                     Text("把这周标成减载")
-                        .font(.tw(12, .bold))
+                        .font(TWFont.caption.weight(.bold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
@@ -1390,7 +1397,7 @@ struct FlowPage: View {
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "figure.cooldown")
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWColor.violet)
                     Text("练后拉伸")
                         .font(.tw(14.5, .bold))
@@ -1398,11 +1405,11 @@ struct FlowPage: View {
                     Spacer()
                     if stretchLeft > 0 {
                         Text("\(stretchNow) · \(stretchLeft)s")
-                            .font(.tw(11, .bold))
+                            .font(TWFont.micro.weight(.bold))
                             .foregroundStyle(TWColor.violet)
                     } else {
                         Text(stretchOpen ? "收起" : "\(stretchSteps.count) 条 · 各 30 秒")
-                            .font(.tw(11))
+                            .font(TWFont.micro)
                             .foregroundStyle(TWColor.ink3)
                     }
                     Image(systemName: stretchOpen ? "chevron.up" : "chevron.down")
@@ -1432,7 +1439,7 @@ struct FlowPage: View {
                             TWVoice.speak("开始 \(step.name)，\(step.seconds) 秒")
                         } label: {
                             Text(stretchLeft > 0 && stretchNow == step.name ? "\(stretchLeft)s" : "\(step.seconds)s")
-                                .font(.tw(11, .bold))
+                                .font(TWFont.micro.weight(.bold))
                                 .foregroundStyle(TWColor.violet)
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 5)
@@ -1485,7 +1492,7 @@ struct FlowPage: View {
                                 .frame(width: 44)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(step.name)
-                                    .font(.tw(12, .semibold))
+                                    .font(TWFont.caption.weight(.semibold))
                                     .foregroundStyle(TWColor.ink)
                                 Text(step.detail)
                                     .font(.tw(10.5))
@@ -1543,13 +1550,13 @@ struct FlowPage: View {
         if setElapsed == 0 && !setRun {
             HStack(spacing: 10) {
                 Image(systemName: "timer")
-                    .font(.tw(14, .bold))
+                    .font(TWFont.body.weight(.bold))
                     .foregroundStyle(TWColor.mint)
                     .frame(width: 34, height: 34)
                     .background { Circle().fill(TWColor.mint.opacity(0.12)) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(activeMove.isEmpty ? "这组计时" : "\(activeMove) · 这组")
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWColor.ink2)
                         .lineLimit(1)
                     Text("目标 \(setTarget) 秒 · 按 \(setReps) 次估")
@@ -1680,7 +1687,7 @@ struct FlowPage: View {
                     }
                 } label: {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(.tw(14, .bold))
+                        .font(TWFont.body.weight(.bold))
                         .foregroundStyle(TWColor.ink2)
                         .frame(width: 46, height: 44)
                         .background {
@@ -1740,7 +1747,7 @@ struct FlowPage: View {
                         .monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
                     Text("剩余")
-                        .font(.tw(12, .semibold))
+                        .font(TWFont.caption.weight(.semibold))
                         .tracking(2)
                         .foregroundStyle(TWColor.ink3)
                 }
@@ -1768,7 +1775,7 @@ struct FlowPage: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: running ? "pause.fill" : "play.fill")
-                            .font(.tw(14, .bold))
+                            .font(TWFont.body.weight(.bold))
                         Text(running ? "暂停" : (remain == 0 ? (restNext.isEmpty ? "再来一组" : "开始下一组") : "继续"))
                             .font(.tw(15, .bold))
                     }
@@ -1978,7 +1985,7 @@ struct FlowPage: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 7) {
                 Image(systemName: "chart.line.uptrend.xyaxis")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.mint)
                 Text("怎么加重量")
                     .font(.tw(15, .bold))

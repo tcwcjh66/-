@@ -61,7 +61,7 @@ struct GramSheet: View {
                     .padding(.vertical, 3)
                     .background { Capsule().fill(TWColor.purple.opacity(0.12)) }
                 Text(String(format: "每100g %.0f kcal", pick.kcal100))
-                    .font(.tw(11))
+                    .font(TWFont.micro)
                     .foregroundStyle(TWColor.ink3)
             }
         }
@@ -138,11 +138,11 @@ struct GramSheet: View {
         VStack(spacing: 0) {
             HStack {
                 Text("这 \(Int(grams))g 折算")
-                    .font(.tw(12, .bold))
+                    .font(TWFont.caption.weight(.bold))
                     .foregroundStyle(TWColor.ink3)
                 Spacer()
                 Text(String(format: "%.0f kcal", kcal))
-                    .font(.tw(17, .heavy, .rounded))
+                    .font(TWFont.title.weight(.heavy).design(.rounded))
                     .foregroundStyle(TWColor.ink)
                     .monospacedDigit()
             }
@@ -181,7 +181,7 @@ struct GramSheet: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "list.bullet.rectangle")
-                        .font(.tw(12, .semibold))
+                        .font(TWFont.caption.weight(.semibold))
                     Text("配料表（配方）")
                         .font(.tw(13, .bold))
                     Spacer()
@@ -382,7 +382,7 @@ struct BarcodeScanSheet: View {
                 if let e = errorText {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(e)
-                            .font(.tw(12))
+                            .font(TWFont.caption)
                             .foregroundStyle(TWColor.amber)
                             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -392,7 +392,7 @@ struct BarcodeScanSheet: View {
                         } label: {
                             HStack(spacing: 5) {
                                 Image(systemName: "plus.circle.fill")
-                                    .font(.tw(11, .bold))
+                                    .font(TWFont.micro.weight(.bold))
                                 Text("这个条码我来建档")
                                     .font(.tw(12.5, .bold))
                             }
@@ -468,7 +468,7 @@ struct BarcodeScanSheet: View {
                 .font(.tw(15, .bold))
                 .foregroundStyle(TWColor.ink)
             Text("设置 → 隐私与安全 → 相机 → Persist 打开，或者下面手动输入条码。")
-                .font(.tw(12))
+                .font(TWFont.caption)
                 .foregroundStyle(TWColor.ink3)
                 .multilineTextAlignment(.center)
                 .lineSpacing(2)
@@ -481,7 +481,7 @@ struct BarcodeScanSheet: View {
     private var manualRow: some View {
         HStack(spacing: 9) {
             TextField("手动输入条码，例如 6920000000000", text: $manual)
-                .font(.tw(14))
+                .font(TWFont.body)
                 .keyboardType(.numberPad)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)

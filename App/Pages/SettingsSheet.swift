@@ -135,6 +135,9 @@ struct SettingsSheet: View {
                 do {
                     let data = try Data(contentsOf: url)
                     let n = try store.importJSON(data)
+                    // 导入后旧导出文件还是导入前的快照，立刻重建，避免分享到过期数据
+                    exportURL = store.exportJSONFile()
+                    csvURL = nil
                     importMsg = "恢复完成，共找回 \(n) 条记录"
                 } catch {
                     importMsg = (error as? LocalizedError)?.errorDescription ?? "这个文件读不了"
@@ -176,7 +179,7 @@ struct SettingsSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
                 Image(systemName: "rectangle.3.group")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.purple)
                 Text("首页卡片")
                     .font(.tw(15, .bold))
@@ -206,7 +209,7 @@ struct SettingsSheet: View {
                        on: Binding(get: { !hideTip }, set: { hideTip = !$0 }))
 
             Text("只影响首页显示，数据一条都不会少。")
-                .font(.tw(11))
+                .font(TWFont.micro)
                 .foregroundStyle(TWColor.ink3)
         }
         .padding(16)
@@ -218,14 +221,14 @@ struct SettingsSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
                 Image(systemName: "paintpalette")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.purple)
                 Text("界面主题")
                     .font(.tw(15, .bold))
                     .foregroundStyle(TWColor.ink)
                 Spacer()
                 Text("\(TWTheme.all.count) 套")
-                    .font(.tw(11))
+                    .font(TWFont.micro)
                     .foregroundStyle(TWColor.ink3)
             }
 
@@ -244,7 +247,7 @@ struct SettingsSheet: View {
                                 Spacer(minLength: 0)
                                 if themeDraft == t.id {
                                     Image(systemName: "checkmark.circle.fill")
-                                        .font(.tw(11, .bold))
+                                        .font(TWFont.micro.weight(.bold))
                                         .foregroundStyle(t.brand)
                                 }
                             }
@@ -269,6 +272,8 @@ struct SettingsSheet: View {
                         }
                     }
                     .buttonStyle(.twQuiet)
+                    .accessibilityLabel("\(t.name)，\(t.tagline)")
+                    .accessibilityAddTraits(themeDraft == t.id ? .isSelected : [])
                 }
             }
 
@@ -280,7 +285,7 @@ struct SettingsSheet: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark")
-                            .font(.tw(11, .bold))
+                            .font(TWFont.micro.weight(.bold))
                         Text("应用主题")
                             .font(.tw(12.5, .bold))
                     }
@@ -328,7 +333,7 @@ struct SettingsSheet: View {
             ForEach(TWNotify.Kind.allCases) { k in
                 HStack(spacing: 11) {
                     Image(systemName: k.icon)
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWNotify.isOn(k) ? TWColor.purple : TWColor.ink3)
                         .frame(width: 32, height: 32)
                         .background {
@@ -337,10 +342,10 @@ struct SettingsSheet: View {
                         }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(k.label)
-                            .font(.tw(14, .semibold))
+                            .font(TWFont.body.weight(.semibold))
                             .foregroundStyle(TWColor.ink)
                         Text(k.detail)
-                            .font(.tw(11))
+                            .font(TWFont.micro)
                             .foregroundStyle(TWColor.ink3)
                     }
                     Spacer(minLength: 0)
@@ -400,7 +405,7 @@ struct SettingsSheet: View {
                         }))
 
             Text("本地通知，不联网。关了就不会再响。")
-                .font(.tw(11))
+                .font(TWFont.micro)
                 .foregroundStyle(TWColor.ink3)
         }
         .padding(16)
@@ -411,7 +416,7 @@ struct SettingsSheet: View {
                             on: Binding<Bool>) -> some View {
         HStack(spacing: 11) {
             Image(systemName: icon)
-                .font(.tw(14, .semibold))
+                .font(TWFont.body.weight(.semibold))
                 .foregroundStyle(tint)
                 .frame(width: 32, height: 32)
                 .background {
@@ -420,10 +425,10 @@ struct SettingsSheet: View {
                 }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.ink)
                 Text(detail)
-                    .font(.tw(11))
+                    .font(TWFont.micro)
                     .foregroundStyle(TWColor.ink3)
             }
             Spacer(minLength: 0)
@@ -460,7 +465,7 @@ struct SettingsSheet: View {
         } label: {
             HStack(spacing: 11) {
                 Image(systemName: "heart.text.square")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.coral)
                     .frame(width: 32, height: 32)
                     .background {
@@ -469,10 +474,10 @@ struct SettingsSheet: View {
                     }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("手动健康数据")
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWColor.ink)
                     Text(healthSummary)
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                         .lineLimit(1)
                 }
@@ -507,7 +512,7 @@ struct SettingsSheet: View {
                     .foregroundStyle(TWColor.ink)
                 Spacer(minLength: 0)
                 Text(sideloadText)
-                    .font(.tw(11, .bold))
+                    .font(TWFont.micro.weight(.bold))
                     .foregroundStyle(TWSideload.daysLeft <= 2 ? TWColor.coral : TWColor.mint)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
@@ -528,7 +533,7 @@ struct SettingsSheet: View {
                 sideloadText = TWSideload.dayText
             } label: {
                 Text("我刚重装过，重新计时")
-                    .font(.tw(12, .bold))
+                    .font(TWFont.caption.weight(.bold))
                     .foregroundStyle(TWColor.purple)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
@@ -556,7 +561,7 @@ struct SettingsSheet: View {
                     .foregroundStyle(TWColor.ink)
                 Spacer()
                 Text("\(store.ownedGear.count)/\(gears.count)")
-                    .font(.tw(11, .semibold))
+                    .font(TWFont.micro.weight(.semibold))
                     .foregroundStyle(TWColor.ink3)
             }
             Text("计划编辑与换动作只从勾选的器械里挑；至少留一项。")
@@ -578,7 +583,7 @@ struct SettingsSheet: View {
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                                .font(.tw(11, .semibold))
+                                .font(TWFont.micro.weight(.semibold))
                                 .foregroundStyle(on ? TWColor.mint : TWColor.ink3)
                             Text(g)
                                 .font(.tw(12.5, .semibold))
@@ -607,7 +612,7 @@ struct SettingsSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 7) {
                 Image(systemName: "calendar.badge.clock")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.blue)
                 Text("训练日")
                     .font(.tw(15, .bold))
@@ -658,7 +663,7 @@ struct SettingsSheet: View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 7) {
                 Image(systemName: "lock.shield")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.violet)
                 Text("隐私")
                     .font(.tw(15, .bold))
@@ -682,7 +687,7 @@ struct SettingsSheet: View {
                         .font(.tw(13.5, .semibold))
                         .foregroundStyle(TWColor.ink)
                     Text("切到后台就上锁，回来用 Face ID 或设备密码解锁")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                 }
             }
@@ -814,7 +819,7 @@ struct SettingsSheet: View {
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
-                    .font(.tw(11, .bold))
+                    .font(TWFont.micro.weight(.bold))
                     .foregroundStyle(TWColor.ink3)
             }
         }
@@ -850,14 +855,14 @@ struct SettingsSheet: View {
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
-                        .font(.tw(11, .bold))
+                        .font(TWFont.micro.weight(.bold))
                         .foregroundStyle(TWColor.ink3)
                 }
             }
             .buttonStyle(.twQuiet)
 
             Text(backupLine)
-                .font(.tw(11))
+                .font(TWFont.micro)
                 .foregroundStyle(store.backupStale ? TWColor.amber : TWColor.ink3)
                 .padding(.leading, 45)
 
@@ -889,7 +894,7 @@ struct SettingsSheet: View {
                         learnCount = 0
                         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                     }
-                    .font(.tw(12, .bold))
+                    .font(TWFont.caption.weight(.bold))
                     .foregroundStyle(TWColor.ink3)
                     .buttonStyle(.twQuiet)
                 }
@@ -916,7 +921,7 @@ struct SettingsSheet: View {
                         }
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right")
-                            .font(.tw(11, .bold))
+                            .font(TWFont.micro.weight(.bold))
                             .foregroundStyle(TWColor.ink3)
                     }
                 }
@@ -945,7 +950,7 @@ struct SettingsSheet: View {
                         }
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right")
-                            .font(.tw(11, .bold))
+                            .font(TWFont.micro.weight(.bold))
                             .foregroundStyle(TWColor.ink3)
                     }
                 }
@@ -977,7 +982,7 @@ struct SettingsSheet: View {
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
-                        .font(.tw(11, .bold))
+                        .font(TWFont.micro.weight(.bold))
                         .foregroundStyle(TWColor.ink3)
                 }
             }
@@ -1031,12 +1036,12 @@ struct SettingsSheet: View {
                         .font(.tw(13.5, .bold))
                         .foregroundStyle(TWColor.ink)
                     Text("备份份数 · 数据体积 · 手表同步 · 剩余天数")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
-                    .font(.tw(11, .bold))
+                    .font(TWFont.micro.weight(.bold))
                     .foregroundStyle(TWColor.ink3)
             }
             .padding(14)
@@ -1053,7 +1058,7 @@ struct SettingsSheet: View {
         } label: {
             HStack(spacing: 11) {
                 Image(systemName: "doc.text.magnifyingglass")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.blue)
                     .frame(width: 32, height: 32)
                     .background {
@@ -1062,10 +1067,10 @@ struct SettingsSheet: View {
                     }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("诊断日志")
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWColor.ink)
                     Text(TWLog.recent.isEmpty ? "还没有记录，出了问题再来这儿看" : "最近 \(TWLog.recent.count) 条 · 点开可复制")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                         .lineLimit(1)
                 }
@@ -1098,9 +1103,9 @@ struct SettingsSheet: View {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "clock.arrow.circlepath")
-                        .font(.tw(11, .bold))
+                        .font(TWFont.micro.weight(.bold))
                     Text("这一版改了什么")
-                        .font(.tw(12, .bold))
+                        .font(TWFont.caption.weight(.bold))
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.tw(10, .bold))

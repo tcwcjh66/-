@@ -43,7 +43,7 @@ struct WaterSheet: View {
                 .font(.tw(20, .heavy))
                 .foregroundStyle(TWColor.ink)
             Text("按你自己的杯子来算，不用迁就默认的 250ml")
-                .font(.tw(12))
+                .font(TWFont.caption)
                 .foregroundStyle(TWColor.ink3)
         }
         .padding(.top, 4)
@@ -53,7 +53,7 @@ struct WaterSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "cup.and.saucer.fill")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.blue)
                 Text("每杯容量")
                     .font(.tw(15, .bold))
@@ -75,7 +75,7 @@ struct WaterSheet: View {
                         }
                     } label: {
                         Text("\(v)")
-                            .font(.tw(12, .bold, .rounded))
+                            .font(TWFont.caption.weight(.bold).design(.rounded))
                             .foregroundStyle(cup == v ? .white : TWColor.ink2)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 9)
@@ -93,7 +93,7 @@ struct WaterSheet: View {
 
             HStack(spacing: 8) {
                 Text("自定义")
-                    .font(.tw(12, .semibold))
+                    .font(TWFont.caption.weight(.semibold))
                     .foregroundStyle(TWColor.ink3)
                 TextField("如 280", text: $customText)
                     .font(.tw(15, .bold, .rounded))
@@ -110,7 +110,7 @@ struct WaterSheet: View {
                         if let v = Int(newValue), v >= 50, v <= 1000 { cup = v }
                     }
                 Text("ml")
-                    .font(.tw(12, .bold))
+                    .font(TWFont.caption.weight(.bold))
                     .foregroundStyle(TWColor.ink3)
                 Spacer()
             }
@@ -133,7 +133,7 @@ struct WaterSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "target")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.purple)
                 Text("每天几杯")
                     .font(.tw(15, .bold))
@@ -152,12 +152,12 @@ struct WaterSheet: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "wand.and.stars")
-                            .font(.tw(11, .bold))
+                            .font(TWFont.micro.weight(.bold))
                         Text("按体重 \(Int(waterWeight))kg 推荐 \(recommendedCups) 杯")
-                            .font(.tw(12, .bold))
+                            .font(TWFont.caption.weight(.bold))
                         Spacer(minLength: 0)
                         Text("\(recommendedCups * cup) ml")
-                            .font(.tw(11, .semibold))
+                            .font(TWFont.micro.weight(.semibold))
                             .foregroundStyle(TWColor.ink3)
                     }
                     .foregroundStyle(TWColor.blue)

@@ -42,7 +42,7 @@ struct GlobalSearchSheet: View {
                             .font(.tw(13, .semibold))
                             .foregroundStyle(TWColor.ink3)
                         TextField("食物、动作、训练记录", text: $q)
-                            .font(.tw(14))
+                            .font(TWFont.body)
                             .focused($focused)
                             .submitLabel(.search)
                         if !q.isEmpty {
@@ -70,14 +70,14 @@ struct GlobalSearchSheet: View {
                     VStack(alignment: .leading, spacing: 18) {
                         if key.isEmpty {
                             Text("试试「鸡胸」「卧推」「5×5」——食物给热量，动作给要领，记录给当时的重量。")
-                                .font(.tw(12))
+                                .font(TWFont.caption)
                                 .foregroundStyle(TWColor.ink3)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.top, 8)
                         } else {
                             if foods.isEmpty && moves.isEmpty && logs.isEmpty {
                                 Text("没找到。换个说法，或者只输入两个字。")
-                                    .font(.tw(12))
+                                    .font(TWFont.caption)
                                     .foregroundStyle(TWColor.ink3)
                             }
 
@@ -91,7 +91,7 @@ struct GlobalSearchSheet: View {
                                             }
                                             Spacer(minLength: 0)
                                             Text("\(Int(f.kcal)) kcal")
-                                                .font(.tw(11, .semibold))
+                                                .font(TWFont.micro.weight(.semibold))
                                                 .foregroundStyle(TWColor.ink2)
                                         }
                                         .padding(.vertical, 6)
@@ -129,7 +129,7 @@ struct GlobalSearchSheet: View {
                                             }
                                             Spacer(minLength: 0)
                                             Text("\(s.sets) 组 · \(s.minutes) 分")
-                                                .font(.tw(11))
+                                                .font(TWFont.micro)
                                                 .foregroundStyle(TWColor.ink2)
                                         }
                                         .padding(.vertical, 6)
@@ -150,7 +150,7 @@ struct GlobalSearchSheet: View {
                                   @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: icon).font(.tw(12, .semibold)).foregroundStyle(tint)
+                Image(systemName: icon).font(TWFont.caption.weight(.semibold)).foregroundStyle(tint)
                 Text(title).font(.tw(13, .bold)).foregroundStyle(TWColor.ink)
                 Spacer(minLength: 0)
             }

@@ -16,6 +16,8 @@ final class TWRestClock: ObservableObject {
     private var timer: Timer?
     /// 训练页离开后由这里接管倒计时，切到饮食/身体也不中断
     private var detached = false
+    /// 进后台的绝对时刻；系统会挂起 Timer，回前台按真实时间补算
+    private var backgroundAt: Date?
 
     private init() {}
 
@@ -35,6 +37,29 @@ final class TWRestClock: ObservableObject {
     func tick(remain: Int) {
         guard active else { return }
         self.remain = max(0, remain)
+    }
+
+    /// 前后台切换：后台只记时间，回前台把被系统挂起的秒数一次扣掉
+    func scenePhase(active: Bool) {
+        if active {
+            guard let bg = backgroundAt else { return }
+            backgroundAt = nil
+            guard self.active else { return }
+            let elapsed = max(0, Int(Date().timeIntervalSince(bg)))
+            guard elapsed > 0 else { return }
+            remain = max(0, remain - elapsed)
+            if remain <= 0 {
+                stop()
+                NotificationCenter.default.post(name: .twRestFinished, object: nil)
+            } else {
+                NotificationCenter.default.post(name: .twRestSync, object: remain)
+            }
+            return
+        }
+        guard active else { return }
+        backgroundAt = Date()
+        timer?.invalidate()
+        timer = nil
     }
 
     func stop() {
@@ -94,4 +119,6 @@ extension Notification.Name {
     static let twRestSkip = Notification.Name("tw.rest.skip")
     /// 离开训练页后倒计时归零；由根视图负责响铃和收掉实况
     static let twRestFinished = Notification.Name("tw.rest.finished")
+    /// 回前台校准后的剩余秒数；训练页据此把本地计时接回同一条时间线
+    static let twRestSync = Notification.Name("tw.rest.sync")
 }

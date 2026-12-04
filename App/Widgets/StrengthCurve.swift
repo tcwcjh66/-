@@ -198,7 +198,7 @@ struct StrengthCurveCompareCard: View {
                 .fill(tint)
                 .frame(width: 13, height: 3)
             Text(name)
-                .font(.tw(11, .semibold))
+                .font(TWFont.micro.weight(.semibold))
                 .foregroundStyle(TWColor.ink2)
                 .lineLimit(1)
             if let p = pct(pts) {

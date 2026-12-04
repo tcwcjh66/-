@@ -33,7 +33,7 @@ struct MovePosterSheet: View {
                     } else {
                         VStack(spacing: 8) {
                             Image(systemName: "photo.on.rectangle.angled")
-                                .font(.tw(28, .semibold))
+                                .font(TWFont.display.weight(.semibold))
                                 .foregroundStyle(TWColor.ink3)
                             Text("还没有可排版的记录")
                                 .font(.tw(13))
@@ -51,7 +51,7 @@ struct MovePosterSheet: View {
                             }
                         } label: {
                             Label("存相册", systemImage: "square.and.arrow.down")
-                                .font(.tw(14, .bold))
+                                .font(TWFont.body.weight(.bold))
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
@@ -68,7 +68,7 @@ struct MovePosterSheet: View {
                                       preview: SharePreview("Persist 动作图鉴",
                                                             image: Image(uiImage: image))) {
                                 Label("分享", systemImage: "square.and.arrow.up")
-                                    .font(.tw(14, .bold))
+                                    .font(TWFont.body.weight(.bold))
                                     .foregroundStyle(TWColor.purple)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 12)
@@ -94,7 +94,7 @@ struct MovePosterSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("完成") { dismiss() }
-                        .font(.tw(14, .bold))
+                        .font(TWFont.body.weight(.bold))
                         .foregroundStyle(TWColor.purple)
                 }
             }

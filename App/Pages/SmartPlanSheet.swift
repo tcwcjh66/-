@@ -41,7 +41,7 @@ struct SmartPlanSheet: View {
 
                     if let f = focusGroup, !f.isEmpty {
                         Label("这次优先补\(f)，弱项动作会排在每天前面。", systemImage: "target")
-                            .font(.tw(12))
+                            .font(TWFont.caption)
                             .foregroundStyle(TWColor.purple)
                             .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -69,7 +69,7 @@ struct SmartPlanSheet: View {
                                                 .foregroundStyle(TWColor.ink)
                                             Spacer(minLength: 4)
                                             Text("\(set.sets)×\(set.reps)\(set.weight.isEmpty ? "" : " · \(set.weight)kg")")
-                                                .font(.tw(11))
+                                                .font(TWFont.micro)
                                                 .foregroundStyle(TWColor.ink3)
                                                 .lineLimit(1)
                                         }
@@ -82,7 +82,7 @@ struct SmartPlanSheet: View {
                         }
                     } else {
                         Text("正在按你的器械和记录排…")
-                            .font(.tw(12))
+                            .font(TWFont.caption)
                             .foregroundStyle(TWColor.ink3)
                     }
 

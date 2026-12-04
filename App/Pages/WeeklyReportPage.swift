@@ -155,7 +155,7 @@ struct WeeklyReportPage: View {
                             .font(.tw(24, .heavy))
                             .foregroundStyle(TWColor.ink)
                         Text("\(keys.first ?? "") 至 \(keys.last ?? "")")
-                            .font(.tw(12))
+                            .font(TWFont.caption)
                             .foregroundStyle(TWColor.ink3)
                             .monospacedDigit()
                         Text(verdict)
@@ -176,7 +176,7 @@ struct WeeklyReportPage: View {
                                     .font(.tw(9, .bold))
                                     .padding(.top, 2)
                                 Text("比上周 " + v)
-                                    .font(.tw(11))
+                                    .font(TWFont.micro)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .foregroundStyle(TWColor.purple.opacity(0.85))
@@ -254,7 +254,7 @@ struct WeeklyReportPage: View {
                     .padding(.horizontal, 18)
 
                     Text("周报只统计本机已有的记录；没连手表或没记饮食的日子不参与平均。")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 28)
@@ -264,7 +264,7 @@ struct WeeklyReportPage: View {
                             Image(systemName: cardMsg == nil ? "square.and.arrow.down" : "checkmark.circle.fill")
                                 .font(.tw(13, .bold))
                             Text(cardMsg ?? "存一张周报长图")
-                                .font(.tw(14, .bold))
+                                .font(TWFont.body.weight(.bold))
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
@@ -347,7 +347,7 @@ struct WeeklyReportPage: View {
                 .foregroundStyle(tint)
                 .monospacedDigit()
             Text(unit)
-                .font(.tw(11, .semibold))
+                .font(TWFont.micro.weight(.semibold))
                 .foregroundStyle(TWColor.ink3)
         }
         .frame(maxWidth: .infinity)

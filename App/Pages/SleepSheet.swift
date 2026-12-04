@@ -190,20 +190,20 @@ struct SleepSheet: View {
                     .monospacedDigit()
 
                 Text("已记 \(tracker.epochCount) 段（每 30 秒一段）")
-                    .font(.tw(12))
+                    .font(TWFont.caption)
                     .foregroundStyle(TWColor.ink3)
 
                 VStack(spacing: 8) {
                     HStack {
                         Image(systemName: "waveform.path")
-                            .font(.tw(12, .semibold))
+                            .font(TWFont.caption.weight(.semibold))
                             .foregroundStyle(TWColor.pink)
                         Text("当前体动")
-                            .font(.tw(12, .semibold))
+                            .font(TWFont.caption.weight(.semibold))
                             .foregroundStyle(TWColor.ink3)
                         Spacer()
                         Text("\(Int(tracker.liveAct))")
-                            .font(.tw(12, .bold, .rounded))
+                            .font(TWFont.caption.weight(.bold).design(.rounded))
                             .foregroundStyle(TWColor.ink2)
                             .monospacedDigit()
                     }
@@ -290,7 +290,7 @@ struct SleepSheet: View {
                             .font(.tw(15, .bold))
                             .foregroundStyle(TWColor.ink)
                         Text("\(log.startText) 入睡 · \(log.endText) 起床")
-                            .font(.tw(12))
+                            .font(TWFont.caption)
                             .foregroundStyle(TWColor.ink3)
                         stageBar(log, height: 12)
                         legendRow(log)
@@ -515,7 +515,7 @@ struct SleepSheet: View {
             ForEach(store.sleepLogs.prefix(6)) { log in
                 HStack(spacing: 10) {
                     Text(log.date.suffix(5))
-                        .font(.tw(12, .semibold, .rounded))
+                        .font(TWFont.caption.weight(.semibold).design(.rounded))
                         .foregroundStyle(TWColor.ink3)
                         .frame(width: 46, alignment: .leading)
                     Text(log.scoreLabel)
@@ -523,7 +523,7 @@ struct SleepSheet: View {
                         .foregroundStyle(TWColor.ink2)
                     Spacer()
                     Text("\(log.score)")
-                        .font(.tw(14, .heavy, .rounded))
+                        .font(TWFont.body.weight(.heavy).design(.rounded))
                         .foregroundStyle(scoreColor(log.score))
                         .monospacedDigit()
                     Text(log.durationText)

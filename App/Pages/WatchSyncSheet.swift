@@ -76,7 +76,7 @@ struct WatchSyncSheet: View {
 
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
-                        .font(.tw(12, .bold))
+                        .font(TWFont.caption.weight(.bold))
                         .foregroundStyle(TWColor.ink3)
                 }
             }
@@ -86,7 +86,7 @@ struct WatchSyncSheet: View {
                 Button { runShortcut() } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "play.fill").font(.tw(10, .bold))
-                        Text("跑一次").font(.tw(12, .bold))
+                        Text("跑一次").font(TWFont.caption.weight(.bold))
                     }
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
@@ -101,7 +101,7 @@ struct WatchSyncSheet: View {
                 Button { makeShortcut() } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "square.on.square").font(.tw(10, .bold))
-                        Text("复制模板").font(.tw(12, .bold))
+                        Text("复制模板").font(TWFont.caption.weight(.bold))
                     }
                     .foregroundStyle(TWColor.ink2)
                     .frame(maxWidth: .infinity)
@@ -204,7 +204,7 @@ struct WatchSyncSheet: View {
                     .foregroundStyle(TWColor.ink)
                 Spacer()
                 Text(store.watchSyncAt == nil ? "未连通" : "已连通")
-                    .font(.tw(11, .bold))
+                    .font(TWFont.micro.weight(.bold))
                     .foregroundStyle(store.watchSyncAt == nil ? TWColor.amber : TWColor.mint)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
@@ -283,7 +283,7 @@ struct WatchSyncSheet: View {
             Button { makeShortcut() } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "arrow.up.right.square.fill")
-                        .font(.tw(14, .bold))
+                        .font(TWFont.body.weight(.bold))
                     Text(copied ? "已复制 · 正在跳转" : "复制模板并打开快捷指令")
                         .font(.tw(14.5, .bold))
                 }
@@ -380,7 +380,7 @@ struct WatchSyncSheet: View {
             }
 
             Text("上面五步里的第 2 步用的是「打开Persist时」触发——你得先开 App 它才跑。把触发条件换成时间，就彻底不用管了：")
-                .font(.tw(12))
+                .font(TWFont.caption)
                 .foregroundStyle(TWColor.ink3)
                 .lineSpacing(2.5)
                 .fixedSize(horizontal: false, vertical: true)
@@ -467,7 +467,7 @@ struct WatchSyncSheet: View {
             paramRow("[深睡分钟]", "睡眠分析", "筛「深睡」阶段再求和，较绕，可先跳过")
 
             Text("只要心率、步数、血氧，就只做前 4 个动作，模板里也只留对应占位。缺的参数 App 会自动跳过，不报错。")
-                .font(.tw(11))
+                .font(TWFont.micro)
                 .foregroundStyle(TWColor.ink3)
                 .lineSpacing(2.5)
                 .fixedSize(horizontal: false, vertical: true)
@@ -488,7 +488,7 @@ struct WatchSyncSheet: View {
                 .foregroundStyle(TWColor.ink2)
                 .frame(width: 96, alignment: .leading)
             Text(how)
-                .font(.tw(11))
+                .font(TWFont.micro)
                 .foregroundStyle(TWColor.ink3)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .lineSpacing(2)
@@ -534,7 +534,7 @@ struct WatchSyncSheet: View {
                 }
 
             Text("上面那个按钮给的是 5 项简版。要 HRV、距离、锻炼分钟这些就用这条全量的；用不到的占位连同前面的 & 一起删掉也行。")
-                .font(.tw(11))
+                .font(TWFont.micro)
                 .foregroundStyle(TWColor.ink3)
                 .lineSpacing(2.5)
                 .fixedSize(horizontal: false, vertical: true)
@@ -571,7 +571,7 @@ struct WatchSyncSheet: View {
     private func trouble(_ q: String, _ a: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(q)
-                .font(.tw(12, .semibold))
+                .font(TWFont.caption.weight(.semibold))
                 .foregroundStyle(TWColor.ink)
             Text(a)
                 .font(.tw(11.5))
@@ -604,7 +604,7 @@ struct WatchSyncSheet: View {
             }
 
             Text("手表上做完一次「正念」，健康里会记「正念分钟」。同一条快捷指令加一个「查找健康样本 · 正念」（最新 1 条），URL 结尾补 &mind=[正念分钟]。")
-                .font(.tw(12))
+                .font(TWFont.caption)
                 .foregroundStyle(TWColor.ink2)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -618,7 +618,7 @@ struct WatchSyncSheet: View {
             if let at = store.mindfulAt {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.mint)
                     Text("上次正念 \(store.mindfulMin) 分钟 · \(DateFormatter.twShort.string(from: at))")
                         .font(.tw(11.5, .semibold))
@@ -644,7 +644,7 @@ struct WatchSyncSheet: View {
                     .foregroundStyle(TWColor.ink)
             }
             Text("Apple Watch 的数据在系统「健康」里。第三方 App 直连要 HealthKit 权限，这个权限只在付费开发者账号下发；免费签名的 App 一调就 AUTH_FAILED。\n\n快捷指令是系统 App，天生能读健康。让它读出来、拼成链接交给Persist——这条完全免费，也是免费签名下唯一走得通的路。")
-                .font(.tw(12))
+                .font(TWFont.caption)
                 .foregroundStyle(TWColor.ink2)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)

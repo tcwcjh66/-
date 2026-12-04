@@ -70,7 +70,7 @@ struct OnboardingView: View {
     private func bullet(_ icon: String, _ text: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.tw(14, .bold))
+                .font(TWFont.body.weight(.bold))
                 .foregroundStyle(TWColor.purple)
                 .frame(width: 30, height: 30)
                 .background {
@@ -96,7 +96,7 @@ struct OnboardingView: View {
                 .foregroundStyle(TWColor.ink)
 
             Text("这两个都不联网，只在手机本地用。不给也能用，只是数字要自己填。")
-                .font(.tw(14))
+                .font(TWFont.body)
                 .foregroundStyle(TWColor.ink3)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -185,7 +185,7 @@ struct OnboardingView: View {
                 .foregroundStyle(TWColor.ink)
 
             Text("填了体重和身高，饮食页的目标热量会按 Mifflin-St Jeor 算出来，不再是一个凭空的 2200。")
-                .font(.tw(14))
+                .font(TWFont.body)
                 .foregroundStyle(TWColor.ink3)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -209,7 +209,7 @@ struct OnboardingView: View {
             Spacer()
 
             Text("接下来：今天页点「开始记录」记一餐，训练页选一套方案就能练。")
-                .font(.tw(12))
+                .font(TWFont.caption)
                 .foregroundStyle(TWColor.ink3)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -220,16 +220,16 @@ struct OnboardingView: View {
     private func numberBox(_ title: String, unit: String, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.tw(11, .medium))
+                .font(TWFont.micro.weight(.medium))
                 .foregroundStyle(TWColor.ink3)
             HStack(spacing: 5) {
                 TextField("0", text: text)
                     .keyboardType(.decimalPad)
-                    .font(.tw(22, .heavy))
+                    .font(TWFont.headline.weight(.heavy))
                     .foregroundStyle(TWColor.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(unit)
-                    .font(.tw(12, .bold))
+                    .font(TWFont.caption.weight(.bold))
                     .foregroundStyle(TWColor.ink3)
             }
         }

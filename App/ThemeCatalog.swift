@@ -106,6 +106,10 @@ final class TWThemeManager: ObservableObject {
     private static let key = "tw.theme.id"
 
     @Published private(set) var current: TWTheme
+    /// 由根视图持续写入的纵向滚动位置；换主题重建页面前暂存，重建后恢复
+    var scrollOffset: CGFloat = 0
+    /// apply 前捕获的位置，等新页面装好后由 RootView 消费
+    private(set) var pendingRestore: CGFloat?
 
     private init() {
         let saved = UserDefaults.standard.string(forKey: Self.key) ?? "mist"
@@ -115,9 +119,16 @@ final class TWThemeManager: ObservableObject {
     func apply(_ id: String) {
         let theme = TWTheme.find(id)
         guard theme.id != current.id else { return }
+        pendingRestore = scrollOffset
         withAnimation(.easeInOut(duration: 0.28)) {
             current = theme
         }
         UserDefaults.standard.set(theme.id, forKey: Self.key)
+    }
+
+    /// RootView 取走捕获值，避免下一次无关刷新又恢复旧位置
+    func consumePendingRestore() -> CGFloat? {
+        defer { pendingRestore = nil }
+        return pendingRestore
     }
 }

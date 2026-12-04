@@ -78,7 +78,7 @@ struct SessionDetailSheet: View {
                                                 .foregroundStyle(.white)
                                         }
                                     Text(pair.element)
-                                        .font(.tw(14, .semibold))
+                                        .font(TWFont.body.weight(.semibold))
                                         .foregroundStyle(TWColor.ink)
                                     Spacer(minLength: 0)
                                 }
@@ -119,7 +119,7 @@ struct SessionDetailSheet: View {
     private func stat(title: String, value: String, unit: String, tint: Color) -> some View {
         VStack(spacing: 3) {
             Text(title)
-                .font(.tw(11, .semibold))
+                .font(TWFont.micro.weight(.semibold))
                 .foregroundStyle(TWColor.ink3)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(value)

@@ -98,7 +98,7 @@ struct GoalSheet: View {
                     .disabled(!canSave)
 
                     Text("热量 800–6000 kcal、蛋白 20–500 g、饮水 2–30 杯，超出范围不允许保存。")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                         .padding(.horizontal, 4)
                 }
@@ -130,7 +130,7 @@ struct GoalSheet: View {
                     GlassPill(text: store.goalModeLabel, tint: TWColor.mint)
                 }
                 Text(a.reason)
-                    .font(.tw(12))
+                    .font(TWFont.caption)
                     .foregroundStyle(TWColor.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
@@ -173,7 +173,7 @@ struct GoalSheet: View {
                     .font(.tw(13, .bold))
                     .foregroundStyle(TWColor.blue)
                 Text("按身体算一个")
-                    .font(.tw(14, .bold))
+                    .font(TWFont.body.weight(.bold))
                     .foregroundStyle(TWColor.ink)
                 Spacer()
                 Text("Mifflin-St Jeor")
@@ -183,7 +183,7 @@ struct GoalSheet: View {
 
             if store.bodyWeight <= 0 || store.heightCM <= 0 {
                 Text("先去「身体」页填体重和身高，这里才算得出来。粗算需要这两个数。")
-                    .font(.tw(12))
+                    .font(TWFont.caption)
                     .foregroundStyle(TWColor.amber)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -219,7 +219,7 @@ struct GoalSheet: View {
                             store.persistSoon()
                         } label: {
                             Image(systemName: "minus")
-                                .font(.tw(11, .bold))
+                                .font(TWFont.micro.weight(.bold))
                                 .foregroundStyle(TWColor.ink2)
                                 .frame(width: 26, height: 26)
                                 .background { Circle().fill(TWColor.glass(0.5)) }
@@ -237,7 +237,7 @@ struct GoalSheet: View {
                             store.persistSoon()
                         } label: {
                             Image(systemName: "plus")
-                                .font(.tw(11, .bold))
+                                .font(TWFont.micro.weight(.bold))
                                 .foregroundStyle(TWColor.ink2)
                                 .frame(width: 26, height: 26)
                                 .background { Circle().fill(TWColor.glass(0.5)) }
@@ -272,7 +272,7 @@ struct GoalSheet: View {
                         kcalText = "\(store.recommendedKcal)"
                     } label: {
                         Text("填进每日热量")
-                            .font(.tw(12, .bold))
+                            .font(TWFont.caption.weight(.bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 7)
@@ -328,7 +328,7 @@ struct GoalSheet: View {
                           index: Int, note: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.tw(14, .bold))
+                .font(TWFont.body.weight(.bold))
                 .foregroundStyle(TWColor.ink)
             HStack(spacing: 8) {
                 TextField("", text: text)
@@ -344,7 +344,7 @@ struct GoalSheet: View {
                             .fill(TWColor.glass(0.62))
                     }
                 Text(unit)
-                    .font(.tw(12, .semibold))
+                    .font(TWFont.caption.weight(.semibold))
                     .foregroundStyle(TWColor.ink3)
                     .lineLimit(1)
             }

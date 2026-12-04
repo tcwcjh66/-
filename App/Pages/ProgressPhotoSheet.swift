@@ -59,7 +59,7 @@ struct ProgressPhotoSheet: View {
             Spacer()
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
-                    .font(.tw(12, .bold))
+                    .font(TWFont.caption.weight(.bold))
                     .foregroundStyle(TWColor.ink2)
                     .frame(width: 32, height: 32)
                     .background { Circle().fill(TWColor.glass(0.6)) }
@@ -72,7 +72,7 @@ struct ProgressPhotoSheet: View {
     private var emptyCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("还没有照片")
-                .font(.tw(14, .bold))
+                .font(TWFont.body.weight(.bold))
                 .foregroundStyle(TWColor.ink)
             Text("拍第一张开始，以后每张都能挑出来跟旧的并排比。")
                 .font(.tw(11.5))
@@ -88,10 +88,10 @@ struct ProgressPhotoSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "rectangle.split.2x1")
-                    .font(.tw(12, .semibold))
+                    .font(TWFont.caption.weight(.semibold))
                     .foregroundStyle(TWColor.purple)
                 Text("并排对比")
-                    .font(.tw(14, .bold))
+                    .font(TWFont.body.weight(.bold))
                     .foregroundStyle(TWColor.ink)
                 Spacer()
                 if let l = left, let r = right {
@@ -162,10 +162,10 @@ struct ProgressPhotoSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "square.grid.2x2")
-                    .font(.tw(12, .semibold))
+                    .font(TWFont.caption.weight(.semibold))
                     .foregroundStyle(TWColor.blue)
                 Text("全部 \(photos.count) 张")
-                    .font(.tw(14, .bold))
+                    .font(TWFont.body.weight(.bold))
                     .foregroundStyle(TWColor.ink)
                 Spacer()
                 Text("长按删")
@@ -218,7 +218,7 @@ struct ProgressPhotoSheet: View {
                     Image(systemName: busy ? "hourglass" : "camera.fill")
                         .font(.tw(13, .bold))
                     Text(busy ? "正在存…" : "加一张进度照")
-                        .font(.tw(14, .bold))
+                        .font(TWFont.body.weight(.bold))
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)

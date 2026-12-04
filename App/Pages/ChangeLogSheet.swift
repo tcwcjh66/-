@@ -14,6 +14,18 @@ struct ChangeLogSheet: View {
     }
 
     private let releases: [Release] = [
+        Release(version: "3.76", date: "12 月 4 日", title: "七套主题、200 个动作，细节收口", items: [
+            "新增 7 套界面主题：紫雾 / 海盐 / 日落 / 森林 / 樱花 / 石墨 / 奶油；换主题保留当前页和滚动位置",
+            "动作库扩到 200 条：新增 112 条握距、站距、节奏和单侧变式，按胸背腿肩臂核心重新分组",
+            "112 条新动作各自配上独立实拍双帧，统一紫雾双色调，不再复用前 88 条的旧图",
+            "动作库搜索加 180ms 防抖和最近搜索；新增「仅实拍」筛选，器械/肌群筛选保留",
+            "字号收敛到六档 token：页头、卡片标题、正文、说明分别取 micro/caption/body/title/headline/display",
+            "身体页「本周报告」「年度回顾」卡加入近 7 天 / 近 12 个月训练吨位迷你柱",
+            "组间休息回前台按真实时间校准；训练页、底部迷你条和锁屏实况继续共用同一条时间线",
+            "主题深色模式逐套进 CI 截图矩阵；动作详情、动作库、首页都有深色验收图",
+            "导入备份后立刻重建导出文件，避免分享到导入前的旧快照",
+            "单测从 88 条更新到 200 条，并校验 112 条新动作的图像资产唯一；UI 测试补搜索和新动作详情"
+        ]),
         Release(version: "3.75", date: "12 月 3 日", title: "首页更紧凑，训练计划更懂你", items: [
             "首页第一张卡改成「立绘 + 四环」并排：立绘不再占满整屏，四环缩成紧凑表盘 + 两列指标，整体高度压掉约一半",
             "收藏和 PR 底层改成稳定动作 code 存储：以后动作改名、换图，收藏和纪录都不会丢；旧数据启动时自动迁移",
@@ -167,7 +179,7 @@ struct ChangeLogSheet: View {
                         Spacer()
                         Button { dismiss() } label: {
                             Image(systemName: "xmark")
-                                .font(.tw(12, .bold))
+                                .font(TWFont.caption.weight(.bold))
                                 .foregroundStyle(TWColor.ink2)
                                 .frame(width: 34, height: 34)
                                 .background { Circle().fill(TWColor.glass(0.6)) }
@@ -189,7 +201,7 @@ struct ChangeLogSheet: View {
                                                                       startPoint: .leading, endPoint: .trailing))
                                     }
                                 Text(r.title)
-                                    .font(.tw(14, .bold))
+                                    .font(TWFont.body.weight(.bold))
                                     .foregroundStyle(TWColor.ink)
                                 Spacer(minLength: 0)
                                 Text(r.date)
@@ -217,7 +229,7 @@ struct ChangeLogSheet: View {
                     }
 
                     Text("更早的版本（3.0–3.55）是打地基：饮食识别、训练流程、恢复建议、成就、周报、分享卡、Widget、Live Activity、快捷指令、备份、体检页都是那段时间加的。")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)

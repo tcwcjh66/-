@@ -209,7 +209,7 @@ struct SwapMoveSheet: View {
 
     private func head(_ t: String) -> some View {
         Text(t)
-            .font(.tw(12, .bold))
+            .font(TWFont.caption.weight(.bold))
             .foregroundStyle(TWColor.ink3)
             .padding(.top, 4)
     }
@@ -222,7 +222,7 @@ struct SwapMoveSheet: View {
         } label: {
             HStack(spacing: 11) {
                 Image(systemName: "arrow.triangle.2.circlepath")
-                    .font(.tw(12, .bold))
+                    .font(TWFont.caption.weight(.bold))
                     .foregroundStyle(tint)
                     .frame(width: 30, height: 30)
                     .background {
@@ -235,7 +235,7 @@ struct SwapMoveSheet: View {
                         .foregroundStyle(TWColor.ink)
                         .lineLimit(1)
                     Text(detail)
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                         .lineLimit(1)
                 }

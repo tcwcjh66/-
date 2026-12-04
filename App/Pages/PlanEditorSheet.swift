@@ -38,7 +38,7 @@ struct PlanEditorSheet: View {
                                         draft.days[di].sets[si].name = ""
                                     } label: {
                                         Image(systemName: "arrow.triangle.2.circlepath")
-                                            .font(.tw(12))
+                                            .font(TWFont.caption)
                                     }
                                     .buttonStyle(.borderless)
                                     .foregroundStyle(TWColor.purple)
@@ -59,7 +59,7 @@ struct PlanEditorSheet: View {
                                         .textFieldStyle(.roundedBorder)
                                     Stepper("休息 \(draft.days[di].sets[si].restSec)s",
                                             value: $draft.days[di].sets[si].restSec, in: 10...300, step: 5)
-                                        .font(.tw(12))
+                                        .font(TWFont.caption)
                                 }
                             }
                             .padding(.vertical, 3)
@@ -73,7 +73,7 @@ struct PlanEditorSheet: View {
                             showMovePicker = true
                         } label: {
                             Label("从动作库挑一个", systemImage: "plus.circle.fill")
-                                .font(.tw(14, .semibold))
+                                .font(TWFont.body.weight(.semibold))
                         }
                     } header: {
                         Text("第 \(di + 1) 天")
@@ -98,10 +98,10 @@ struct PlanEditorSheet: View {
                             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                         } label: {
                             Label("按下阶段生成重量", systemImage: "arrow.up.forward.circle.fill")
-                                .font(.tw(14, .semibold))
+                                .font(TWFont.body.weight(.semibold))
                         }
                         Text("按每个动作最近一次的实际重量 +2.5kg；没练过的动作保持原样。生成后还能手动改。")
-                            .font(.tw(11))
+                            .font(TWFont.micro)
                             .foregroundStyle(TWColor.ink3)
                     }
                 }
@@ -235,7 +235,7 @@ struct MovePickerSheet: View {
                                         Text(m.name)
                                             .font(.tw(15, .semibold))
                                         Text(m.equipment)
-                                            .font(.tw(11))
+                                            .font(TWFont.micro)
                                             .foregroundStyle(.secondary)
                                     }
                                     Spacer()

@@ -80,4 +80,16 @@ for theme in mist ocean sunset forest sakura graphite cream; do
   shoot "screenshots/07-theme-${theme}.png" -twTheme "$theme"
 done
 
+# 深色模式单独跑一套：首页 / 动作库 / 新动作详情 + 七套主题，
+# 避免只验收浅色、深色下玻璃和文字糊成一片。
+xcrun simctl ui "$DEVICE" appearance dark
+sleep 2
+shoot screenshots/08-dark-home.png
+shoot screenshots/09-dark-library.png -twTab lib
+shoot screenshots/10-dark-detail.png -twMoveCode mv_89
+for theme in mist ocean sunset forest sakura graphite cream; do
+  shoot "screenshots/11-theme-dark-${theme}.png" -twTheme "$theme"
+done
+xcrun simctl ui "$DEVICE" appearance light
+
 ls -lh screenshots

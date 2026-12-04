@@ -76,7 +76,7 @@ struct BarcodeNoteSheet: View {
 
                     if !warn.isEmpty {
                         Text(warn)
-                            .font(.tw(12))
+                            .font(TWFont.caption)
                             .foregroundStyle(TWColor.amber)
                     }
 
@@ -98,7 +98,7 @@ struct BarcodeNoteSheet: View {
                     .padding(.top, 2)
 
                     Text("只填热量也能用，蛋白碳水脂肪空着当 0。国产零食在 Open Food Facts 上基本查不到，这条库是给自己攒的。")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                         .lineSpacing(2.5)
                         .fixedSize(horizontal: false, vertical: true)
@@ -136,7 +136,7 @@ struct BarcodeNoteSheet: View {
     private func numField(_ title: String, text: Binding<String>, focus f: Field) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.tw(11, .semibold))
+                .font(TWFont.micro.weight(.semibold))
                 .foregroundStyle(TWColor.ink3)
             TextField("0", text: text)
                 .font(.tw(16, .semibold))

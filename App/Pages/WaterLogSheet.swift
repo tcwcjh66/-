@@ -85,7 +85,7 @@ struct WaterLogSheet: View {
                 }
             }
             Text("小半杯 120、一罐 330、一瓶 550 都能直接填")
-                .font(.tw(11))
+                .font(TWFont.micro)
                 .foregroundStyle(TWColor.ink3)
         }
         .padding(15)
@@ -96,15 +96,15 @@ struct WaterLogSheet: View {
         VStack(alignment: .leading, spacing: 11) {
             HStack {
                 Text("喝了多少")
-                    .font(.tw(14, .bold))
+                    .font(TWFont.body.weight(.bold))
                     .foregroundStyle(TWColor.ink)
                 Spacer(minLength: 0)
                 Text("ml")
-                    .font(.tw(12, .bold))
+                    .font(TWFont.caption.weight(.bold))
                     .foregroundStyle(TWColor.ink3)
             }
             TextField("自己填，1–2000", text: $text)
-                .font(.tw(28, .heavy, .rounded))
+                .font(TWFont.display.weight(.heavy).design(.rounded))
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(TWColor.ink)
@@ -123,7 +123,7 @@ struct WaterLogSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("喝完之后")
-                    .font(.tw(12, .semibold))
+                    .font(TWFont.caption.weight(.semibold))
                     .foregroundStyle(TWColor.ink3)
                 Spacer(minLength: 0)
                 Text("\(previewTotal) / \(store.waterTargetML) ml")

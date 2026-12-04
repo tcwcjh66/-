@@ -17,7 +17,7 @@ struct TrendChart: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Text(title)
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.ink2)
                 Spacer()
                 if let last = values.last {
@@ -85,7 +85,7 @@ struct TrendChart: View {
                     .frame(height: 88)
                     .overlay {
                         Text("记录满 2 天后出现趋势")
-                            .font(.tw(12))
+                            .font(TWFont.caption)
                             .foregroundStyle(TWColor.ink3)
                     }
             }

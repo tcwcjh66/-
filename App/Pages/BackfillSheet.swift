@@ -30,12 +30,12 @@ struct BackfillSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
                         Text("补录一次训练")
-                            .font(.tw(22, .heavy, .rounded))
+                            .font(TWFont.headline.weight(.heavy).design(.rounded))
                             .foregroundStyle(TWColor.ink)
                         Spacer()
                         Button { dismiss() } label: {
                             Image(systemName: "xmark")
-                                .font(.tw(12, .bold))
+                                .font(TWFont.caption.weight(.bold))
                                 .foregroundStyle(TWColor.ink2)
                                 .frame(width: 32, height: 32)
                                 .background { Circle().fill(TWColor.glass(0.6)) }
@@ -106,7 +106,7 @@ struct BackfillSheet: View {
                         dismiss()
                     } label: {
                         Text(saved ? "已保存" : "存进训练记录")
-                            .font(.tw(14, .bold))
+                            .font(TWFont.body.weight(.bold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 13)
@@ -132,7 +132,7 @@ struct BackfillSheet: View {
 
     private func rowLabel(_ t: String) -> some View {
         Text(t)
-            .font(.tw(11, .semibold))
+            .font(TWFont.micro.weight(.semibold))
             .foregroundStyle(TWColor.ink3)
     }
 
@@ -142,20 +142,20 @@ struct BackfillSheet: View {
             HStack(spacing: 8) {
                 Button { if value.wrappedValue > range.lowerBound { value.wrappedValue -= 1 } } label: {
                     Image(systemName: "minus")
-                        .font(.tw(12, .bold))
+                        .font(TWFont.caption.weight(.bold))
                         .frame(width: 30, height: 30)
                         .background { Circle().fill(TWColor.glass(0.5)) }
                 }
                 .buttonStyle(.twQuiet)
 
                 Text("\(value.wrappedValue)")
-                    .font(.tw(17, .bold))
+                    .font(TWFont.title.weight(.bold))
                     .foregroundStyle(TWColor.ink)
                     .frame(minWidth: 34)
 
                 Button { if value.wrappedValue < range.upperBound { value.wrappedValue += 1 } } label: {
                     Image(systemName: "plus")
-                        .font(.tw(12, .bold))
+                        .font(TWFont.caption.weight(.bold))
                         .frame(width: 30, height: 30)
                         .background { Circle().fill(TWColor.glass(0.5)) }
                 }

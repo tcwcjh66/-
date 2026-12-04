@@ -7,16 +7,26 @@ struct LibPage: View {
     @EnvironmentObject var store: TWStore
     @State private var group: String = "全部"
     @State private var query: String = ""
+    @State private var queryDraft: String = ""
     @State private var gearFilter: String = "全部"
+    @State private var onlyRealMedia = false
+    @State private var searchWork: DispatchWorkItem?
+    @AppStorage("tw.lib.recent") private var recentRaw = ""
     @State private var detail: MoveItem?
     @State private var pickOffset: Int = 0
     @State private var showPoster: Bool = false
 
     private var filtered: [MoveItem] {
-        MoveRepository.search(MoveFilter(group: group,
-                                         equipment: gearFilter,
-                                         query: query,
-                                         favorites: Set(store.favoriteMoves)))
+        let base = MoveRepository.search(MoveFilter(group: group,
+                                                    equipment: gearFilter,
+                                                    query: query,
+                                                    favorites: Set(store.favoriteMoves)))
+        guard onlyRealMedia else { return base }
+        return base.filter { MoveRepository.media(for: $0)?.approximate != true }
+    }
+
+    private var recentSearches: [String] {
+        recentRaw.split(separator: "|").map(String.init).filter { !$0.isEmpty }
     }
 
     private var picks: [MovePick] {
@@ -47,6 +57,10 @@ struct LibPage: View {
             }
 
             searchBar
+
+            if queryDraft.isEmpty, !recentSearches.isEmpty {
+                recentSearchRow
+            }
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -115,7 +129,7 @@ struct LibPage: View {
 
             if filtered.isEmpty {
                 Text(group == "收藏" ? "还没有收藏的动作，点右侧的心形" : "没有匹配的动作")
-                    .font(.tw(14))
+                    .font(TWFont.body)
                     .foregroundStyle(TWColor.ink3)
                     .padding(.top, 40)
             }
@@ -159,7 +173,7 @@ struct LibPage: View {
                     withAnimation(.snappy(duration: 0.2)) { pickOffset += 3 }
                 } label: {
                     Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.tw(12, .bold))
+                        .font(TWFont.caption.weight(.bold))
                         .foregroundStyle(TWColor.ink3)
                         .frame(width: 30, height: 30)
                         .background { Circle().fill(TWColor.glass(0.45)) }
@@ -170,7 +184,7 @@ struct LibPage: View {
                     openPicks()
                 } label: {
                     Text(store.sessionStart == nil ? "开练" : "加入训练")
-                        .font(.tw(12, .bold))
+                        .font(TWFont.caption.weight(.bold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 13)
                         .padding(.vertical, 8)
@@ -192,11 +206,11 @@ struct LibPage: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 MoveFigure(name: pick.move.name, size: 104)
                                 Text(pick.move.name)
-                                    .font(.tw(14, .bold))
+                                    .font(TWFont.body.weight(.bold))
                                     .foregroundStyle(TWColor.ink)
                                     .lineLimit(1)
                                 Text(pick.reason)
-                                    .font(.tw(11, .medium))
+                                    .font(TWFont.micro.weight(.medium))
                                     .foregroundStyle(TWColor.ink3)
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
@@ -233,12 +247,26 @@ struct LibPage: View {
             Image(systemName: "magnifyingglass")
                 .font(.tw(15, .semibold))
                 .foregroundStyle(TWColor.ink3)
-            TextField("搜索动作、器械或肌群", text: $query)
-                .font(.tw(15, .medium))
+            TextField("搜索动作、器械或肌群", text: $queryDraft)
+                .font(TWFont.body.weight(.medium))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            if !query.isEmpty {
+                .submitLabel(.search)
+                .accessibilityIdentifier("libSearchField")
+                .onSubmit { commitSearch(queryDraft) }
+                .onChange(of: queryDraft) { _, value in
+                    // 200 条动作每次按键都重算会掉帧，180ms 后再过滤
+                    searchWork?.cancel()
+                    let task = DispatchWorkItem {
+                        query = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+                    searchWork = task
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: task)
+                }
+            if !queryDraft.isEmpty {
                 Button {
+                    searchWork?.cancel()
+                    queryDraft = ""
                     query = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -246,11 +274,67 @@ struct LibPage: View {
                         .foregroundStyle(TWColor.ink3)
                 }
                 .buttonStyle(.twQuiet)
+                .accessibilityLabel("清空搜索")
             }
+            Menu {
+                Button {
+                    onlyRealMedia = false
+                } label: {
+                    Label("全部配图", systemImage: onlyRealMedia ? "circle" : "checkmark.circle.fill")
+                }
+                Button {
+                    onlyRealMedia = true
+                } label: {
+                    Label("仅实拍", systemImage: onlyRealMedia ? "checkmark.circle.fill" : "circle")
+                }
+            } label: {
+                Image(systemName: onlyRealMedia ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    .font(.tw(16, .semibold))
+                    .foregroundStyle(onlyRealMedia ? TWColor.purple : TWColor.ink3)
+                    .frame(width: 28, height: 28)
+            }
+            .accessibilityLabel(onlyRealMedia ? "当前仅显示实拍配图" : "筛选配图类型")
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 12)
         .twGlass(radius: 16, shadow: false)
+    }
+
+    private var recentSearchRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(TWFont.micro.weight(.semibold))
+                    .foregroundStyle(TWColor.ink3)
+                ForEach(recentSearches.prefix(5), id: \.self) { item in
+                    Button {
+                        queryDraft = item
+                        query = item
+                    } label: {
+                        Text(item)
+                            .font(TWFont.micro.weight(.medium))
+                            .foregroundStyle(TWColor.ink2)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background { Capsule().fill(TWColor.glass(0.45)) }
+                    }
+                    .buttonStyle(.twQuiet)
+                    .accessibilityLabel("最近搜索 \(item)")
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .twTrailingFade(0.09)
+    }
+
+    private func commitSearch(_ raw: String) {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        var list = recentSearches.filter { $0 != value }
+        list.insert(value, at: 0)
+        recentRaw = list.prefix(5).joined(separator: "|")
+        queryDraft = value
+        query = value
     }
 
     private func moveRow(_ move: MoveItem) -> some View {
@@ -302,6 +386,10 @@ struct LibPage: View {
         .padding(.vertical, 11)
         .twGlass(radius: 17, shadow: false)
         .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(move.name)，\(move.group)，\(move.equipment)，\(move.level)")
+        .accessibilityValue(store.prs[move.name].map { "PR \($0)" } ?? "未记录 PR")
+        .accessibilityHint("轻点查看动作详情")
         .onTapGesture {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             detail = move
@@ -366,7 +454,7 @@ struct MoveDetailSheet: View {
                             withAnimation(.snappy(duration: 0.2)) { store.toggleFav(move.name) }
                         } label: {
                             Image(systemName: favorite ? "heart.fill" : "heart")
-                                .font(.tw(22, .semibold))
+                                .font(TWFont.headline.weight(.semibold))
                                 .foregroundStyle(favorite ? TWColor.pink : TWColor.ink3)
                                 .frame(width: 42, height: 42)
                                 .background {
@@ -401,7 +489,7 @@ struct MoveDetailSheet: View {
                                 .font(.tw(13, .bold))
                                 .foregroundStyle(TWColor.ink)
                             Text(store.prs[move.name] ?? "还没记录")
-                                .font(.tw(12))
+                                .font(TWFont.caption)
                                 .foregroundStyle(store.prs[move.name] == nil ? TWColor.ink3 : TWColor.ink2)
                         }
 
@@ -441,7 +529,7 @@ struct MoveDetailSheet: View {
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("建议组次")
-                            .font(.tw(17, .bold))
+                            .font(TWFont.title.weight(.bold))
                             .foregroundStyle(TWColor.ink)
                         ForEach(["增肌：4 组 × 8–12 次，组间休 90 秒",
                                  "力量：5 组 × 3–5 次，组间休 3 分钟",
@@ -452,7 +540,7 @@ struct MoveDetailSheet: View {
                                     .frame(width: 5, height: 5)
                                     .padding(.top, 7)
                                 Text(line)
-                                    .font(.tw(14))
+                                    .font(TWFont.body)
                                     .foregroundStyle(TWColor.ink2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -530,7 +618,7 @@ struct MoveDetailSheet: View {
         return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
                 Image(systemName: "figure.strengthtraining.traditional")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.purple)
                 Text("参与肌群")
                     .font(.tw(16, .bold))
@@ -560,7 +648,7 @@ struct MoveDetailSheet: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "chart.bar.xaxis")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.mint)
                 Text("训练轨迹")
                     .font(.tw(16, .bold))
@@ -694,7 +782,7 @@ struct MoveDetailSheet: View {
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "play.rectangle")
-                    .font(.tw(12, .bold))
+                    .font(TWFont.caption.weight(.bold))
                     .foregroundStyle(TWColor.purple)
             }
             .padding(14)
@@ -711,7 +799,7 @@ struct MoveDetailSheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
                     Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWColor.blue)
                     Text("替代动作")
                         .font(.tw(16, .bold))
@@ -733,15 +821,15 @@ struct MoveDetailSheet: View {
                             MoveFigure(name: alternative.name, size: 38)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(alternative.name)
-                                    .font(.tw(14, .bold))
+                                    .font(TWFont.body.weight(.bold))
                                     .foregroundStyle(TWColor.ink)
                                 Text("\(alternative.group) · \(alternative.equipment) · \(alternative.level)")
-                                    .font(.tw(11, .medium))
+                                    .font(TWFont.micro.weight(.medium))
                                     .foregroundStyle(TWColor.ink3)
                             }
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right")
-                                .font(.tw(11, .bold))
+                                .font(TWFont.micro.weight(.bold))
                                 .foregroundStyle(TWColor.ink3)
                         }
                         .padding(10)
@@ -763,7 +851,7 @@ struct MoveDetailSheet: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(tint)
                 Text(title)
                     .font(.tw(16, .bold))

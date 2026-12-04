@@ -102,7 +102,7 @@ struct GlassPill: View {
 
     var body: some View {
         Text(text)
-            .font(.tw(14, .semibold))
+            .font(TWFont.body.weight(.semibold))
             .foregroundStyle(tint)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)

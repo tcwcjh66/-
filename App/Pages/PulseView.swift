@@ -115,13 +115,13 @@ struct PulseView: View {
                 }
 
                 Text(meter.bpm > 0 ? "BPM" : (meter.running ? "测量中" : "未开始"))
-                    .font(.tw(12, .semibold))
+                    .font(TWFont.caption.weight(.semibold))
                     .tracking(2)
                     .foregroundStyle(TWColor.glass(0.55))
 
                 if meter.hrv > 0 {
                     Text("HRV \(meter.hrv) ms")
-                        .font(.tw(12, .medium))
+                        .font(TWFont.caption.weight(.medium))
                         .foregroundStyle(Color(red: 0.55, green: 0.92, blue: 0.78).opacity(0.85))
                         .padding(.top, 2)
                 }
@@ -174,7 +174,7 @@ struct PulseView: View {
                     dismiss()
                 } label: {
                     Text("保存这次结果")
-                        .font(.tw(17, .bold))
+                        .font(TWFont.title.weight(.bold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
@@ -192,7 +192,7 @@ struct PulseView: View {
                     meter.reset()
                     meter.start()
                 }
-                .font(.tw(14, .semibold))
+                .font(TWFont.body.weight(.semibold))
                 .foregroundStyle(TWColor.glass(0.7))
             } else {
                 Button {
@@ -204,7 +204,7 @@ struct PulseView: View {
                     }
                 } label: {
                     Text(meter.running ? "停止测量" : "开始测量")
-                        .font(.tw(17, .bold))
+                        .font(TWFont.title.weight(.bold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
@@ -219,7 +219,7 @@ struct PulseView: View {
                 .buttonStyle(.twQuiet)
 
                 Text("食指指腹轻盖后置镜头与闪光灯，别用力压，保持 30 秒不动")
-                    .font(.tw(12))
+                    .font(TWFont.caption)
                     .foregroundStyle(TWColor.glass(0.5))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 26)

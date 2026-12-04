@@ -2,7 +2,7 @@ import XCTest
 
 final class MoveMediaTests: XCTestCase {
     func testEveryMoveHasTwoFrames() {
-        XCTAssertEqual(MoveMediaLibrary.all.count, 88)
+        XCTAssertEqual(MoveMediaLibrary.all.count, 200)
         for (name, media) in MoveMediaLibrary.all {
             XCTAssertFalse(media.startAsset.isEmpty, "\(name) 缺少起始帧")
             XCTAssertFalse(media.endAsset.isEmpty, "\(name) 缺少发力帧")
@@ -12,8 +12,21 @@ final class MoveMediaTests: XCTestCase {
 
     func testCodesAreUnique() {
         let codes = MoveMediaLibrary.all.values.map(\.code)
-        XCTAssertEqual(Set(codes).count, 88)
+        XCTAssertEqual(Set(codes).count, 200)
         XCTAssertFalse(codes.contains(""))
+    }
+
+    func testNewMovesUseDedicatedAssets() {
+        let newMoves = MoveMediaLibrary.all.filter { item in
+            guard let n = Int(item.value.code.dropFirst(3)) else { return false }
+            return n >= 89
+        }
+        XCTAssertEqual(newMoves.count, 112)
+        XCTAssertEqual(Set(newMoves.map { $0.value.startAsset }).count, 112,
+                       "新增动作仍在复用旧图，起始帧 asset 不唯一")
+        for (name, media) in newMoves {
+            XCTAssertFalse(media.approximate, "\(name) 仍是近似图")
+        }
     }
 
     func testMuscleTagsAreChinese() {

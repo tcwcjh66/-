@@ -15,6 +15,8 @@ struct RootView: View {
     /// 应用锁：开启后切后台就上锁，回来先过 Face ID
     @State private var locked = false
     @State private var unlocking = false
+    /// 换主题时暂存纵向位置；content 重建后由 TWScrollKeeper 恢复
+    @State private var restoreY: CGFloat?
     /// 模拟器视觉验收用：`-twSkipOnboarding` 直接进主界面，不污染用户默认值
     private var skipsOnboarding: Bool {
         ProcessInfo.processInfo.arguments.contains("-twSkipOnboarding")
@@ -43,7 +45,12 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.22), value: locked)
         .onChange(of: scenePhase) { _, phase in
+            // 系统挂起 Timer 后，回前台按真实时间一次补齐，避免休息条停在旧秒数
+            restClock.scenePhase(active: phase == .active)
             if phase == .background, store.lockEnabled { locked = true }
+        }
+        .onChange(of: theme.current.id) { _, _ in
+            restoreY = theme.consumePendingRestore()
         }
         .onAppear {
             if store.lockEnabled { locked = true; askUnlock() }
@@ -226,7 +233,7 @@ struct RootView: View {
                         .font(.tw(13, .bold))
                         .foregroundStyle(TWColor.purple)
                     Text("组间休息")
-                        .font(.tw(11, .semibold))
+                        .font(TWFont.micro.weight(.semibold))
                         .foregroundStyle(TWColor.ink3)
                     Text(restClock.clock)
                         .font(.tw(15, .heavy, .rounded))
@@ -256,7 +263,7 @@ struct RootView: View {
                 }
             } label: {
                 Text("跳过")
-                    .font(.tw(11, .bold))
+                    .font(TWFont.micro.weight(.bold))
                     .foregroundStyle(TWColor.purple)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 7)
@@ -299,6 +306,12 @@ struct RootView: View {
                     .padding(.horizontal, 18)
                     .padding(.top, 34)
                     .padding(.bottom, 116)
+                    .background {
+                        TWScrollKeeper(restoreY: restoreY, restoreKey: theme.current.id) { y in
+                            theme.scrollOffset = y
+                        }
+                        .frame(width: 1, height: 1)
+                    }
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .simultaneousGesture(
@@ -528,7 +541,7 @@ extension RootView {
     fileprivate func undoBar(_ u: TWUndoAction) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "trash")
-                .font(.tw(12, .bold))
+                .font(TWFont.caption.weight(.bold))
                 .foregroundStyle(.white.opacity(0.8))
             Text(u.text)
                 .font(.tw(12.5, .medium))
@@ -587,7 +600,7 @@ struct GlassTabBar: View {
                             .scaleEffect(t == selected ? 1.06 : 1.0)
                             .animation(TWMotion.panel, value: selected)
                         Text(t.title)
-                            .font(.tw(11, .semibold))
+                            .font(TWFont.micro.weight(.semibold))
                     }
                     .foregroundStyle(t == selected ? TWColor.purple : TWColor.ink3)
                     .frame(maxWidth: .infinity)

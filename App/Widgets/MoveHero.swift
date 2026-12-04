@@ -63,7 +63,7 @@ struct MoveHero: View {
                 HStack(alignment: .bottom, spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(showEnd ? "发力位" : "起始位")
-                            .font(.tw(11, .heavy))
+                            .font(TWFont.micro.weight(.heavy))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 5)
@@ -73,7 +73,7 @@ struct MoveHero: View {
                             }
                         if let media, !media.primary.isEmpty {
                             Text(media.primary.prefix(3).joined(separator: " · "))
-                                .font(.tw(12, .semibold))
+                                .font(TWFont.caption.weight(.semibold))
                                 .foregroundStyle(.white.opacity(0.88))
                                 .lineLimit(1)
                         }
@@ -87,7 +87,7 @@ struct MoveHero: View {
                         }
                     } label: {
                         Image(systemName: playing ? "pause.fill" : "play.fill")
-                            .font(.tw(12, .bold))
+                            .font(TWFont.caption.weight(.bold))
                             .foregroundStyle(.white)
                             .frame(width: 34, height: 34)
                             .background {

@@ -79,7 +79,7 @@ struct BodySheet: View {
     private func sectionTitle(_ t: String) -> some View {
         HStack {
             Text(t)
-                .font(.tw(12, .bold))
+                .font(TWFont.caption.weight(.bold))
                 .foregroundStyle(TWColor.ink3)
             Spacer()
         }
@@ -104,7 +104,7 @@ struct BodySheet: View {
                 }
 
             Text(unit)
-                .font(.tw(12, .semibold))
+                .font(TWFont.caption.weight(.semibold))
                 .foregroundStyle(TWColor.ink3)
                 .frame(width: 28, alignment: .leading)
         }

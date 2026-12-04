@@ -69,7 +69,7 @@ struct AIChatSheet: View {
                     .font(.tw(19, .heavy))
                     .foregroundStyle(TWColor.ink)
                 Text(client.ready ? "\(client.provider.label) · \(client.model)" : "本地模式 · 未接大模型")
-                    .font(.tw(11, .medium))
+                    .font(TWFont.micro.weight(.medium))
                     .foregroundStyle(TWColor.ink3)
             }
             Spacer(minLength: 0)
@@ -114,7 +114,7 @@ struct AIChatSheet: View {
                         .font(.tw(12.5, .bold))
                         .foregroundStyle(TWColor.ink)
                     Text("填入 Key 后换成真大模型，回答更灵活")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                 }
                 Spacer(minLength: 0)
@@ -177,7 +177,7 @@ struct AIChatSheet: View {
                         .fill(TWColor.glass(0.75))
                         .frame(width: 28, height: 28)
                     Image(systemName: "sparkles")
-                        .font(.tw(12, .bold))
+                        .font(TWFont.caption.weight(.bold))
                         .foregroundStyle(TWColor.purple)
                 }
                 .padding(.trailing, 7)
@@ -214,7 +214,7 @@ struct AIChatSheet: View {
                     )
             }
             Text("正在想…")
-                .font(.tw(11))
+                .font(TWFont.micro)
                 .foregroundStyle(TWColor.ink3)
             Spacer(minLength: 0)
         }
@@ -224,7 +224,7 @@ struct AIChatSheet: View {
     private func errRow(_ s: String) -> some View {
         HStack(alignment: .top, spacing: 7) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.tw(11, .bold))
+                .font(TWFont.micro.weight(.bold))
                 .foregroundStyle(TWColor.coral)
             Text(s)
                 .font(.tw(11.5))
@@ -249,7 +249,7 @@ struct AIChatSheet: View {
                         send(q)
                     } label: {
                         Text(q)
-                            .font(.tw(12, .semibold))
+                            .font(TWFont.caption.weight(.semibold))
                             .foregroundStyle(TWColor.purple)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
@@ -269,7 +269,7 @@ struct AIChatSheet: View {
     private var composer: some View {
         HStack(spacing: 8) {
             TextField("问教练点什么…", text: $input, axis: .vertical)
-                .font(.tw(14))
+                .font(TWFont.body)
                 .foregroundStyle(TWColor.ink)
                 .lineLimit(1...4)
                 .focused($focused)
@@ -467,7 +467,7 @@ struct AISetupSheet: View {
                         }
 
                         Text("填自己的 Key，按量付费由服务商直接扣。不填也能用，走本地规则引擎。")
-                            .font(.tw(12))
+                            .font(TWFont.caption)
                             .foregroundStyle(TWColor.ink3)
                             .fixedSize(horizontal: false, vertical: true)
 
@@ -496,7 +496,7 @@ struct AISetupSheet: View {
     private var providerCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("服务商")
-                .font(.tw(14, .bold))
+                .font(TWFont.body.weight(.bold))
                 .foregroundStyle(TWColor.ink)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 3), spacing: 7) {
                 ForEach(AIProvider.allCases) { p in
@@ -540,7 +540,7 @@ struct AISetupSheet: View {
     private var keyCard: some View {
         VStack(alignment: .leading, spacing: 11) {
             Text("密钥")
-                .font(.tw(14, .bold))
+                .font(TWFont.body.weight(.bold))
                 .foregroundStyle(TWColor.ink)
 
             SecureField("sk-...", text: $key)
@@ -557,10 +557,10 @@ struct AISetupSheet: View {
 
             HStack(spacing: 8) {
                 Text("接口地址")
-                    .font(.tw(12, .semibold))
+                    .font(TWFont.caption.weight(.semibold))
                     .foregroundStyle(TWColor.ink3)
                 TextField(provider.baseURL.isEmpty ? "https://..." : provider.baseURL, text: $url)
-                    .font(.tw(12))
+                    .font(TWFont.caption)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .foregroundStyle(TWColor.ink2)
@@ -574,10 +574,10 @@ struct AISetupSheet: View {
 
             HStack(spacing: 8) {
                 Text("模型名")
-                    .font(.tw(12, .semibold))
+                    .font(TWFont.caption.weight(.semibold))
                     .foregroundStyle(TWColor.ink3)
                 TextField(provider.model.isEmpty ? "model" : provider.model, text: $model)
-                    .font(.tw(12))
+                    .font(TWFont.caption)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .foregroundStyle(TWColor.ink2)
@@ -590,7 +590,7 @@ struct AISetupSheet: View {
             }
 
             Text("留空就用该服务商的默认地址和模型。Key 只存在本机，不上传。")
-                .font(.tw(11))
+                .font(TWFont.micro)
                 .foregroundStyle(TWColor.ink3)
         }
         .padding(15)
@@ -608,7 +608,7 @@ struct AISetupSheet: View {
                             ProgressView().scaleEffect(0.7)
                         } else {
                             Image(systemName: "bolt.fill")
-                                .font(.tw(11, .bold))
+                                .font(TWFont.micro.weight(.bold))
                         }
                         Text(probing ? "测试中…" : "测试连通")
                             .font(.tw(12.5, .bold))

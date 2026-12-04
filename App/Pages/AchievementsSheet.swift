@@ -145,7 +145,7 @@ struct AchievementsSheet: View {
                 .font(.tw(10.5, .medium))
                 .foregroundStyle(TWColor.ink3)
             Text(value)
-                .font(.tw(17, .heavy))
+                .font(TWFont.title.weight(.heavy))
                 .foregroundStyle(tint)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -168,7 +168,7 @@ struct AchievementsSheet: View {
                         .fill(item.done ? item.tint.opacity(0.16) : TWColor.ink3.opacity(0.10))
                         .frame(width: 34, height: 34)
                     Image(systemName: item.done ? item.icon : "lock.fill")
-                        .font(.tw(14, .bold))
+                        .font(TWFont.body.weight(.bold))
                         .foregroundStyle(item.done ? item.tint : TWColor.ink3.opacity(0.7))
                         .scaleEffect(item.done && glow ? 1.14 : 1.0)
                         .animation(item.done
@@ -179,13 +179,13 @@ struct AchievementsSheet: View {
                 Spacer(minLength: 0)
                 if item.done {
                     Image(systemName: "checkmark.seal.fill")
-                        .font(.tw(12, .bold))
+                        .font(TWFont.caption.weight(.bold))
                         .foregroundStyle(item.tint)
                 }
             }
 
             Text(item.title)
-                .font(.tw(14, .bold))
+                .font(TWFont.body.weight(.bold))
                 .foregroundStyle(item.done ? TWColor.ink : TWColor.ink2)
 
             Text(item.note)

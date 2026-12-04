@@ -99,7 +99,7 @@ struct YearReviewPage: View {
                                 .font(.tw(26, .heavy, .rounded))
                                 .foregroundStyle(TWColor.ink)
                             Text("只算本机记录，不补模拟数据")
-                                .font(.tw(12))
+                                .font(TWFont.caption)
                                 .foregroundStyle(TWColor.ink3)
                         }
                         Spacer()
@@ -156,7 +156,7 @@ struct YearReviewPage: View {
                     .disabled(cardMsg != nil)
 
                     Text("长图会存进相簿，可以直接发朋友圈。")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.bottom, 20)
@@ -216,7 +216,7 @@ struct YearReviewPage: View {
                 .foregroundStyle(tint)
                 .monospacedDigit()
             Text(label)
-                .font(.tw(11))
+                .font(TWFont.micro)
                 .foregroundStyle(TWColor.ink3)
         }
         .padding(14)

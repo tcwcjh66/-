@@ -19,7 +19,7 @@ struct ManualHealthSheet: View {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("手动健康数据")
-                                .font(.tw(22, .heavy))
+                                .font(TWFont.headline.weight(.heavy))
                                 .foregroundStyle(TWColor.ink)
                             Text("免费签名读不到 HealthKit。这三项填了，首页恢复度才有得算。")
                                 .font(.tw(11.5))
@@ -31,7 +31,7 @@ struct ManualHealthSheet: View {
                             dismiss()
                         } label: {
                             Image(systemName: "xmark")
-                                .font(.tw(12, .bold))
+                                .font(TWFont.caption.weight(.bold))
                                 .foregroundStyle(TWColor.ink2)
                                 .frame(width: 32, height: 32)
                                 .background { Circle().fill(TWColor.glass(0.6)) }
@@ -69,7 +69,7 @@ struct ManualHealthSheet: View {
                     .buttonStyle(.twQuiet)
 
                     Text("这些数字只存在本机，不上传。手表数据接上后会优先用手表实测值，这里的值只补空。")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                         .fixedSize(horizontal: false, vertical: true)
 
@@ -85,7 +85,7 @@ struct ManualHealthSheet: View {
                             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                         } label: {
                             Text("清除手填数据")
-                                .font(.tw(12, .bold))
+                                .font(TWFont.caption.weight(.bold))
                                 .foregroundStyle(TWColor.coral)
                         }
                         .buttonStyle(.twQuiet)
@@ -107,7 +107,7 @@ struct ManualHealthSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 7) {
                 Image(systemName: icon)
-                    .font(.tw(12, .semibold))
+                    .font(TWFont.caption.weight(.semibold))
                     .foregroundStyle(tint)
                 Text(title)
                     .font(.tw(13, .semibold))

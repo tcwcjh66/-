@@ -190,6 +190,29 @@ struct BioPage: View {
 
     private var weekTons: Int { Int(store.weeklyTonnage()) }
 
+    /// 近 7 天训练吨位，给「本周报告」卡画迷你柱
+    private var weekBars: [Double] {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        return (0..<7).reversed().map { offset in
+            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return 0 }
+            let key = DateFormatter.twDay.string(from: day)
+            return store.sessions.filter { $0.date == key }.reduce(0) { $0 + ($1.tonnage ?? 0) }
+        }
+    }
+
+    /// 近 12 个月训练吨位，给年度回顾卡画迷你柱
+    private var yearBars: [Double] {
+        let cal = Calendar.current
+        let now = Date()
+        return (0..<12).reversed().map { offset in
+            guard let month = cal.date(byAdding: .month, value: -offset, to: now) else { return 0 }
+            let key = String(format: "%04d-%02d", cal.component(.year, from: month),
+                             cal.component(.month, from: month))
+            return store.sessions.filter { $0.date.hasPrefix(key) }.reduce(0) { $0 + ($1.tonnage ?? 0) }
+        }
+    }
+
     private var yearStats: (days: Int, tons: Int) {
         let y = "\(Calendar.current.component(.year, from: Date()))-"
         let list = store.sessions.filter { $0.date.hasPrefix(y) }
@@ -211,7 +234,7 @@ struct BioPage: View {
                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
                             .frame(width: 34, height: 34)
                         Image(systemName: "chart.bar.xaxis")
-                            .font(.tw(14, .bold))
+                            .font(TWFont.body.weight(.bold))
                             .foregroundStyle(.white)
                     }
                     Spacer(minLength: 0)
@@ -224,13 +247,16 @@ struct BioPage: View {
                         .font(.tw(14.5, .bold))
                         .foregroundStyle(TWColor.ink)
                     Text("本周 \(store.weeklyDone()) 次 · \(weekTons) 吨")
-                        .font(.tw(10))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
+                TWSparkBars(values: weekBars, tint: TWColor.blue)
+                    .frame(height: 18)
+                    .padding(.top, -2)
             }
-            .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 108, alignment: .topLeading)
             .padding(13)
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
@@ -252,7 +278,7 @@ struct BioPage: View {
                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
                             .frame(width: 34, height: 34)
                         Image(systemName: "sparkles")
-                            .font(.tw(14, .bold))
+                            .font(TWFont.body.weight(.bold))
                             .foregroundStyle(.white)
                     }
                     Spacer(minLength: 0)
@@ -267,13 +293,16 @@ struct BioPage: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.9)
                     Text("\(stats.days) 天 · \(stats.tons) 吨")
-                        .font(.tw(10))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
+                TWSparkBars(values: yearBars, tint: TWColor.pink)
+                    .frame(height: 18)
+                    .padding(.top, -2)
             }
-            .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 108, alignment: .topLeading)
             .padding(13)
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
@@ -296,7 +325,7 @@ struct BioPage: View {
                         .foregroundStyle(TWColor.ink)
                     Spacer()
                     Text(store.watchSyncAt == nil ? "去配置" : "详情")
-                        .font(.tw(12, .semibold))
+                        .font(TWFont.caption.weight(.semibold))
                         .foregroundStyle(TWColor.mint)
                     Image(systemName: "chevron.right")
                         .font(.tw(10, .bold))
@@ -305,7 +334,7 @@ struct BioPage: View {
 
                 if let t = store.watchSyncAt {
                     Text("上次同步 \(DateFormatter.twShort.string(from: t)) · 累计 \(store.watchSyncCount) 次")
-                        .font(.tw(12))
+                        .font(TWFont.caption)
                         .foregroundStyle(TWColor.ink2)
 
                     HStack(spacing: 0) {
@@ -318,7 +347,7 @@ struct BioPage: View {
                     .padding(.top, 2)
                 } else {
                     Text("快捷指令自动化，打开 App 就自动把心率、步数、睡眠、能耗灌进来")
-                        .font(.tw(12))
+                        .font(TWFont.caption)
                         .foregroundStyle(TWColor.ink3)
                         .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -418,7 +447,7 @@ struct BioPage: View {
                         .foregroundStyle(TWColor.ink)
                     Spacer()
                     Text(store.lastSleep == nil ? "去记录" : "详情")
-                        .font(.tw(12, .semibold))
+                        .font(TWFont.caption.weight(.semibold))
                         .foregroundStyle(TWColor.purple)
                     Image(systemName: "chevron.right")
                         .font(.tw(10, .bold))
@@ -428,7 +457,7 @@ struct BioPage: View {
                 if store.watchSleepMin > 0 {
                     HStack(spacing: 6) {
                         Image(systemName: "applewatch")
-                            .font(.tw(11, .semibold))
+                            .font(TWFont.micro.weight(.semibold))
                             .foregroundStyle(TWColor.mint)
                         Text("手表夜间 \(store.watchSleepMin / 60) 小时 \(store.watchSleepMin % 60) 分 · 深睡 \(store.watchDeepMin) 分")
                             .font(.tw(11.5, .semibold))
@@ -444,7 +473,7 @@ struct BioPage: View {
                                 .font(.tw(34, .heavy, .rounded))
                                 .foregroundStyle(sleepScoreColor(s.score))
                             Text(s.scoreLabel)
-                                .font(.tw(11, .semibold))
+                                .font(TWFont.micro.weight(.semibold))
                                 .foregroundStyle(TWColor.ink3)
                         }
                         .frame(width: 84)
@@ -462,7 +491,7 @@ struct BioPage: View {
                 } else {
                     HStack(spacing: 10) {
                         Image(systemName: "bed.double.fill")
-                            .font(.tw(17, .semibold))
+                            .font(TWFont.title.weight(.semibold))
                             .foregroundStyle(TWColor.ink3)
                             .frame(width: 40, height: 40)
                             .background {
@@ -583,7 +612,7 @@ struct BioPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 7) {
                     Image(systemName: "bed.double.fill")
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWColor.purple)
                     Text("睡眠对训练")
                         .font(.tw(15, .bold))
@@ -615,7 +644,7 @@ struct BioPage: View {
                 }
 
                 Text(sleepTrainVerdict)
-                    .font(.tw(12, .regular))
+                    .font(TWFont.caption.weight(.regular))
                     .foregroundStyle(TWColor.ink2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -631,7 +660,7 @@ struct BioPage: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 7) {
                 Image(systemName: "figure.strengthtraining.traditional")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.blue)
                 Text("本周肌群分布")
                     .font(.tw(15, .bold))
@@ -642,7 +671,7 @@ struct BioPage: View {
 
             if rows.isEmpty {
                 Text("这七天还没有训练记录。练完回来，这里会按胸、背、腿分开算组数。")
-                    .font(.tw(12))
+                    .font(TWFont.caption)
                     .foregroundStyle(TWColor.ink3)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -654,7 +683,7 @@ struct BioPage: View {
                     }
                 }
                 Text(volumeAdvice)
-                    .font(.tw(12))
+                    .font(TWFont.caption)
                     .foregroundStyle(TWColor.ink2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -669,7 +698,7 @@ struct BioPage: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 7) {
                 Image(systemName: "target")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.coral)
                 Text("肌群弱项")
                     .font(.tw(15, .bold))
@@ -681,7 +710,7 @@ struct BioPage: View {
 
             if points.isEmpty {
                 Text("本周各肌群都摸到目标了。想再进一步，就挑一个弱项做 2 组加练，别把容量一次拉太满。")
-                    .font(.tw(12))
+                    .font(TWFont.caption)
                     .foregroundStyle(TWColor.ink3)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -692,7 +721,7 @@ struct BioPage: View {
                                 .font(.tw(13, .bold))
                                 .foregroundStyle(TWColor.ink)
                             Text("\(p.sets)/\(p.target) 组")
-                                .font(.tw(11, .semibold))
+                                .font(TWFont.micro.weight(.semibold))
                                 .foregroundStyle(TWColor.ink3)
                             Spacer(minLength: 4)
                             if let d = p.daysSince {
@@ -702,12 +731,12 @@ struct BioPage: View {
                             }
                         }
                         Text(p.advice)
-                            .font(.tw(12))
+                            .font(TWFont.caption)
                             .foregroundStyle(TWColor.ink2)
                             .fixedSize(horizontal: false, vertical: true)
                         if !p.suggestedMoves.isEmpty {
                             Text("建议：" + p.suggestedMoves.map(\.name).joined(separator: " / "))
-                                .font(.tw(11))
+                                .font(TWFont.micro)
                                 .foregroundStyle(TWColor.purple)
                                 .lineLimit(1)
                         }
@@ -743,7 +772,7 @@ struct BioPage: View {
                     .foregroundStyle(TWColor.ink)
                 Spacer(minLength: 4)
                 Text("\(n) 组")
-                    .font(.tw(12, .bold))
+                    .font(TWFont.caption.weight(.bold))
                     .foregroundStyle(volumeTint(n))
                     .monospacedDigit()
                 Text(n > 20 ? "偏多" : (n < 10 ? "偏少" : "合适"))
@@ -810,7 +839,7 @@ struct BioPage: View {
 
             if recent.count < 2 {
                 Text("至少记两次才能看出方向。每天早上空腹、同一台秤称一次，趋势比单次数字可靠。")
-                    .font(.tw(12))
+                    .font(TWFont.caption)
                     .foregroundStyle(TWColor.ink3)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -963,7 +992,7 @@ struct BioPage: View {
                     showBackfill = true
                 } label: {
                     Text("补录")
-                        .font(.tw(11, .bold))
+                        .font(TWFont.micro.weight(.bold))
                         .foregroundStyle(TWColor.mint)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
@@ -975,7 +1004,7 @@ struct BioPage: View {
 
             if store.sessions.isEmpty {
                 Text("练完一次，这里就会开始长柱子。")
-                    .font(.tw(12))
+                    .font(TWFont.caption)
                     .foregroundStyle(TWColor.ink3)
             } else {
                 HStack(alignment: .bottom, spacing: 10) {
@@ -1035,10 +1064,10 @@ struct BioPage: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("腰围")
-                        .font(.tw(11, .semibold))
+                        .font(TWFont.micro.weight(.semibold))
                         .foregroundStyle(TWColor.ink3)
                     Text(store.waistCM > 0 ? "\(Int(store.waistCM)) cm" : "--")
-                        .font(.tw(17, .bold))
+                        .font(TWFont.title.weight(.bold))
                         .foregroundStyle(TWColor.blue)
                 }
             }
@@ -1151,7 +1180,7 @@ struct BioPage: View {
 
                 if abs(diff) >= 0.3, let eta = store.weightGoalETA {
                     Text("照最近两周的速度，大约 \(eta.formatted(.dateTime.month().day())) 到目标")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -1171,7 +1200,7 @@ struct BioPage: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "scalemass.fill")
-                        .font(.tw(14, .bold))
+                        .font(TWFont.body.weight(.bold))
                     Text("记录身体数据")
                         .font(.tw(14.5, .bold))
                 }
@@ -1237,7 +1266,7 @@ struct BioPage: View {
                                              startPoint: .topLeading, endPoint: .bottomTrailing))
                         .frame(width: 44, height: 44)
                     Image(systemName: "photo.on.rectangle.angled")
-                        .font(.tw(17, .semibold))
+                        .font(TWFont.title.weight(.semibold))
                         .foregroundStyle(TWColor.purple)
                 }
                 VStack(alignment: .leading, spacing: 3) {
@@ -1247,13 +1276,13 @@ struct BioPage: View {
                     Text(store.progressPhotos.isEmpty
                          ? "拍第一张，以后并排比变化"
                          : "已存 \(store.progressPhotos.count) 张 · 最早 \(store.progressPhotos.last?.date ?? "")")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink3)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
-                    .font(.tw(11, .bold))
+                    .font(TWFont.micro.weight(.bold))
                     .foregroundStyle(TWColor.ink3)
             }
             .padding(14)
@@ -1322,7 +1351,7 @@ struct BioPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 7) {
                     Image(systemName: "ruler")
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWColor.mint)
                     Text("这段时间的变化")
                         .font(.tw(15, .bold))
@@ -1332,7 +1361,7 @@ struct BioPage: View {
                 }
 
                 Text("第一次 \(shortDay(first.id)) → 最近 \(shortDay(last.id))")
-                    .font(.tw(11, .regular))
+                    .font(TWFont.micro.weight(.regular))
                     .foregroundStyle(TWColor.ink3)
 
                 VStack(spacing: 9) {
@@ -1440,7 +1469,7 @@ struct BioPage: View {
                             .foregroundStyle(TWColor.ink3)
                             .contentTransition(.numericText())
                         Image(systemName: "slider.horizontal.3")
-                            .font(.tw(11, .bold))
+                            .font(TWFont.micro.weight(.bold))
                             .foregroundStyle(TWColor.blue)
                     }
                 }
@@ -1458,7 +1487,7 @@ struct BioPage: View {
                         .frame(height: 36)
                         .overlay {
                             Image(systemName: "drop.fill")
-                                .font(.tw(11, .semibold))
+                                .font(TWFont.micro.weight(.semibold))
                                 .foregroundStyle(i < store.waterCups ? .white : TWColor.ink3.opacity(0.6))
                         }
                 }
@@ -1470,7 +1499,7 @@ struct BioPage: View {
                     withAnimation(.snappy(duration: 0.18)) { store.addWater(-1) }
                 } label: {
                     Text("− 1 杯")
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWColor.ink2)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 11)
@@ -1487,7 +1516,7 @@ struct BioPage: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "square.and.pencil")
-                            .font(.tw(12, .bold))
+                            .font(TWFont.caption.weight(.bold))
                         Text("自定义")
                             .font(.tw(13, .bold))
                     }
@@ -1506,7 +1535,7 @@ struct BioPage: View {
                     withAnimation(.snappy(duration: 0.18)) { store.addWater() }
                 } label: {
                     Text("+ 1 杯（\(store.cupSize)ml）")
-                        .font(.tw(14, .bold))
+                        .font(TWFont.body.weight(.bold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 11)
@@ -1569,14 +1598,14 @@ struct BioPage: View {
                         .foregroundStyle(TWColor.ink)
                         .contentTransition(.numericText())
                     Text("bpm")
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWColor.ink3)
 
                     Spacer()
 
                     VStack(alignment: .trailing, spacing: 3) {
                         Text("HRV")
-                            .font(.tw(11, .semibold))
+                            .font(TWFont.micro.weight(.semibold))
                             .foregroundStyle(TWColor.ink3)
                         Text(store.measuredHRV > 0 ? "\(store.measuredHRV) ms" : "--")
                             .font(.tw(18, .bold))
@@ -1586,7 +1615,7 @@ struct BioPage: View {
 
                 if let at = store.measuredAt {
                     Text("最近一次：" + timeText(at))
-                        .font(.tw(12))
+                        .font(TWFont.caption)
                         .foregroundStyle(TWColor.ink3)
                 }
             } else {
@@ -1618,7 +1647,7 @@ struct BioPage: View {
                 } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "waveform.path.ecg")
-                            .font(.tw(14, .bold))
+                            .font(TWFont.body.weight(.bold))
                         Text("指尖测 30 秒")
                             .font(.tw(14.5, .bold))
                     }
@@ -1639,7 +1668,7 @@ struct BioPage: View {
                     showManual = true
                 } label: {
                     Text("手动")
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWColor.ink2)
                         .frame(width: 74)
                         .padding(.vertical, 13)
@@ -1727,7 +1756,7 @@ struct BioPage: View {
                         .font(.tw(11.5, .semibold))
                         .foregroundStyle(TWColor.ink3)
                     Image(systemName: "chevron.right")
-                        .font(.tw(11, .bold))
+                        .font(TWFont.micro.weight(.bold))
                         .foregroundStyle(TWColor.ink3)
                 }
 
@@ -1738,7 +1767,7 @@ struct BioPage: View {
                 }
 
                 Text("10 个徽章，做到就亮。全部按本机真实记录算，不写死。")
-                    .font(.tw(11))
+                    .font(TWFont.micro)
                     .foregroundStyle(TWColor.ink3)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1833,10 +1862,10 @@ struct BioPage: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.ink)
                 Text(detail)
-                    .font(.tw(11))
+                    .font(TWFont.micro)
                     .foregroundStyle(TWColor.ink3)
                     .lineLimit(1)
             }
@@ -1844,7 +1873,7 @@ struct BioPage: View {
             Spacer(minLength: 4)
 
             Text(state)
-                .font(.tw(11, .semibold))
+                .font(TWFont.micro.weight(.semibold))
                 .foregroundStyle(tint)
         }
     }
@@ -1933,6 +1962,29 @@ struct ManualHeartSheet: View {
             }
         }
         .ignoresSafeArea(edges: .bottom)
+    }
+}
+
+/// 真实数据迷你柱：没有记录的日子留一条很淡的底，避免卡片看起来是空的
+struct TWSparkBars: View {
+    let values: [Double]
+    let tint: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            let maxValue = max(values.max() ?? 0, 1)
+            let gap: CGFloat = 3
+            let barWidth = max(2, (geo.size.width - gap * CGFloat(max(0, values.count - 1))) / CGFloat(max(1, values.count)))
+            HStack(alignment: .bottom, spacing: gap) {
+                ForEach(values.indices, id: \.self) { i in
+                    Capsule(style: .continuous)
+                        .fill(tint.opacity(values[i] > 0 ? 0.82 : 0.16))
+                        .frame(width: barWidth,
+                               height: max(2, geo.size.height * CGFloat(values[i] / maxValue)))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        }
     }
 }
 

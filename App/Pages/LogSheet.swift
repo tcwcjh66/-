@@ -15,7 +15,7 @@ struct LogSheet: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("诊断日志")
-                            .font(.tw(22, .heavy))
+                            .font(TWFont.headline.weight(.heavy))
                             .foregroundStyle(TWColor.ink)
                         Text("最近 \(TWLog.recent.count) 条 · 只存在本机")
                             .font(.tw(11.5))
@@ -26,7 +26,7 @@ struct LogSheet: View {
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.tw(12, .bold))
+                            .font(TWFont.caption.weight(.bold))
                             .foregroundStyle(TWColor.ink2)
                             .frame(width: 32, height: 32)
                             .background { Circle().fill(TWColor.glass(0.6)) }
@@ -59,7 +59,7 @@ struct LogSheet: View {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
                     } label: {
                         Text(copied ? "已复制" : "复制全部")
-                            .font(.tw(14, .bold))
+                            .font(TWFont.body.weight(.bold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
@@ -77,7 +77,7 @@ struct LogSheet: View {
                         UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
                     } label: {
                         Text("清空")
-                            .font(.tw(14, .bold))
+                            .font(TWFont.body.weight(.bold))
                             .foregroundStyle(TWColor.coral)
                             .padding(.horizontal, 18)
                             .padding(.vertical, 12)

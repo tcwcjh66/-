@@ -24,5 +24,32 @@ final class MoveDetailUITests: XCTestCase {
                       "动作库页没有打开")
         XCTAssertTrue(app.staticTexts["今天练什么"].waitForExistence(timeout: 10),
                       "动作库缺少今日推荐")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "200 个动作")).firstMatch.exists,
+                      "动作库没有显示 200 条")
+    }
+
+    func testNewMoveHasDedicatedImage() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-twSkipOnboarding", "-twMoveCode", "mv_89"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["宽距杠铃卧推"].waitForExistence(timeout: 25),
+                      "新动作详情没有打开")
+        XCTAssertFalse(app.staticTexts["示意"].exists,
+                       "新动作仍被标成近似示意")
+    }
+
+    func testLibrarySearchAndFilter() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-twSkipOnboarding", "-twTab", "lib"]
+        app.launch()
+
+        let field = app.textFields["libSearchField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 20), "找不到动作库搜索框")
+        field.tap()
+        field.typeText("卧推")
+        XCTAssertTrue(app.staticTexts["杠铃平板卧推"].waitForExistence(timeout: 5),
+                      "搜索卧推后没有结果")
+        XCTAssertFalse(app.staticTexts["深蹲"].exists, "搜索没有过滤掉不相关动作")
     }
 }

@@ -33,14 +33,14 @@ struct PRSheet: View {
 
                 if let c = current {
                     Text("当前：\(c)")
-                        .font(.tw(12, .semibold))
+                        .font(TWFont.caption.weight(.semibold))
                         .foregroundStyle(TWColor.amber)
                 }
 
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("重量")
-                            .font(.tw(12, .semibold))
+                            .font(TWFont.caption.weight(.semibold))
                             .foregroundStyle(TWColor.ink3)
                         HStack(spacing: 6) {
                             TextField("如 70", text: $weight)
@@ -55,14 +55,14 @@ struct PRSheet: View {
                                         .fill(TWColor.glass(0.62))
                                 }
                             Text("kg")
-                                .font(.tw(12, .bold))
+                                .font(TWFont.caption.weight(.bold))
                                 .foregroundStyle(TWColor.ink3)
                         }
                     }
 
                     VStack(alignment: .leading, spacing: 5) {
                         Text("次数")
-                            .font(.tw(12, .semibold))
+                            .font(TWFont.caption.weight(.semibold))
                             .foregroundStyle(TWColor.ink3)
                         HStack(spacing: 6) {
                             TextField("如 5", text: $reps)
@@ -77,7 +77,7 @@ struct PRSheet: View {
                                         .fill(TWColor.glass(0.62))
                                 }
                             Text("次")
-                                .font(.tw(12, .bold))
+                                .font(TWFont.caption.weight(.bold))
                                 .foregroundStyle(TWColor.ink3)
                         }
                     }
@@ -85,7 +85,7 @@ struct PRSheet: View {
                 .padding(.horizontal, 20)
 
                 Text("重量可以留空，表示自重动作。次数必填，比如引体向上填 8 就是「自重 × 8」。")
-                    .font(.tw(11))
+                    .font(TWFont.micro)
                     .foregroundStyle(TWColor.ink3)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 20)

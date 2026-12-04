@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 第二批动作：以现有动作的握距/站距/节奏/单侧变化为主，
-/// 复用最接近的图示并在详情页标注「近似示意」，保证 200 条都有图可看。
+/// 每条都配独立实拍双帧，不再复用前 88 条的旧图。
 let extraMoves: [MoveItem] = [
     MoveItem(name: "宽距杠铃卧推", group: "胸", equipment: "杠铃", cue: "握距约肩宽 1.5 倍，杠触下胸，肘保持 60°", pr: "—", error: "握太宽压肩；肘完全外展", alt: "杠铃平板卧推", level: "中级"),
     MoveItem(name: "窄距哑铃卧推", group: "胸", equipment: "哑铃", cue: "双铃内侧相贴，肘贴身体下放", pr: "—", error: "双铃相撞卸力；肘外张", alt: "窄距卧推", level: "中级"),

@@ -176,10 +176,10 @@ struct TodayPage: View {
     private func saveBanner(_ text: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.tw(11, .bold))
+                .font(TWFont.micro.weight(.bold))
                 .foregroundStyle(TWColor.amber)
             Text(text)
-                .font(.tw(11))
+                .font(TWFont.micro)
                 .foregroundStyle(TWColor.ink2)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -205,12 +205,12 @@ struct TodayPage: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "externaldrive.badge.exclamationmark")
-                        .font(.tw(11, .bold))
+                        .font(TWFont.micro.weight(.bold))
                         .foregroundStyle(TWColor.amber)
                     Text(store.backupDays == nil
                          ? "还没导出过备份 · 点这里存一份"
                          : "上次备份 \(store.backupDays ?? 0) 天前 · 点这里再存一份")
-                        .font(.tw(11))
+                        .font(TWFont.micro)
                         .foregroundStyle(TWColor.ink2)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
@@ -270,7 +270,7 @@ struct TodayPage: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "play.circle.fill")
-                        .font(.tw(14, .bold))
+                        .font(TWFont.body.weight(.bold))
                     Text("去训练")
                         .font(.tw(13.5, .bold))
                 }
@@ -302,7 +302,7 @@ struct TodayPage: View {
                     .font(.tw(13, .semibold))
                     .foregroundStyle(TWColor.ink)
                 Text(detail)
-                    .font(.tw(11))
+                    .font(TWFont.micro)
                     .foregroundStyle(TWColor.ink3)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -463,7 +463,7 @@ struct TodayPage: View {
             Spacer(minLength: 2)
             HStack(alignment: .firstTextBaseline, spacing: 1) {
                 Text(value)
-                    .font(.tw(14, .heavy))
+                    .font(TWFont.body.weight(.heavy))
                     .foregroundStyle(TWColor.ink)
                     .monospacedDigit()
                 Text(unit)
@@ -587,14 +587,14 @@ struct TodayPage: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.tw(12, .bold))
+                    .font(TWFont.caption.weight(.bold))
                     .foregroundStyle(tint)
                 Text(title)
-                    .font(.tw(12, .semibold))
+                    .font(TWFont.caption.weight(.semibold))
                     .foregroundStyle(TWColor.ink3)
             }
             Text(value)
-                .font(.tw(22, .heavy))
+                .font(TWFont.headline.weight(.heavy))
                 .foregroundStyle(TWColor.ink)
                 .contentTransition(.numericText())
         }
@@ -645,7 +645,7 @@ struct TodayPage: View {
                                 MoveFigure(name: pick.move.name, size: 28)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(pick.move.name)
-                                        .font(.tw(11, .bold))
+                                        .font(TWFont.micro.weight(.bold))
                                         .foregroundStyle(TWColor.ink)
                                         .lineLimit(1)
                                     Text(pick.reason)
@@ -693,12 +693,12 @@ struct TodayPage: View {
                         .fill(TWColor.purple)
                         .frame(width: 7, height: 7)
                     Text("正在练：\(store.sessionMoves.first ?? "")\(store.sessionMoves.count > 1 ? " 等" : "")")
-                        .font(.tw(14, .semibold))
+                        .font(TWFont.body.weight(.semibold))
                         .foregroundStyle(TWColor.ink)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                     Text("已 \(store.sessionSets) 组")
-                        .font(.tw(12, .bold))
+                        .font(TWFont.caption.weight(.bold))
                         .foregroundStyle(TWColor.purple)
                 }
             } else if let hint = store.nextDayHint {
@@ -707,7 +707,7 @@ struct TodayPage: View {
                         .font(.tw(20, .heavy))
                         .foregroundStyle(TWColor.ink)
                     Text(hint.plan)
-                        .font(.tw(12, .medium))
+                        .font(TWFont.caption.weight(.medium))
                         .foregroundStyle(TWColor.ink3)
                     Spacer(minLength: 0)
                     if let last = store.sessions.first {
@@ -805,7 +805,7 @@ struct TodayPage: View {
                 }
                 if c.trained {
                     Image(systemName: "checkmark")
-                        .font(.tw(11, .bold))
+                        .font(TWFont.micro.weight(.bold))
                         .foregroundStyle(.white)
                 } else {
                     Text("\(c.day)")
@@ -833,7 +833,7 @@ struct TodayPage: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("饮水")
-                    .font(.tw(11, .semibold))
+                    .font(TWFont.micro.weight(.semibold))
                     .foregroundStyle(TWColor.ink3)
                 Text("\(store.waterML) ml / \(store.waterTargetML) ml")
                     .font(.tw(13.5, .bold))
@@ -900,7 +900,7 @@ struct TodayPage: View {
         let tip = todayTip
         return HStack(alignment: .top, spacing: 10) {
             Image(systemName: tip.2)
-                .font(.tw(14, .semibold))
+                .font(TWFont.body.weight(.semibold))
                 .foregroundStyle(tip.3)
                 .frame(width: 30, height: 30)
                 .background {
@@ -924,7 +924,7 @@ struct TodayPage: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("今天感觉怎么样")
-                    .font(.tw(14, .semibold))
+                    .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.ink2)
                 Spacer()
                 Text(moodLabel)
@@ -997,7 +997,7 @@ struct MoodChip: View {
                 Text(option.emoji)
                     .font(.tw(23))
                 Text(option.name)
-                    .font(.tw(11, .medium))
+                    .font(TWFont.micro.weight(.medium))
                     .foregroundStyle(labelColor)
             }
             .frame(maxWidth: .infinity)
@@ -1044,7 +1044,7 @@ struct RingInfoSheet: View {
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.tw(12, .bold))
+                            .font(TWFont.caption.weight(.bold))
                             .foregroundStyle(TWColor.ink2)
                             .frame(width: 32, height: 32)
                             .background { Circle().fill(TWColor.glass(0.55)) }
@@ -1093,12 +1093,12 @@ struct RingInfoSheet: View {
                         .font(.tw(13.5, .bold))
                         .foregroundStyle(TWColor.ink)
                     Text(value)
-                        .font(.tw(12))
+                        .font(TWFont.caption)
                         .foregroundStyle(TWColor.ink2)
                         .monospacedDigit()
                 }
                 Text(detail)
-                    .font(.tw(11))
+                    .font(TWFont.micro)
                     .foregroundStyle(TWColor.ink3)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)

@@ -43,7 +43,7 @@ struct SystemStatusSheet: View {
                         Spacer()
                         Button { dismiss() } label: {
                             Image(systemName: "xmark")
-                                .font(.tw(12, .bold))
+                                .font(TWFont.caption.weight(.bold))
                                 .foregroundStyle(TWColor.ink2)
                                 .frame(width: 32, height: 32)
                                 .background { Circle().fill(TWColor.glass(0.6)) }
@@ -59,11 +59,11 @@ struct SystemStatusSheet: View {
                             ForEach(caps) { c in
                                 HStack(alignment: .top, spacing: 8) {
                                     Image(systemName: c.ok ? "checkmark.circle.fill" : "xmark.circle.fill")
-                                        .font(.tw(12, .bold))
+                                        .font(TWFont.caption.weight(.bold))
                                         .foregroundStyle(c.ok ? TWColor.mint : TWColor.coral)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(c.name)
-                                            .font(.tw(12, .semibold))
+                                            .font(TWFont.caption.weight(.semibold))
                                             .foregroundStyle(TWColor.ink)
                                         Text(c.detail)
                                             .font(.tw(10.5))
@@ -80,9 +80,9 @@ struct SystemStatusSheet: View {
                         } label: {
                             HStack(spacing: 5) {
                                 Image(systemName: "arrow.clockwise")
-                                    .font(.tw(11, .bold))
+                                    .font(TWFont.micro.weight(.bold))
                                 Text(checking ? "检查中…" : "重新检查一遍")
-                                    .font(.tw(12, .bold))
+                                    .font(TWFont.caption.weight(.bold))
                             }
                             .foregroundStyle(TWColor.mint)
                         }
@@ -102,9 +102,9 @@ struct SystemStatusSheet: View {
                         } label: {
                             HStack(spacing: 5) {
                                 Image(systemName: "doc.badge.arrow.up")
-                                    .font(.tw(11, .bold))
+                                    .font(TWFont.micro.weight(.bold))
                                 Text(exportURL == nil ? "生成一份备份" : "重新生成")
-                                    .font(.tw(12, .bold))
+                                    .font(TWFont.caption.weight(.bold))
                             }
                             .foregroundStyle(TWColor.blue)
                         }
@@ -114,9 +114,9 @@ struct SystemStatusSheet: View {
                             ShareLink(item: exportURL, subject: Text("Persist数据备份")) {
                                 HStack(spacing: 5) {
                                     Image(systemName: "square.and.arrow.up")
-                                        .font(.tw(11, .bold))
+                                        .font(TWFont.micro.weight(.bold))
                                     Text("存到「文件」App")
-                                        .font(.tw(12, .bold))
+                                        .font(TWFont.caption.weight(.bold))
                                 }
                                 .foregroundStyle(TWColor.mint)
                             }
@@ -147,7 +147,7 @@ struct SystemStatusSheet: View {
                                     cleanTip = n > 0 ? "已修好 \(n) 条" : "没有可修的"
                                 } label: {
                                     Text(cleanTip.isEmpty ? "一键修好能修的" : cleanTip)
-                                        .font(.tw(12, .bold))
+                                        .font(TWFont.caption.weight(.bold))
                                 }
                                 .foregroundStyle(TWColor.mint)
                             }
@@ -322,11 +322,11 @@ struct SystemStatusSheet: View {
     private func row(_ k: String, _ v: String, _ tint: Color) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Text(k)
-                .font(.tw(12))
+                .font(TWFont.caption)
                 .foregroundStyle(TWColor.ink3)
             Spacer(minLength: 8)
             Text(v)
-                .font(.tw(12, .semibold))
+                .font(TWFont.caption.weight(.semibold))
                 .foregroundStyle(tint)
                 .multilineTextAlignment(.trailing)
         }

@@ -51,7 +51,7 @@ struct TrainingHeatmap: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "square.grid.3x3.fill")
-                    .font(.tw(12, .semibold))
+                    .font(TWFont.caption.weight(.semibold))
                     .foregroundStyle(TWColor.purple)
                 Text("训练热力")
                     .font(.tw(15.5, .bold))
@@ -104,7 +104,7 @@ struct TrainingHeatmap: View {
                         Image(systemName: "play.fill")
                             .font(.tw(9, .bold))
                         Text("开始第一次训练")
-                            .font(.tw(11, .bold))
+                            .font(TWFont.micro.weight(.bold))
                     }
                     .foregroundStyle(TWColor.purple)
                     .padding(.horizontal, 11)

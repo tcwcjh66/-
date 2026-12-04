@@ -167,6 +167,7 @@ targets:
       - path: App/Data/FoodComposite.swift
       - path: App/Services/FoodLearn.swift
       - path: App/Data/MoveMedia.swift
+      - path: App/Data/MoveMediaPack.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tiancaiwei.app.tests
