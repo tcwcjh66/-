@@ -120,7 +120,10 @@ final class TWThemeManager: ObservableObject {
         let theme = TWTheme.find(id)
         guard theme.id != current.id else { return }
         pendingRestore = scrollOffset
-        withAnimation(.easeInOut(duration: 0.28)) {
+        let anim: Animation = UIAccessibility.isReduceMotionEnabled
+            ? .linear(duration: 0.18)
+            : .easeInOut(duration: 0.28)
+        withAnimation(anim) {
             current = theme
         }
         UserDefaults.standard.set(theme.id, forKey: Self.key)

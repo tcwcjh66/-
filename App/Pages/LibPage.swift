@@ -9,7 +9,7 @@ struct LibPage: View {
     @State private var query: String = ""
     @State private var queryDraft: String = ""
     @State private var gearFilter: String = "全部"
-    @State private var onlyRealMedia = false
+    @State private var onlyNewMedia = false
     @State private var searchWork: DispatchWorkItem?
     @AppStorage("tw.lib.recent") private var recentRaw = ""
     @State private var detail: MoveItem?
@@ -21,8 +21,14 @@ struct LibPage: View {
                                                     equipment: gearFilter,
                                                     query: query,
                                                     favorites: Set(store.favoriteMoves)))
-        guard onlyRealMedia else { return base }
-        return base.filter { MoveRepository.media(for: $0)?.approximate != true }
+        guard onlyNewMedia else { return base }
+        // 新增的 112 条是这次逐条配的独立实拍；旧 88 条也早已是实拍，
+        // 所以按“配图是否新增”筛，而不是按 approximate（现在已没有近似图）。
+        return base.filter { item in
+            guard let code = MoveRepository.media(for: item)?.code,
+                  let n = Int(code.dropFirst(3)) else { return true }
+            return n >= 89
+        }
     }
 
     private var recentSearches: [String] {
@@ -278,22 +284,22 @@ struct LibPage: View {
             }
             Menu {
                 Button {
-                    onlyRealMedia = false
+                    onlyNewMedia = false
                 } label: {
-                    Label("全部配图", systemImage: onlyRealMedia ? "circle" : "checkmark.circle.fill")
+                    Label("全部配图", systemImage: onlyNewMedia ? "circle" : "checkmark.circle.fill")
                 }
                 Button {
-                    onlyRealMedia = true
+                    onlyNewMedia = true
                 } label: {
-                    Label("仅实拍", systemImage: onlyRealMedia ? "checkmark.circle.fill" : "circle")
+                    Label("仅新增实拍", systemImage: onlyNewMedia ? "checkmark.circle.fill" : "circle")
                 }
             } label: {
-                Image(systemName: onlyRealMedia ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                Image(systemName: onlyNewMedia ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                     .font(.tw(16, .semibold))
-                    .foregroundStyle(onlyRealMedia ? TWColor.purple : TWColor.ink3)
+                    .foregroundStyle(onlyNewMedia ? TWColor.purple : TWColor.ink3)
                     .frame(width: 28, height: 28)
             }
-            .accessibilityLabel(onlyRealMedia ? "当前仅显示实拍配图" : "筛选配图类型")
+            .accessibilityLabel(onlyNewMedia ? "当前仅显示新增实拍配图" : "筛选配图范围")
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 12)
