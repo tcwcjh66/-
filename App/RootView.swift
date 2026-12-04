@@ -5,6 +5,7 @@ import Combine
 struct RootView: View {
     @EnvironmentObject var store: TWStore
     @StateObject private var restClock = TWRestClock.shared
+    @StateObject private var theme = TWThemeManager.shared
     @State private var tab: TWTab = .today
     @AppStorage("tw.onboarded.v3") private var onboarded = false
     /// 手指在拖 / 惯性未停，逐帧动画据此暂停
@@ -22,7 +23,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if onboarded || skipsOnboarding {
-                content
+                content.id(theme.current.id)
             } else {
                 OnboardingView {
                     withAnimation(.easeInOut(duration: 0.35)) { onboarded = true }
@@ -32,6 +33,10 @@ struct RootView: View {
         // 组件格子、长按图标、系统深链都从这里进来
         .onReceive(NotificationCenter.default.publisher(for: .twShortcut)) { note in
             go(to: (note.object as? String) ?? "")
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .twRestFinished)) { _ in
+            TWNotify.playRestAlert()
+            TWRestLive.endAll()
         }
         .overlay {
             if store.lockEnabled && locked { lockScreen }
@@ -203,7 +208,14 @@ struct RootView: View {
     private var compactRestBar: some View {
         HStack(spacing: 10) {
             Button {
-                NotificationCenter.default.post(name: .twRestScroll, object: nil)
+                if tab == .flow {
+                    NotificationCenter.default.post(name: .twRestScroll, object: nil)
+                } else {
+                    withAnimation(.snappy(duration: 0.26)) { tab = .flow }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        NotificationCenter.default.post(name: .twRestScroll, object: nil)
+                    }
+                }
             } label: {
                 HStack(spacing: 9) {
                     Image(systemName: "timer")
@@ -231,7 +243,13 @@ struct RootView: View {
 
             Button {
                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-                NotificationCenter.default.post(name: .twRestSkip, object: nil)
+                if tab == .flow {
+                    NotificationCenter.default.post(name: .twRestSkip, object: nil)
+                } else {
+                    restClock.stop()
+                    TWNotify.cancelRest()
+                    TWRestLive.endAll()
+                }
             } label: {
                 Text("跳过")
                     .font(.tw(11, .bold))
@@ -275,7 +293,7 @@ struct RootView: View {
                         }
                     }
                     .padding(.horizontal, 18)
-                    .padding(.top, 58)
+                    .padding(.top, 34)
                     .padding(.bottom, 116)
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -294,7 +312,7 @@ struct RootView: View {
                 .ignoresSafeArea(edges: .bottom)
 
             VStack(spacing: 8) {
-                if tab == .flow && restClock.active {
+                if restClock.active {
                     compactRestBar
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -529,7 +547,7 @@ extension RootView {
         .padding(.vertical, 10)
         .background { Capsule().fill(.black.opacity(0.68)) }
         .padding(.horizontal, 20)
-        .padding(.bottom, 88)
+        .padding(.bottom, restClock.active ? 170 : 116)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }
@@ -558,8 +576,9 @@ struct GlassTabBar: View {
                     }
                 } label: {
                     VStack(spacing: 2) {
-                        Text(t.emoji)
-                            .font(.tw(21))
+                        Image(systemName: t.symbol)
+                            .font(.tw(19, .semibold))
+                            .symbolVariant(t == selected ? .fill : .none)
                             .frame(height: 22)
                             .scaleEffect(t == selected ? 1.06 : 1.0)
                             .animation(TWMotion.panel, value: selected)

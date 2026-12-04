@@ -18,6 +18,7 @@ struct TianCaiWeiApp: App {
     }
 
     @StateObject private var store = TWStore.shared
+    @StateObject private var theme = TWThemeManager.shared
     @Environment(\.scenePhase) private var scenePhase
     /// 前台每 5 分钟把当下数值写进今天这一格，这样没训练的日子图里也有点
     private let ticker = Timer.publish(every: 300, on: .main, in: .common).autoconnect()
@@ -27,7 +28,7 @@ struct TianCaiWeiApp: App {
             RootView()
                 .environmentObject(store)
                 .environmentObject(store.live)
-                .tint(TWColor.purple)
+                .tint(theme.current.brand)
                 .onAppear {
                     PhoneLink.shared.store = store
                     PhoneLink.shared.pushToWatch()

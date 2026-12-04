@@ -15,6 +15,8 @@ struct TodayPage: View {
     @AppStorage("tw.home.hideWeek") private var hideWeek = false
     @AppStorage("tw.home.hideTrend") private var hideTrend = false
     @AppStorage("tw.home.hideTip") private var hideTip = false
+    /// 备份提醒点叉后静默 7 天，不要每次打开都顶在首屏
+    @AppStorage("tw.backupSnooze") private var backupSnooze = 0.0
     var onOpenFlow: () -> Void = {}
     var onOpenMove: (String) -> Void = { _ in }
 
@@ -37,7 +39,7 @@ struct TodayPage: View {
                 saveBanner(issue)
                     .padding(.bottom, 10)
             }
-            if store.backupStale {
+            if store.backupStale, Date().timeIntervalSince1970 >= backupSnooze {
                 backupBanner
                     .padding(.bottom, 10)
             }
@@ -196,29 +198,44 @@ struct TodayPage: View {
 
     /// 备份提醒：超过两周没导出就挂一条，侧载重装前心里有数
     private var backupBanner: some View {
-        Button {
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-            showSettings = true
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "externaldrive.badge.exclamationmark")
-                    .font(.tw(11, .bold))
-                    .foregroundStyle(TWColor.amber)
-                Text(store.backupDays == nil
-                     ? "还没导出过备份 · 点这里存一份"
-                     : "上次备份 \(store.backupDays ?? 0) 天前 · 点这里再存一份")
-                    .font(.tw(11))
-                    .foregroundStyle(TWColor.ink2)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
+        HStack(spacing: 6) {
+            Button {
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                showSettings = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "externaldrive.badge.exclamationmark")
+                        .font(.tw(11, .bold))
+                        .foregroundStyle(TWColor.amber)
+                    Text(store.backupDays == nil
+                         ? "还没导出过备份 · 点这里存一份"
+                         : "上次备份 \(store.backupDays ?? 0) 天前 · 点这里再存一份")
+                        .font(.tw(11))
+                        .foregroundStyle(TWColor.ink2)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.tw(9, .bold))
+                        .foregroundStyle(TWColor.ink3)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.twQuiet)
+
+            Button {
+                backupSnooze = Date().timeIntervalSince1970 + 7 * 86400
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            } label: {
+                Image(systemName: "xmark")
                     .font(.tw(9, .bold))
                     .foregroundStyle(TWColor.ink3)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .twGlass(radius: 14)
+            .buttonStyle(.twQuiet)
         }
-        .buttonStyle(.twQuiet)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .twGlass(radius: 14)
     }
 
     /// 今天一条数据都没有：新装第一天，或者刚清空过
@@ -227,7 +244,7 @@ struct TodayPage: View {
     }
 
     private var firstRunCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
                 Image(systemName: "sparkles")
                     .font(.tw(13, .semibold))
@@ -259,7 +276,7 @@ struct TodayPage: View {
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 11)
+                .padding(.vertical, 9)
                 .background {
                     RoundedRectangle(cornerRadius: 13, style: .continuous)
                         .fill(LinearGradient(colors: [TWColor.purple, TWColor.violet],
@@ -269,7 +286,7 @@ struct TodayPage: View {
             .buttonStyle(.twQuiet)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
+        .padding(14)
         .twGlass()
     }
 

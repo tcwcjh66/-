@@ -1530,7 +1530,13 @@ struct BioPage: View {
     private var heatmapCard: some View {
         TrainingHeatmap(values: trainingHeat,
                         weeks: trainingHeat.isEmpty ? 8 : 18,
-                        cell: trainingHeat.isEmpty ? 16 : 12)
+                        cell: trainingHeat.isEmpty ? 18 : 12,
+                        emptyAction: heatmapEmptyAction)
+    }
+
+    private var heatmapEmptyAction: (() -> Void)? {
+        guard trainingHeat.isEmpty else { return nil }
+        return { NotificationCenter.default.post(name: .twShortcut, object: "train") }
     }
 
     /// 每次训练的总吨位，没记吨位的老记录按组数折算一下，不然整格是空的
@@ -1964,7 +1970,7 @@ struct PageHeader: View {
             VStack(alignment: .leading, spacing: 3) {
                 if !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(.tw(11, .semibold))
+                        .font(TWFont.micro.weight(.semibold))
                         .tracking(1.0)
                         .foregroundStyle(TWColor.ink3)
                 }

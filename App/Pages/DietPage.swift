@@ -488,8 +488,6 @@ struct DietPage: View {
     private var carbNeed: Double { max(1, store.dietTarget * 0.45 / 4) }
     private var fatNeed: Double { max(1, store.dietTarget * 0.30 / 9) }
 
-    private var proteinLeft: Double { max(0, proteinTarget - store.protein) }
-
     private var proteinTarget: Double { max(store.proteinGoal, proteinNeed) }
 
     // MARK: - 缺口补什么
@@ -625,83 +623,6 @@ struct DietPage: View {
                 .disabled(copiedYesterday)
             }
         }
-    }
-
-    private var fixCard: some View {
-        let suggests = fixPicks
-        let pGap = max(0, store.proteinGoal - store.protein)
-        let kGap = max(0, store.dietTarget - store.dietKcal)
-        return VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 7) {
-                Image(systemName: "fork.knife.circle")
-                    .font(.tw(14, .semibold))
-                    .foregroundStyle(TWColor.amber)
-                Text("缺口补什么")
-                    .font(.tw(15, .bold))
-                    .foregroundStyle(TWColor.ink)
-                Spacer()
-                GlassPill(text: pGap > 8 ? "差 \(Int(pGap))g 蛋白" : (kGap > 200 ? "差 \(Int(kGap)) kcal" : "差不多够了"),
-                          tint: pGap > 8 ? TWColor.coral : TWColor.mint)
-            }
-
-            if suggests.isEmpty {
-                Text("今天蛋白和热量都到位了，不用再加。")
-                    .font(.tw(12.5))
-                    .foregroundStyle(TWColor.ink3)
-            } else {
-                ForEach(suggests) { pick in
-                    HStack(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(pick.food.name)
-                                .font(.tw(13.5, .semibold))
-                                .foregroundStyle(TWColor.ink)
-                                .lineLimit(1)
-                            Text("\(Int(pick.grams))g · 蛋白 +\(one(pick.proteinG))g · \(Int(pick.kcalTotal)) kcal")
-                                .font(.tw(10.5, .regular))
-                                .foregroundStyle(TWColor.ink3)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                        Button {
-                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            store.addMeal(MealEntry(
-                                name: pick.food.name,
-                                grams: pick.grams,
-                                kcal: pick.kcalTotal,
-                                protein: pick.proteinG,
-                                carb: pick.carbG,
-                                fat: pick.fatG,
-                                veg: 0,
-                                slot: autoSlot,
-                                time: Date()
-                            ))
-                        } label: {
-                            HStack(spacing: 3) {
-                                Image(systemName: "plus")
-                                    .font(.tw(9, .bold))
-                                Text("加")
-                                    .font(.tw(11, .bold))
-                            }
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background {
-                                Capsule().fill(LinearGradient(colors: [TWColor.amber, TWColor.coral],
-                                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                            }
-                        }
-                        .buttonStyle(.twQuiet)
-                    }
-                    .padding(.vertical, 2)
-                }
-
-                Text("按蛋白密度排的三样，都不是今天已经吃过的。")
-                    .font(.tw(10, .regular))
-                    .foregroundStyle(TWColor.ink3.opacity(0.85))
-            }
-        }
-        .padding(16)
-        .twGlass()
     }
 
     private func one(_ v: Double) -> String {

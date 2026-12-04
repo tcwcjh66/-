@@ -7,6 +7,7 @@ struct TrainingHeatmap: View {
     var values: [String: Double]
     var weeks: Int = 18
     var cell: CGFloat = 12
+    var emptyAction: (() -> Void)? = nil
 
     private var maxV: Double {
         max(values.values.max() ?? 1, 1)
@@ -92,6 +93,25 @@ struct TrainingHeatmap: View {
                         .font(.tw(10))
                         .foregroundStyle(TWColor.ink3)
                 }
+            }
+
+            if values.isEmpty, let emptyAction {
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    emptyAction()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "play.fill")
+                            .font(.tw(9, .bold))
+                        Text("开始第一次训练")
+                            .font(.tw(11, .bold))
+                    }
+                    .foregroundStyle(TWColor.purple)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 7)
+                    .background { Capsule().fill(TWColor.purple.opacity(0.12)) }
+                }
+                .buttonStyle(.twQuiet)
             }
         }
         .padding(15)

@@ -8,6 +8,16 @@ private func dyn(_ l: (Double, Double, Double), _ d: (Double, Double, Double)) -
     })
 }
 
+/// 六个字号档：新代码只从这里取，别再散写 10.5 / 13.5。
+enum TWFont {
+    static let micro   = Font.tw(11)
+    static let caption = Font.tw(12)
+    static let body    = Font.tw(14)
+    static let title   = Font.tw(17)
+    static let headline = Font.tw(22)
+    static let display = Font.tw(28)
+}
+
 extension Font {
     /// 跟着系统字号缩放的自定义字体。
     /// 直接写 .system(size:) 不会响应「设置 → 显示与亮度 → 文字大小」，
@@ -25,8 +35,9 @@ enum TWColor {
     static let ink2   = dyn((0.427, 0.416, 0.471), (0.769, 0.753, 0.824))
     static let ink3   = dyn((0.647, 0.631, 0.686), (0.573, 0.557, 0.635))
 
-    static let purple = Color(red: 0.545, green: 0.361, blue: 0.965)
-    static let violet = Color(red: 0.655, green: 0.545, blue: 0.980)
+    /// 品牌色跟着「界面主题」走；粉、珊瑚、蓝、琥珀、薄荷是语义色，不随主题变。
+    static var purple: Color { TWThemeManager.shared.current.brand }
+    static var violet: Color { TWThemeManager.shared.current.brand2 }
     static let pink   = Color(red: 0.957, green: 0.447, blue: 0.714)
     static let coral  = Color(red: 0.984, green: 0.443, blue: 0.522)
     static let mint   = Color(red: 0.204, green: 0.827, blue: 0.600)
@@ -69,82 +80,39 @@ struct AuroraBG: View {
     /// 减弱动态效果时不挪背景
     @Environment(\.accessibilityReduceMotion) private var reduce
     @ObservedObject private var parallax = TWParallax.shared
+    @ObservedObject private var theme = TWThemeManager.shared
 
     private var tilt: CGPoint { reduce ? .zero : parallax.tilt }
 
     var body: some View {
+        let t = theme.current
+        let bg = scheme == .dark ? t.darkBG : t.lightBG
         ZStack {
-            if scheme == .dark {
-                LinearGradient(
-                    stops: [
-                        .init(color: Color(red: 0.070, green: 0.063, blue: 0.098), location: 0.0),
-                        .init(color: Color(red: 0.086, green: 0.071, blue: 0.114), location: 0.5),
-                        .init(color: Color(red: 0.055, green: 0.075, blue: 0.086), location: 1.0)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+            LinearGradient(
+                colors: bg.map { Color(uiColor: $0) },
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
 
-                RadialGradient(
-                    colors: [Color(red: 0.243, green: 0.169, blue: 0.451).opacity(0.85), .clear],
-                    center: UnitPoint(x: 0.16, y: 0.10),
-                    startRadius: 0, endRadius: 340
-                )
+            RadialGradient(
+                colors: [t.brand.opacity(scheme == .dark ? 0.56 : 0.38), .clear],
+                center: UnitPoint(x: 0.16, y: 0.10),
+                startRadius: 0, endRadius: 340
+            )
 
-                RadialGradient(
-                    colors: [Color(red: 0.361, green: 0.145, blue: 0.263).opacity(0.70), .clear],
-                    center: UnitPoint(x: 0.86, y: 0.16),
-                    startRadius: 0, endRadius: 320
-                )
+            RadialGradient(
+                colors: [t.accent.opacity(scheme == .dark ? 0.42 : 0.28), .clear],
+                center: UnitPoint(x: 0.86, y: 0.16),
+                startRadius: 0, endRadius: 320
+            )
 
-                RadialGradient(
-                    colors: [Color(red: 0.078, green: 0.243, blue: 0.216).opacity(0.62), .clear],
-                    center: UnitPoint(x: 0.74, y: 0.86),
-                    startRadius: 0, endRadius: 340
-                )
-
-                RadialGradient(
-                    colors: [Color(red: 0.290, green: 0.204, blue: 0.078).opacity(0.52), .clear],
-                    center: UnitPoint(x: 0.26, y: 0.80),
-                    startRadius: 0, endRadius: 360
-                )
-            } else {
-                LinearGradient(
-                    stops: [
-                        .init(color: Color(red: 0.957, green: 0.945, blue: 0.984), location: 0.0),
-                        .init(color: Color(red: 0.984, green: 0.945, blue: 0.965), location: 0.5),
-                        .init(color: Color(red: 0.933, green: 0.976, blue: 0.957), location: 1.0)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-
-                RadialGradient(
-                    colors: [Color(red: 0.906, green: 0.863, blue: 0.984).opacity(0.95), .clear],
-                    center: UnitPoint(x: 0.16, y: 0.10),
-                    startRadius: 0, endRadius: 340
-                )
-
-                RadialGradient(
-                    colors: [Color(red: 0.992, green: 0.890, blue: 0.937).opacity(0.95), .clear],
-                    center: UnitPoint(x: 0.86, y: 0.16),
-                    startRadius: 0, endRadius: 320
-                )
-
-                RadialGradient(
-                    colors: [Color(red: 0.875, green: 0.969, blue: 0.933).opacity(0.90), .clear],
-                    center: UnitPoint(x: 0.74, y: 0.86),
-                    startRadius: 0, endRadius: 340
-                )
-
-                RadialGradient(
-                    colors: [Color(red: 0.996, green: 0.953, blue: 0.886).opacity(0.92), .clear],
-                    center: UnitPoint(x: 0.26, y: 0.80),
-                    startRadius: 0, endRadius: 360
-                )
-            }
+            RadialGradient(
+                colors: [t.brand2.opacity(scheme == .dark ? 0.36 : 0.24), .clear],
+                center: UnitPoint(x: 0.74, y: 0.86),
+                startRadius: 0, endRadius: 340
+            )
         }
-        // 5 层渐变是静态的，栅格成一张位图，滚动时不再逐帧重画
+        // 渐变是静态的，栅格成一张位图，滚动时不再逐帧重画
         .drawingGroup()
         // 整张位图跟着手轻微偏移：远山近水有纵深，但一个像素的渐变都不用重算。
         // 放大 6% 是为了让偏移之后不露边。
@@ -175,22 +143,13 @@ struct TwGradientText: View {
     let text: String
     var size: CGFloat = 34
     @Environment(\.colorScheme) private var scheme
+    @ObservedObject private var theme = TWThemeManager.shared
 
     private var colors: [Color] {
         if scheme == .dark {
-            return [
-                Color(red: 0.812, green: 0.769, blue: 0.965),
-                Color(red: 0.741, green: 0.588, blue: 0.996),
-                Color(red: 0.976, green: 0.560, blue: 0.808),
-                Color(red: 0.996, green: 0.694, blue: 0.596)
-            ]
+            return [theme.current.brand, theme.current.brand2, TWColor.pink]
         }
-        return [
-            Color(red: 0.231, green: 0.184, blue: 0.388),
-            Color(red: 0.486, green: 0.294, blue: 0.839),
-            Color(red: 0.851, green: 0.310, blue: 0.592),
-            Color(red: 0.937, green: 0.498, blue: 0.416)
-        ]
+        return [theme.current.brand, theme.current.brand2, TWColor.pink]
     }
 
     var body: some View {
@@ -199,5 +158,18 @@ struct TwGradientText: View {
             .foregroundStyle(
                 LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing)
             )
+    }
+}
+
+extension View {
+    /// 横向滚动末尾的渐隐：暗示还有内容，又不出现被硬切一半的白卡。
+    func twTrailingFade(_ fraction: CGFloat = 0.07) -> some View {
+        mask {
+            LinearGradient(stops: [
+                .init(color: .black, location: 0),
+                .init(color: .black, location: max(0, 1 - fraction)),
+                .init(color: .clear, location: 1)
+            ], startPoint: .leading, endPoint: .trailing)
+        }
     }
 }

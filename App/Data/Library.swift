@@ -31,9 +31,9 @@ struct PlanTemplate: Identifiable, Hashable, Codable {
     var days: [PlanDay]
 }
 
-// MARK: - 动作库（88 个）
+// MARK: - 动作库基础包（88 个）
 
-let allMoves: [MoveItem] = [
+let baseMoves: [MoveItem] = [
     // ========== 胸 13 ==========
     MoveItem(name: "杠铃平板卧推", group: "胸", equipment: "杠铃", cue: "肩胛后缩下沉，杠触下胸乳线，肘与躯干 45–60°", pr: "65kg × 8",
              error: "肘外展到 90°、耸肩；杠在胸口弹起； hips 离凳", alt: "哑铃卧推 / 器械推胸", level: "中级",

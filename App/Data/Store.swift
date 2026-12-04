@@ -31,11 +31,11 @@ enum TWTab: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .today: return "circle.dotted"
-        case .flow:  return "timer"
+        case .today: return "house"
+        case .flow:  return "dumbbell"
         case .diet:  return "fork.knife"
         case .bio:   return "heart"
-        case .lib:   return "figure.strengthtraining.traditional"
+        case .lib:   return "books.vertical"
         }
     }
 }

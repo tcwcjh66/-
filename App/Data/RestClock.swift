@@ -13,6 +13,10 @@ final class TWRestClock: ObservableObject {
     @Published private(set) var move = ""
     @Published private(set) var next = ""
 
+    private var timer: Timer?
+    /// 训练页离开后由这里接管倒计时，切到饮食/身体也不中断
+    private var detached = false
+
     private init() {}
 
     var clock: String {
@@ -25,6 +29,7 @@ final class TWRestClock: ObservableObject {
         self.move = move
         self.next = next
         active = true
+        startTimerIfNeeded()
     }
 
     func tick(remain: Int) {
@@ -33,12 +38,52 @@ final class TWRestClock: ObservableObject {
     }
 
     func stop() {
+        timer?.invalidate()
+        timer = nil
         guard active else { return }
         active = false
         remain = 0
         total = 0
         move = ""
         next = ""
+    }
+
+    /// 训练页出现：本地计时接管，避免双跳
+    func attach() {
+        detached = false
+        timer?.invalidate()
+        timer = nil
+    }
+
+    /// 训练页离开：全局计时接管
+    func detach() {
+        detached = true
+        startTimerIfNeeded()
+    }
+
+    private func startTimerIfNeeded() {
+        guard active, detached, timer == nil else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            self?.step()
+        }
+    }
+
+    private func step() {
+        guard active else {
+            timer?.invalidate()
+            timer = nil
+            return
+        }
+        if remain > 0 {
+            remain -= 1
+        }
+        if remain <= 0 {
+            let wasActive = active
+            stop()
+            if wasActive {
+                NotificationCenter.default.post(name: .twRestFinished, object: nil)
+            }
+        }
     }
 }
 
@@ -47,4 +92,6 @@ extension Notification.Name {
     static let twRestScroll = Notification.Name("tw.rest.scroll")
     /// 点迷你计时条右侧「跳过」：结束这次组间休息
     static let twRestSkip = Notification.Name("tw.rest.skip")
+    /// 离开训练页后倒计时归零；由根视图负责响铃和收掉实况
+    static let twRestFinished = Notification.Name("tw.rest.finished")
 }

@@ -178,8 +178,8 @@ struct FlowPage: View {
                                    total: planTotalSets, move: activeMove, kg: setWeight)
         }
         .onDisappear {
-            // 离开训练页时本地计时状态会销毁，底部迷你条也一起收掉，避免留下假倒计时
-            TWRestClock.shared.stop()
+            // 离开训练页后交给全局时钟继续走，切去饮食/身体也不会断
+            TWRestClock.shared.detach()
         }
         .onAppear {
             // Siri「换个动作」先记名字，页面出现时再接走
@@ -213,6 +213,16 @@ struct FlowPage: View {
             }
         }
         .onAppear {
+            TWRestClock.shared.attach()
+            // 从别的页回来：把全局时钟的剩余秒数接回本地 UI
+            if TWRestClock.shared.active {
+                remain = TWRestClock.shared.remain
+                total = TWRestClock.shared.total
+                running = true
+            } else if running {
+                running = false
+                remain = 0
+            }
             // 休息提醒要靠通知权限，第一次进来问一次，之后不再弹
             // 模拟器截图时用启动参数跳过，避免系统弹窗盖住整页
             if !ProcessInfo.processInfo.arguments.contains("-twSkipNotifyPrompt") {
@@ -495,13 +505,7 @@ struct FlowPage: View {
             }
             .padding(.vertical, 2)
         }
-        .mask {
-            LinearGradient(stops: [
-                .init(color: .black, location: 0),
-                .init(color: .black, location: 0.93),
-                .init(color: .clear, location: 1)
-            ], startPoint: .leading, endPoint: .trailing)
-        }
+        .twTrailingFade(0.07)
     }
 
     // MARK: - 训练日切换
@@ -532,6 +536,33 @@ struct FlowPage: View {
                                           : AnyShapeStyle(TWColor.glass(0.46)))
                             }
                             .lineLimit(1)
+                    }
+                    .buttonStyle(.twQuiet)
+                }
+
+                if let hint = store.nextDayHint,
+                   hint.plan == plan.name,
+                   hint.day != day.title,
+                   let idx = plan.days.firstIndex(where: { $0.title == hint.day }) {
+                    Button {
+                        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                        withAnimation(.snappy(duration: 0.2)) {
+                            store.setPlan(planIndex, day: idx)
+                            doneMoves.removeAll()
+                            skipped.removeAll()
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.turn.down.right")
+                                .font(.tw(9, .bold))
+                            Text("接着上次 · \(hint.day)")
+                                .font(.tw(11.5, .semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(TWColor.mint)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background { Capsule().fill(TWColor.mint.opacity(0.12)) }
                     }
                     .buttonStyle(.twQuiet)
                 }
@@ -1220,7 +1251,7 @@ struct FlowPage: View {
                                     .background {
                                         Circle().fill((isSkipped ? TWColor.mint : TWColor.ink3).opacity(0.09))
                                     }
-                                    .frame(width: 36, height: 36)
+                                    .frame(width: 44, height: 44)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.twQuiet)
@@ -1236,7 +1267,7 @@ struct FlowPage: View {
                                 .foregroundStyle(swapped[pair.element.name] == nil ? TWColor.ink3 : TWColor.mint)
                                 .frame(width: 26, height: 26)
                                 .background { Circle().fill(TWColor.ink3.opacity(0.09)) }
-                                .frame(width: 36, height: 36)
+                                .frame(width: 44, height: 44)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.twQuiet)

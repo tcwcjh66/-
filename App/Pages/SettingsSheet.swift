@@ -28,6 +28,8 @@ struct SettingsSheet: View {
     @AppStorage("tw.home.hideWeek") private var hideWeek = false
     @AppStorage("tw.home.hideTrend") private var hideTrend = false
     @AppStorage("tw.home.hideTip") private var hideTip = false
+    @StateObject private var themeMgr = TWThemeManager.shared
+    @State private var themeDraft = TWThemeManager.shared.current.id
 
     private var versionText: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.0"
@@ -66,6 +68,7 @@ struct SettingsSheet: View {
                     }
 
                     overviewCard
+                    themeCard
                     notifyCard
                     homeCard
                     healthCard
@@ -204,6 +207,97 @@ struct SettingsSheet: View {
 
             Text("只影响首页显示，数据一条都不会少。")
                 .font(.tw(11))
+                .foregroundStyle(TWColor.ink3)
+        }
+        .padding(16)
+        .twGlass()
+    }
+
+
+    private var themeCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Image(systemName: "paintpalette")
+                    .font(.tw(14, .semibold))
+                    .foregroundStyle(TWColor.purple)
+                Text("界面主题")
+                    .font(.tw(15, .bold))
+                    .foregroundStyle(TWColor.ink)
+                Spacer()
+                Text("\(TWTheme.all.count) 套")
+                    .font(.tw(11))
+                    .foregroundStyle(TWColor.ink3)
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 9),
+                                GridItem(.flexible(), spacing: 9)], spacing: 9) {
+                ForEach(TWTheme.all) { t in
+                    Button {
+                        withAnimation(.snappy(duration: 0.18)) { themeDraft = t.id }
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(spacing: 4) {
+                                ForEach(Array(t.swatches.enumerated()), id: \.offset) { _, c in
+                                    Circle().fill(c).frame(width: 9, height: 9)
+                                }
+                                Spacer(minLength: 0)
+                                if themeDraft == t.id {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.tw(11, .bold))
+                                        .foregroundStyle(t.brand)
+                                }
+                            }
+                            Text(t.name)
+                                .font(.tw(12.5, .bold))
+                                .foregroundStyle(TWColor.ink)
+                            Text(t.tagline)
+                                .font(.tw(9.5, .medium))
+                                .foregroundStyle(TWColor.ink3)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(themeDraft == t.id ? t.brand.opacity(0.12) : TWColor.glass(0.34))
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(themeDraft == t.id ? t.brand.opacity(0.55) : .clear, lineWidth: 1)
+                        }
+                    }
+                    .buttonStyle(.twQuiet)
+                }
+            }
+
+            if themeDraft != themeMgr.current.id {
+                Button {
+                    themeMgr.apply(themeDraft)
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { dismiss() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark")
+                            .font(.tw(11, .bold))
+                        Text("应用主题")
+                            .font(.tw(12.5, .bold))
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .background {
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(LinearGradient(colors: [TWColor.purple, TWColor.violet],
+                                                 startPoint: .leading, endPoint: .trailing))
+                    }
+                }
+                .buttonStyle(.twQuiet)
+            }
+
+            Text("只换品牌色和背景光晕；蛋白、碳水、心率这些语义色不变。")
+                .font(.tw(10))
                 .foregroundStyle(TWColor.ink3)
         }
         .padding(16)

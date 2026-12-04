@@ -10,12 +10,14 @@ struct MoveMedia: Hashable {
     let secondary: [String]
     /// 公开库里没有完全对应素材，当前是近似示意；UI 会标出来。
     var approximate: Bool = false
+    /// 复用同一张图时仍给每条动作一个稳定 ID，避免收藏/PR 串档。
+    var codeOverride: String? = nil
 
-    var code: String { String(startAsset.prefix(5)) }
+    var code: String { codeOverride ?? String(startAsset.prefix(5)) }
 }
 
 enum MoveMediaLibrary {
-    static let all: [String: MoveMedia] = [
+    static let base: [String: MoveMedia] = [
         "杠铃平板卧推": MoveMedia(startAsset: "mv_01_0", endAsset: "mv_01_1", primary: ["胸大肌"], secondary: ["三角肌", "肱三头肌"]),
         "上斜杠铃卧推": MoveMedia(startAsset: "mv_02_0", endAsset: "mv_02_1", primary: ["胸大肌"], secondary: ["三角肌", "肱三头肌"]),
         "哑铃上斜卧推": MoveMedia(startAsset: "mv_03_0", endAsset: "mv_03_1", primary: ["胸大肌"], secondary: ["三角肌", "肱三头肌"]),
@@ -105,6 +107,8 @@ enum MoveMediaLibrary {
         "负重侧屈": MoveMedia(startAsset: "mv_87_0", endAsset: "mv_87_1", primary: ["腹直肌"], secondary: []),
         "龙旗": MoveMedia(startAsset: "mv_88_0", endAsset: "mv_88_1", primary: ["腹直肌"], secondary: [], approximate: true),
     ]
+
+    static let all: [String: MoveMedia] = base.merging(extraMoveMedia) { _, new in new }
 
     static func media(for name: String) -> MoveMedia? { all[name] }
     static func hasMedia(_ name: String) -> Bool { all[name] != nil }
