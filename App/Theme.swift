@@ -110,25 +110,25 @@ struct AuroraBG: View {
             // 四角光晕：品牌色、强调色、第二品牌色、冷高光各守一角，
             // 比原来三团同位置的紫雾更有层次，石墨也不会再是一块灰。
             RadialGradient(
-                colors: [t.brand.opacity(scheme == .dark ? 0.64 : 0.46), .clear],
+                colors: [t.brand.opacity(scheme == .dark ? 0.64 : 0.38), .clear],
                 center: UnitPoint(x: 0.10, y: 0.08),
                 startRadius: 0, endRadius: 380
             )
 
             RadialGradient(
-                colors: [t.accent.opacity(scheme == .dark ? 0.50 : 0.34), .clear],
+                colors: [t.accent.opacity(scheme == .dark ? 0.50 : 0.30), .clear],
                 center: UnitPoint(x: 0.92, y: 0.13),
                 startRadius: 0, endRadius: 360
             )
 
             RadialGradient(
-                colors: [t.brand2.opacity(scheme == .dark ? 0.46 : 0.30), .clear],
+                colors: [t.brand2.opacity(scheme == .dark ? 0.46 : 0.26), .clear],
                 center: UnitPoint(x: 0.82, y: 0.92),
                 startRadius: 0, endRadius: 390
             )
 
             RadialGradient(
-                colors: [t.highlight.opacity(scheme == .dark ? 0.34 : 0.22), .clear],
+                colors: [t.highlight.opacity(scheme == .dark ? 0.34 : 0.18), .clear],
                 center: UnitPoint(x: 0.12, y: 0.78),
                 startRadius: 0, endRadius: 330
             )

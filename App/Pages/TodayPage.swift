@@ -315,8 +315,12 @@ struct TodayPage: View {
                 Text(dateText)
                     .font(.tw(13, .semibold))
                     .tracking(1.2)
-                    .foregroundStyle(TWColor.ink3)
+                    .foregroundStyle(TWColor.ink2)
+                    .shadow(color: .white.opacity(0.55), radius: 6, y: 1)
                 TwGradientText(text: "今天", size: 31)
+                    // 主题底色现在更有颜色，给渐变大标题留一圈很淡的纸白，
+                    // 石墨/日落这种高饱和角上也不会糊成一片
+                    .shadow(color: .white.opacity(0.42), radius: 9, y: 1)
             }
             Spacer()
             HStack(spacing: 8) {
