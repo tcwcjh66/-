@@ -105,7 +105,9 @@ struct LibPage: View {
                 todayPicksSection
             }
 
-            VStack(spacing: 10) {
+            // 200 条动作不能再用普通 VStack：会一次性渲染所有行和图片，
+            // 模拟器上能把动作库和详情 sheet 一起卡到 20 秒以上。
+            LazyVStack(spacing: 10) {
                 ForEach(filtered) { move in
                     moveRow(move)
                 }
