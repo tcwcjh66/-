@@ -161,13 +161,21 @@ struct TwGradientText: View {
 
 extension View {
     /// 横向滚动末尾的渐隐：暗示还有内容，又不出现被硬切一半的白卡。
+    /// 不能直接给 ScrollView 加 mask：mask 会按内容宽度铺，渐变落在屏幕外，
+    /// 所以改成在视口右缘用 destinationOut 擦出一段透明渐变。
     func twTrailingFade(_ fraction: CGFloat = 0.07) -> some View {
-        mask {
-            LinearGradient(stops: [
-                .init(color: .black, location: 0),
-                .init(color: .black, location: max(0, 1 - fraction)),
-                .init(color: .clear, location: 1)
-            ], startPoint: .leading, endPoint: .trailing)
+        overlay(alignment: .trailing) {
+            GeometryReader { geo in
+                LinearGradient(stops: [
+                    .init(color: .black.opacity(0), location: 0),
+                    .init(color: .black, location: 1)
+                ], startPoint: .leading, endPoint: .trailing)
+                .frame(width: max(1, geo.size.width * fraction))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .blendMode(.destinationOut)
+            }
+            .allowsHitTesting(false)
         }
+        .compositingGroup()
     }
 }
