@@ -495,6 +495,13 @@ struct FlowPage: View {
             }
             .padding(.vertical, 2)
         }
+        .mask {
+            LinearGradient(stops: [
+                .init(color: .black, location: 0),
+                .init(color: .black, location: 0.93),
+                .init(color: .clear, location: 1)
+            ], startPoint: .leading, endPoint: .trailing)
+        }
     }
 
     // MARK: - 训练日切换

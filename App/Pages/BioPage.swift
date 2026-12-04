@@ -261,7 +261,7 @@ struct BioPage: View {
                         .foregroundStyle(TWColor.ink3)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(Calendar.current.component(.year, from: Date())) 年度回顾")
+                    Text(verbatim: "\(Calendar.current.component(.year, from: Date())) 年度回顾")
                         .font(.tw(14.5, .bold))
                         .foregroundStyle(TWColor.ink)
                         .lineLimit(1)

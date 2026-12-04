@@ -95,7 +95,7 @@ struct YearReviewPage: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("\(year) 年度回顾")
+                            Text(verbatim: "\(year) 年度回顾")
                                 .font(.tw(26, .heavy, .rounded))
                                 .foregroundStyle(TWColor.ink)
                             Text("只算本机记录，不补模拟数据")
@@ -307,7 +307,7 @@ struct YearCardContent: View {
                 }
                 .foregroundStyle(.white.opacity(0.9))
 
-                Text("\(s.year)")
+                Text(verbatim: "\(s.year)")
                     .font(.system(size: 64, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white.opacity(0.16))
                     .padding(.top, 2)
