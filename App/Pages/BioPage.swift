@@ -35,11 +35,13 @@ struct BioPage: View {
 
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
             PageHeader(title: "身体", subtitle: "本机实测 · 不含模拟数据")
 
-            weeklyCard
-            yearCard
+            HStack(spacing: 12) {
+                weeklyCard
+                yearCard
+            }
             heatmapCard
             hrCard
             watchSyncCard
@@ -191,34 +193,38 @@ struct BioPage: View {
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
             showWeekly = true
         } label: {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(LinearGradient(colors: [TWColor.blue.opacity(0.9), TWColor.purple.opacity(0.8)],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 42, height: 42)
-                    Image(systemName: "chart.bar.xaxis")
-                        .font(.tw(18, .bold))
-                        .foregroundStyle(.white)
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("本周报告")
-                        .font(.tw(15, .bold))
-                        .foregroundStyle(TWColor.ink)
-                    Text("训练 · 步数 · 蛋白 · 体重，最近 7 天一次算完")
-                        .font(.tw(11.5))
+            VStack(alignment: .leading, spacing: 9) {
+                HStack {
+                    ZStack {
+                        Circle()
+                            .fill(LinearGradient(colors: [TWColor.blue.opacity(0.9), TWColor.purple.opacity(0.8)],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .frame(width: 34, height: 34)
+                        Image(systemName: "chart.bar.xaxis")
+                            .font(.tw(14, .bold))
+                            .foregroundStyle(.white)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.tw(10, .bold))
                         .foregroundStyle(TWColor.ink3)
-                        .lineLimit(1)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.tw(12, .bold))
-                    .foregroundStyle(TWColor.ink3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("本周报告")
+                        .font(.tw(14.5, .bold))
+                        .foregroundStyle(TWColor.ink)
+                    Text("最近 7 天 · 训练 / 体重")
+                        .font(.tw(10))
+                        .foregroundStyle(TWColor.ink3)
+                        .lineLimit(2)
+                }
             }
-            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 108, alignment: .topLeading)
+            .padding(13)
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.twQuiet)
-        .twGlass()
+        .twGlass(radius: 18)
     }
 
     private var yearCard: some View {
@@ -226,34 +232,40 @@ struct BioPage: View {
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
             showYear = true
         } label: {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(LinearGradient(colors: [TWColor.pink.opacity(0.9), TWColor.purple.opacity(0.8)],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 42, height: 42)
-                    Image(systemName: "sparkles")
-                        .font(.tw(18, .bold))
-                        .foregroundStyle(.white)
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("\(Calendar.current.component(.year, from: Date())) 年度回顾")
-                        .font(.tw(15, .bold))
-                        .foregroundStyle(TWColor.ink)
-                    Text("练了多少天、举起多少吨，生成一张长图")
-                        .font(.tw(11.5))
+            VStack(alignment: .leading, spacing: 9) {
+                HStack {
+                    ZStack {
+                        Circle()
+                            .fill(LinearGradient(colors: [TWColor.pink.opacity(0.9), TWColor.purple.opacity(0.8)],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .frame(width: 34, height: 34)
+                        Image(systemName: "sparkles")
+                            .font(.tw(14, .bold))
+                            .foregroundStyle(.white)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.tw(10, .bold))
                         .foregroundStyle(TWColor.ink3)
-                        .lineLimit(1)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.tw(12, .bold))
-                    .foregroundStyle(TWColor.ink3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(Calendar.current.component(.year, from: Date())) 年度回顾")
+                        .font(.tw(14.5, .bold))
+                        .foregroundStyle(TWColor.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.9)
+                    Text("练了多少天 · 举起多少吨")
+                        .font(.tw(10))
+                        .foregroundStyle(TWColor.ink3)
+                        .lineLimit(2)
+                }
             }
-            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 108, alignment: .topLeading)
+            .padding(13)
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.twQuiet)
-        .twGlass()
+        .twGlass(radius: 18)
     }
 
     private var watchSyncCard: some View {
@@ -300,7 +312,7 @@ struct BioPage: View {
                 }
             }
             .padding(16)
-            .twGlass()
+            .twGlass(radius: 18)
         }
         .buttonStyle(.twQuiet)
     }
@@ -1599,8 +1611,8 @@ struct BioPage: View {
                 .buttonStyle(.twQuiet)
             }
         }
-        .padding(18)
-        .twGlass()
+        .padding(16)
+        .twGlass(radius: 18)
     }
 
     // MARK: - 步数

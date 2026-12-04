@@ -92,7 +92,7 @@ struct FlowPage: View {
     }
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
             PageHeader(title: "训练", subtitle: "\(plan.name) · \(day.title)")
 
             planPicker
@@ -349,7 +349,7 @@ struct FlowPage: View {
                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                 showSmartPlan = true
             } label: {
-                toolChip("智能计划", icon: "wand.and.stars", active: true)
+                toolChip("智能计划", icon: "wand.and.stars", active: false)
             }
             .buttonStyle(.twQuiet)
 
@@ -412,18 +412,18 @@ struct FlowPage: View {
                             }
                         }
                     } label: {
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(pair.element.name)
-                                .font(.tw(14, planIndex == pair.offset ? .heavy : .bold))
+                                .font(.tw(13.5, planIndex == pair.offset ? .heavy : .bold))
                                 .foregroundStyle(planIndex == pair.offset ? .white : TWColor.ink)
                             Text("\(pair.element.daysPerWeek) 天/周 · \(pair.element.level)")
-                                .font(.tw(11, .medium))
+                                .font(.tw(10.5, .medium))
                                 .foregroundStyle(planIndex == pair.offset ? TWColor.glass(0.80) : TWColor.ink3)
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 8)
                         .background {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
                                 .fill(planIndex == pair.offset
                                       ? AnyShapeStyle(LinearGradient(colors: [TWColor.purple, TWColor.violet],
                                                                      startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -474,30 +474,36 @@ struct FlowPage: View {
     // MARK: - 训练日切换
 
     private var dayTabs: some View {
-        HStack(spacing: 7) {
-            ForEach(Array(plan.days.enumerated()), id: \.element.id) { pair in
-                Button {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    withAnimation(.snappy(duration: 0.2)) {
-                        store.setPlan(planIndex, day: pair.offset)
-                        doneMoves.removeAll()
-                        skipped.removeAll()
-                    }
-                } label: {
-                    Text(pair.element.title)
-                        .font(.tw(13.5, dayIndex == pair.offset ? .bold : .medium))
-                        .foregroundStyle(dayIndex == pair.offset ? TWColor.purple : TWColor.ink3)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
-                        .background {
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .fill(dayIndex == pair.offset ? TWColor.purple.opacity(0.15) : TWColor.glass(0.42))
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 5) {
+                ForEach(Array(plan.days.enumerated()), id: \.element.id) { pair in
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        withAnimation(.snappy(duration: 0.2)) {
+                            store.setPlan(planIndex, day: pair.offset)
+                            doneMoves.removeAll()
+                            skipped.removeAll()
                         }
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    } label: {
+                        Text(pair.element.title)
+                            .font(.tw(13, dayIndex == pair.offset ? .bold : .medium))
+                            .foregroundStyle(dayIndex == pair.offset ? .white : TWColor.ink3)
+                            .frame(minWidth: 44)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 8)
+                            .background {
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(dayIndex == pair.offset
+                                          ? AnyShapeStyle(LinearGradient(colors: [TWColor.purple, TWColor.violet],
+                                                                         startPoint: .leading, endPoint: .trailing))
+                                          : AnyShapeStyle(TWColor.glass(0.46)))
+                            }
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.twQuiet)
                 }
-                .buttonStyle(.twQuiet)
             }
+            .padding(.vertical, 1)
         }
     }
 
@@ -509,23 +515,23 @@ struct FlowPage: View {
                 Button {
                     jumpTo(group: tip.group)
                 } label: {
-                    HStack(spacing: 11) {
+                    HStack(spacing: 10) {
                         Image(systemName: "target")
-                            .font(.tw(16, .bold))
+                            .font(.tw(15, .bold))
                             .foregroundStyle(TWColor.mint)
-                            .frame(width: 36, height: 36)
+                            .frame(width: 32, height: 32)
                             .background {
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
                                     .fill(TWColor.mint.opacity(0.12))
                             }
 
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 1) {
                             Text(tip.days.map { "距上次练\(tip.group) \($0) 天" } ?? "还没练过\(tip.group)")
-                                .font(.tw(14, .bold))
+                                .font(.tw(13.5, .bold))
                                 .foregroundStyle(TWColor.ink)
                                 .lineLimit(1)
                             Text(tip.urgent ? "恢复够了，今天正好安排\(tip.group)" : "\(tip.group)还在恢复，先把别的练完")
-                                .font(.tw(11))
+                                .font(.tw(10.5))
                                 .foregroundStyle(TWColor.ink3)
                                 .lineLimit(1)
                         }
@@ -533,13 +539,13 @@ struct FlowPage: View {
                         Spacer(minLength: 4)
 
                         Text("切到这天")
-                            .font(.tw(11, .bold))
+                            .font(.tw(10.5, .bold))
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
                             .background { Capsule().fill(TWColor.mint) }
                     }
-                    .padding(14)
+                    .padding(12)
                     .twGlass(radius: 16)
                 }
                 .buttonStyle(.twQuiet)
@@ -670,9 +676,9 @@ struct FlowPage: View {
                     }
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 13)
+                    .padding(.vertical, 12)
                     .background {
-                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .fill(LinearGradient(colors: [TWColor.purple, TWColor.violet],
                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
                     }
@@ -1070,14 +1076,18 @@ struct FlowPage: View {
     }
 
     private var sessionCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("今日动作")
+                        .font(.tw(10.5, .semibold))
+                        .tracking(0.8)
+                        .foregroundStyle(TWColor.ink3)
                     Text(day.focus)
-                        .font(.tw(15.5, .bold))
+                        .font(.tw(17, .heavy))
                         .foregroundStyle(TWColor.ink)
                     Text(plan.summary)
-                        .font(.tw(12, .regular))
+                        .font(.tw(11.5, .regular))
                         .foregroundStyle(TWColor.ink3)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1092,7 +1102,7 @@ struct FlowPage: View {
                     let done = doneMoves.contains(key)
                     let isSkipped = skipped.contains(key)
                     let nm = swapped[pair.element.name] ?? pair.element.name
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         Button {
                             UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
                             withAnimation(.snappy(duration: 0.2)) {
@@ -1169,40 +1179,39 @@ struct FlowPage: View {
                                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                                 withAnimation(.snappy(duration: 0.2)) { toggleSkip(pair.element, key: key) }
                             } label: {
-                                Text(isSkipped ? "恢复" : "跳过")
+                                Image(systemName: isSkipped ? "arrow.uturn.backward" : "forward.end")
                                     .font(.tw(9.5, .bold))
                                     .foregroundStyle(isSkipped ? TWColor.mint : TWColor.ink3)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 3)
-                                    .background { Capsule().fill((isSkipped ? TWColor.mint : TWColor.ink3).opacity(0.10)) }
+                                    .frame(width: 26, height: 26)
+                                    .background {
+                                        Circle().fill((isSkipped ? TWColor.mint : TWColor.ink3).opacity(0.09))
+                                    }
                             }
                             .buttonStyle(.twQuiet)
+                            .accessibilityLabel(isSkipped ? "恢复这个动作" : "跳过这个动作")
                         }
 
                         Button {
                             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                             swapTarget = pair.element
                         } label: {
-                            HStack(spacing: 2) {
-                                Image(systemName: "arrow.triangle.2.circlepath")
-                                    .font(.tw(9, .bold))
-                                Text(swapped[pair.element.name] == nil ? "换" : "已换")
-                                    .font(.tw(9.5, .bold))
-                            }
-                            .foregroundStyle(swapped[pair.element.name] == nil ? TWColor.ink3 : TWColor.mint)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                            .background { Capsule().fill(TWColor.ink3.opacity(0.09)) }
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.tw(9.5, .bold))
+                                .foregroundStyle(swapped[pair.element.name] == nil ? TWColor.ink3 : TWColor.mint)
+                                .frame(width: 26, height: 26)
+                                .background { Circle().fill(TWColor.ink3.opacity(0.09)) }
                         }
                         .buttonStyle(.twQuiet)
+                        .accessibilityLabel(swapped[pair.element.name] == nil ? "换一个动作" : "已换动作")
 
                         Text("\(pair.element.sets) × \(pair.element.reps)")
                             .font(.tw(12.5, .bold))
                             .foregroundStyle(done ? TWColor.ink3 : TWColor.purple)
                             .lineLimit(1)
+                            .frame(width: 60, alignment: .trailing)
                     }
                     .opacity(isSkipped ? 0.55 : 1)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 7)
                     .contextMenu {
                         Button {
                             withAnimation(.snappy(duration: 0.2)) { toggleSkip(pair.element, key: key) }
@@ -1220,8 +1229,8 @@ struct FlowPage: View {
                 }
             }
         }
-        .padding(16)
-        .twGlass()
+        .padding(15)
+        .twGlass(radius: 18)
     }
 
     // MARK: - 热身清单
@@ -1371,7 +1380,7 @@ struct FlowPage: View {
 
     private var warmupCard: some View {
         let steps = Warmup.steps(moveNames: day.items.map { swapped[$0.name] ?? $0.name })
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 9) {
             Button {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 withAnimation(.snappy(duration: 0.22)) { warmupOpen.toggle() }
@@ -1381,14 +1390,14 @@ struct FlowPage: View {
                         .font(.tw(13, .semibold))
                         .foregroundStyle(TWColor.amber)
                     Text("热身清单")
-                        .font(.tw(15, .bold))
+                        .font(.tw(14.5, .bold))
                         .foregroundStyle(TWColor.ink)
                     Text("\(steps.count) 步 · 约 8 分钟")
                         .font(.tw(10.5))
                         .foregroundStyle(TWColor.ink3)
                     Spacer(minLength: 0)
                     Image(systemName: warmupOpen ? "chevron.up" : "chevron.down")
-                        .font(.tw(11, .semibold))
+                        .font(.tw(10, .bold))
                         .foregroundStyle(TWColor.ink3)
                 }
             }
@@ -1418,11 +1427,12 @@ struct FlowPage: View {
                         }
                     }
                 }
-                .padding(.top, 2)
+                .padding(.top, 1)
             }
         }
-        .padding(16)
-        .twGlass()
+        .padding(.horizontal, 15)
+        .padding(.vertical, 12)
+        .twGlass(radius: 16)
     }
 
     // MARK: - 这组计时

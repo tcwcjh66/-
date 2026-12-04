@@ -6,7 +6,7 @@ struct TrainingHeatmap: View {
     /// dayKey(yyyy-MM-dd) → 当天总吨位
     var values: [String: Double]
     var weeks: Int = 18
-    var cell: CGFloat = 10
+    var cell: CGFloat = 12
 
     private var maxV: Double {
         max(values.values.max() ?? 1, 1)
@@ -41,7 +41,7 @@ struct TrainingHeatmap: View {
     }
 
     private func tint(_ v: Double) -> Color {
-        guard v > 0 else { return TWColor.glass(0.10) }
+        guard v > 0 else { return TWColor.ink3.opacity(0.10) }
         let p = min(v / maxV, 1)
         return TWColor.purple.opacity(0.18 + 0.72 * p)
     }
@@ -53,26 +53,30 @@ struct TrainingHeatmap: View {
                     .font(.tw(12, .semibold))
                     .foregroundStyle(TWColor.purple)
                 Text("训练热力")
-                    .font(.tw(14, .bold))
+                    .font(.tw(15.5, .bold))
                     .foregroundStyle(TWColor.ink)
                 Spacer(minLength: 0)
-                Text("近 \(weeks) 周")
+                Text("近 \(weeks) 周 · \(values.count) 天")
                     .font(.tw(10.5))
                     .foregroundStyle(TWColor.ink3)
             }
 
-            HStack(alignment: .top, spacing: 3) {
+            HStack(alignment: .top, spacing: 4) {
                 ForEach(Array(dayKeys.enumerated()), id: \.offset) { col in
-                    VStack(spacing: 3) {
+                    VStack(spacing: 4) {
                         ForEach(Array(col.element.enumerated()), id: \.offset) { row in
                             RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                                 .fill(tint(values[row.element] ?? 0))
                                 .frame(width: cell, height: cell)
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                                        .stroke(Color.black.opacity(0.035), lineWidth: 0.5)
+                                }
                         }
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
 
             HStack(spacing: 5) {
                 Text("少").font(.tw(10)).foregroundStyle(TWColor.ink3)
@@ -83,13 +87,15 @@ struct TrainingHeatmap: View {
                 }
                 Text("多").font(.tw(10)).foregroundStyle(TWColor.ink3)
                 Spacer(minLength: 0)
-                Text("\(values.count) 天有记录")
-                    .font(.tw(10))
-                    .foregroundStyle(TWColor.ink3)
+                if values.isEmpty {
+                    Text("练一次就点亮第一格")
+                        .font(.tw(10))
+                        .foregroundStyle(TWColor.ink3)
+                }
             }
         }
-        .padding(16)
-        .twGlass()
+        .padding(15)
+        .twGlass(radius: 18)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("训练热力图，近 \(weeks) 周，\(values.count) 天有记录")
     }

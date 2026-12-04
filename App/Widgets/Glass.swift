@@ -4,7 +4,7 @@ import SwiftUI
 /// 用系统材质打底（真实模糊 + vibrancy），再叠三层：顶部高光渐变、着色层、0.8pt 亮边。
 /// 这样在 iOS 26 之前也能拿到接近原生的透镜质感，且不依赖尚未普及的 glassEffect API。
 struct GlassSurface: ViewModifier {
-    var radius: CGFloat = 22
+    var radius: CGFloat = 18
     var tint: Color = .white
     var tintAmount: Double = 0
     var shadow: Bool = true
@@ -72,7 +72,7 @@ struct GlassSurface: ViewModifier {
 
 extension View {
     func twGlass(
-        radius: CGFloat = 22,
+        radius: CGFloat = 18,
         tint: Color = .white,
         tintAmount: Double = 0,
         shadow: Bool = true
