@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct SettingsSheet: View {
     @EnvironmentObject var store: TWStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
 
     @State private var showReset = false
     @State private var showCopied = false
@@ -263,8 +264,27 @@ struct SettingsSheet: View {
                         .padding(.vertical, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(themeDraft == t.id ? t.brand.opacity(0.12) : TWColor.glass(0.34))
+                            ZStack {
+                                LinearGradient(colors: (scheme == .dark ? t.darkBG : t.lightBG)
+                                                    .map { Color(uiColor: $0) },
+                                               startPoint: .topLeading,
+                                               endPoint: .bottomTrailing)
+                                Circle()
+                                    .fill((scheme == .dark ? Color(uiColor: t.brandDark)
+                                                           : Color(uiColor: t.brandLight)).opacity(0.30))
+                                    .frame(width: 78, height: 78)
+                                    .blur(radius: 24)
+                                    .offset(x: -42, y: -34)
+                                Circle()
+                                    .fill((scheme == .dark ? Color(uiColor: t.accentDark)
+                                                           : Color(uiColor: t.accentLight)).opacity(0.24))
+                                    .frame(width: 70, height: 70)
+                                    .blur(radius: 24)
+                                    .offset(x: 44, y: 30)
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(TWColor.glass(themeDraft == t.id ? 0.16 : 0.38))
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .overlay {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
