@@ -1544,7 +1544,7 @@ struct BioPage: View {
                 Text(store.measuredHR > 0 ? "\(store.measuredHR)" : "--")
                     .font(.tw(56, .heavy))
                     .foregroundStyle(TWColor.ink)
-                    .contentTransition(.numericText())
+                    .contentTransition(store.measuredHR > 0 ? .numericText() : .identity)
                 Text("bpm")
                     .font(.tw(14, .semibold))
                     .foregroundStyle(TWColor.ink3)
