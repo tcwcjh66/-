@@ -13,7 +13,7 @@ on:
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 75
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
 
@@ -164,8 +164,8 @@ jobs:
           retention-days: 30
 
       - name: Capture simulator screenshots
-        # 只改测试代码时可用仓库变量跳过，避免重复跑 25 张截图。
-        if: ${{ vars.SKIP_SCREENSHOTS != '1' }}
+        # push 一律跑完整 53 张主题矩阵；手动构建可用仓库变量跳过。
+        if: ${{ github.event_name == 'push' || vars.SKIP_SCREENSHOTS != '1' }}
         continue-on-error: true
         run: bash Tools/capture_screenshots.sh
 

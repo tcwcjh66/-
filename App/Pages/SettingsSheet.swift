@@ -269,6 +269,9 @@ struct SettingsSheet: View {
                                                     .map { Color(uiColor: $0) },
                                                startPoint: .topLeading,
                                                endPoint: .bottomTrailing)
+                                // 卡片里也带一点主题自己的材质，选之前就能看出差别。
+                                TWThemeTexture(theme: t, strength: 0.9, compact: true)
+                                    .opacity(0.9)
                                 Circle()
                                     .fill((scheme == .dark ? Color(uiColor: t.brandDark)
                                                            : Color(uiColor: t.brandLight)).opacity(0.30))
@@ -292,6 +295,7 @@ struct SettingsSheet: View {
                         }
                     }
                     .buttonStyle(.twQuiet)
+                    .accessibilityIdentifier("themeCard-\(t.id)")
                     .accessibilityLabel("\(t.name)，\(t.tagline)")
                     .accessibilityAddTraits(themeDraft == t.id ? .isSelected : [])
                 }

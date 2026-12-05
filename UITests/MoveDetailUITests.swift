@@ -56,4 +56,26 @@ final class MoveDetailUITests: XCTestCase {
                       "搜索卧推后没有结果")
         XCTAssertFalse(app.staticTexts["深蹲"].exists, "搜索没有过滤掉不相关动作")
     }
+    func testThemePickerShowsAllSevenAndApplies() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-twSkipOnboarding", "-twOpenSettings"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["界面主题"].waitForExistence(timeout: 20),
+                      "设置页没有打开主题选择")
+
+        let ids = ["mist", "ocean", "sunset", "forest", "sakura", "graphite", "cream"]
+        for id in ids {
+            XCTAssertTrue(app.buttons["themeCard-\(id)"].waitForExistence(timeout: 5),
+                          "主题选择卡缺了 \(id)")
+        }
+
+        app.buttons["themeCard-graphite"].tap()
+        let apply = app.buttons["应用主题"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 5), "选中石墨后没有出现应用按钮")
+        apply.tap()
+        XCTAssertTrue(app.staticTexts["今天"].waitForExistence(timeout: 12),
+                      "应用主题后没有回到首页")
+    }
+
 }

@@ -132,6 +132,10 @@ struct AuroraBG: View {
                 center: UnitPoint(x: 0.12, y: 0.78),
                 startRadius: 0, endRadius: 330
             )
+
+            // 第二层主题：极光带、水波、叶脉、花瓣、电路网格、纸纹。
+            // 放在光晕之后，近看才有材质，远看仍由大色块主导。
+            TWThemeTexture(theme: t, strength: scheme == .dark ? 1.05 : 0.9)
         }
         // 渐变是静态的，栅格成一张位图，滚动时不再逐帧重画
         .drawingGroup()

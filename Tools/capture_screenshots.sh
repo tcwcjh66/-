@@ -77,9 +77,14 @@ shoot screenshots/04-flow.png -twTab train
 shoot screenshots/05-diet.png -twTab meal
 shoot screenshots/06-bio.png -twTab weight
 
-# 七套主题逐套起一次，确认品牌色和背景光晕真的跟着换。
+# 七套主题逐套起一次：首页之外再拍动作库 / 训练 / 饮食 / 身体，
+# 避免只验收首页，主题在列表、图表和玻璃卡上翻车却看不出来。
 for theme in mist ocean sunset forest sakura graphite cream; do
   shoot "screenshots/07-theme-${theme}.png" -twTheme "$theme"
+  shoot "screenshots/14-theme-${theme}-library.png" -twTheme "$theme" -twTab lib
+  shoot "screenshots/15-theme-${theme}-flow.png" -twTheme "$theme" -twTab train
+  shoot "screenshots/16-theme-${theme}-diet.png" -twTheme "$theme" -twTab meal
+  shoot "screenshots/17-theme-${theme}-bio.png" -twTheme "$theme" -twTab weight
 done
 
 # 训练页偶发在模拟器冷启动时只出黑底；暖机后补拍一次。

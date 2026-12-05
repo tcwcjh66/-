@@ -37,4 +37,18 @@ final class MoveMediaTests: XCTestCase {
             }
         }
     }
+    func testNoApproximateMediaLeft() {
+        let left = MoveMediaLibrary.all.filter { $0.value.approximate }
+        XCTAssertTrue(left.isEmpty, "仍有近似图：\(left.keys.sorted())")
+    }
+
+    func testFixedMovesHaveDirectVideo() {
+        let names = ["保加利亚分腿蹲", "靠墙静蹲", "Y 字举", "鸟狗", "龙旗"]
+        for name in names {
+            let item = baseMoves.first { $0.name == name }
+            XCTAssertNotNil(item, "\(name) 不在动作库里")
+            XCTAssertFalse(item?.video?.isEmpty ?? true, "\(name) 没有直接教学视频")
+        }
+    }
+
 }

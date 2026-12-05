@@ -102,7 +102,8 @@ let baseMoves: [MoveItem] = [
     MoveItem(name: "高脚杯深蹲", group: "腿", equipment: "哑铃", cue: "哑铃抱胸前，躯干直立下蹲", pr: "20kg × 12",
              error: "上身前倾变成早安式", alt: "杠铃深蹲", level: "初级"),
     MoveItem(name: "保加利亚分腿蹲", group: "腿", equipment: "哑铃", cue: "前脚掌发力，后脚只做支撑", pr: "16kg × 10",
-             error: "步距太近压膝盖；后脚蹬地", alt: "箭步蹲", level: "中级"),
+             error: "步距太近压膝盖；后脚蹬地", alt: "箭步蹲", level: "中级",
+             video: "https://www.iesdouyin.com/share/video/7658604126431164916"),
     MoveItem(name: "腿举", group: "腿", equipment: "器械", cue: "背贴垫，下放到 90°，蹬起不锁死", pr: "140kg × 12",
              error: "下放过深腰离垫；锁死膝盖", alt: "深蹲", level: "初级"),
     MoveItem(name: "腿屈伸", group: "腿", equipment: "器械", cue: "顶端停 1 秒，控制下放", pr: "40kg × 12",
@@ -126,7 +127,8 @@ let baseMoves: [MoveItem] = [
     MoveItem(name: "髋外展", group: "腿", equipment: "器械", cue: "坐姿，膝外展停 1 秒", pr: "50kg × 15",
              error: "用腰代偿晃动", alt: "弹力带侧步", level: "初级"),
     MoveItem(name: "靠墙静蹲", group: "腿", equipment: "自重", cue: "大腿平行地面，膝不过脚尖", pr: "60 秒",
-             error: "膝盖内扣；蹲太深", alt: "高脚杯深蹲", level: "初级"),
+             error: "膝盖内扣；蹲太深", alt: "高脚杯深蹲", level: "初级",
+             video: "https://www.iesdouyin.com/share/video/7649601108167494955"),
 
     // ========== 肩 12 ==========
     MoveItem(name: "哑铃肩上推举", group: "肩", equipment: "哑铃", cue: "核心收紧，别塌腰，推到手臂伸直", pr: "16kg × 10",
@@ -148,7 +150,8 @@ let baseMoves: [MoveItem] = [
     MoveItem(name: "直立划船", group: "肩", equipment: "杠铃", cue: "拉到胸线，肘高于手，不拉到下巴", pr: "30kg × 12",
              error: "拉太高挤压肩；耸肩", alt: "侧平举", level: "高级"),
     MoveItem(name: "Y 字举", group: "肩", equipment: "哑铃", cue: "俯身 Y 型抬起，练后束与斜方下束", pr: "4kg × 15",
-             error: "重量过大变成耸肩", alt: "反向飞鸟", level: "中级"),
+             error: "重量过大变成耸肩", alt: "反向飞鸟", level: "中级",
+             video: "https://www.iesdouyin.com/share/video/7657545948172067558"),
     MoveItem(name: "倒立撑", group: "肩", equipment: "自重", cue: "靠墙倒立，头颈中立，慢下慢上", pr: "5 次",
              error: "塌腰；颈部受压", alt: "哑铃推举", level: "高级"),
     MoveItem(name: "哑铃耸肩", group: "肩", equipment: "哑铃", cue: "只做上下，顶端停 1 秒", pr: "30kg × 12",
@@ -194,7 +197,8 @@ let baseMoves: [MoveItem] = [
     MoveItem(name: "死虫", group: "核心", equipment: "自重", cue: "腰全程贴地，对侧手脚缓慢伸展", pr: "12 次/侧",
              error: "腰拱起；动作太快", alt: "鸟狗", level: "初级"),
     MoveItem(name: "鸟狗", group: "核心", equipment: "自重", cue: "四点跪姿，对侧手脚伸展，慢", pr: "12 次/侧",
-             error: "塌腰；身体旋转", alt: "死虫", level: "初级"),
+             error: "塌腰；身体旋转", alt: "死虫", level: "初级",
+             video: "https://www.iesdouyin.com/share/video/7662765179993722152"),
     MoveItem(name: "健腹轮", group: "核心", equipment: "器械", cue: "能控住才往外滚，滚到极限即回", pr: "8 次",
              error: "塌腰滚出去；用腰代偿", alt: "平板支撑", level: "高级"),
     MoveItem(name: "俄罗斯转体", group: "核心", equipment: "自重", cue: "胸带动旋转，不是甩手", pr: "20 次",
@@ -226,7 +230,8 @@ let baseMoves: [MoveItem] = [
     MoveItem(name: "负重侧屈", group: "核心", equipment: "哑铃", cue: "单手执铃，只做侧向屈体，不前后倾", pr: "20kg × 15",
              error: "身体前倾或旋转；幅度过大", alt: "俄罗斯转体", level: "初级"),
     MoveItem(name: "龙旗", group: "核心", equipment: "自重", cue: "肩背固定长凳，身体绷直如板，靠核心控制缓慢下落", pr: "6 次",
-             error: "塌腰折断式下落；没控制直接砸下", alt: "V 字两头起", level: "高级")
+             error: "塌腰折断式下落；没控制直接砸下", alt: "V 字两头起", level: "高级",
+             video: "https://www.iesdouyin.com/share/video/7664259986310139188"),
 ]
 
 // MARK: - 训练方案（4 套）
