@@ -51,4 +51,14 @@ final class MoveMediaTests: XCTestCase {
         }
     }
 
+    func testVideoCoverageAtLeast45() {
+        let withVideo = baseMoves.filter { !$0.video.isEmpty }
+        XCTAssertGreaterThanOrEqual(withVideo.count, 45, "精讲视频覆盖不足 45 条：\(withVideo.count)")
+        XCTAssertEqual(Set(withVideo.map(\.video)).count, withVideo.count, "存在重复的教学视频直链")
+        for item in withVideo {
+            XCTAssertTrue(item.video.hasPrefix("https://www.iesdouyin.com/share/video/"),
+                          "\(item.name) 的视频不是抖音直链：\(item.video)")
+        }
+    }
+
 }

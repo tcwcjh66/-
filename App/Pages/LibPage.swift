@@ -10,6 +10,7 @@ struct LibPage: View {
     @State private var queryDraft: String = ""
     @State private var gearFilter: String = "全部"
     @State private var onlyNewMedia = false
+    @State private var videoOnly = false
     @State private var searchWork: DispatchWorkItem?
     @AppStorage("tw.lib.recent") private var recentRaw = ""
     @State private var detail: MoveItem?
@@ -21,14 +22,31 @@ struct LibPage: View {
                                                     equipment: gearFilter,
                                                     query: query,
                                                     favorites: Set(store.favoriteMoves)))
-        guard onlyNewMedia else { return base }
-        // 新增的 112 条是这次逐条配的独立实拍；旧 88 条也早已是实拍，
-        // 所以按“配图是否新增”筛，而不是按 approximate（现在已没有近似图）。
-        return base.filter { item in
-            guard let code = MoveRepository.media(for: item)?.code,
-                  let n = Int(code.dropFirst(3)) else { return true }
-            return n >= 89
+        var result = base
+        if onlyNewMedia {
+            // 新增的 112 条是这次逐条配的独立实拍；旧 88 条也早已是实拍，
+            // 所以按“配图是否新增”筛，而不是按 approximate（现在已没有近似图）。
+            result = result.filter { item in
+                guard let code = MoveRepository.media(for: item)?.code,
+                      let n = Int(code.dropFirst(3)) else { return true }
+                return n >= 89
+            }
         }
+        if videoOnly {
+            result = result.filter { !$0.video.isEmpty }
+        }
+        return result
+    }
+
+    private var filterAccessibilityLabel: String {
+        var parts: [String] = []
+        if onlyNewMedia { parts.append("仅新增实拍") }
+        if videoOnly { parts.append("只看精讲视频") }
+        return parts.isEmpty ? "筛选动作库" : "当前筛选：" + parts.joined(separator: "、")
+    }
+
+    private var videoCount: Int {
+        MoveRepository.all.filter { !$0.video.isEmpty }.count
     }
 
     private var recentSearches: [String] {
@@ -47,7 +65,7 @@ struct LibPage: View {
         VStack(spacing: 14) {
             ZStack(alignment: .topTrailing) {
                 PageHeader(title: "动作库",
-                           subtitle: "\(MoveRepository.all.count) 个动作 · 全部配图 · 收藏 \(store.favoriteMoves.count)")
+                           subtitle: "\(MoveRepository.all.count) 个动作 · \(videoCount) 个精讲 · 收藏 \(store.favoriteMoves.count)")
                 Button {
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                     showPoster = true
@@ -134,7 +152,9 @@ struct LibPage: View {
             }
 
             if filtered.isEmpty {
-                Text(group == "收藏" ? "还没有收藏的动作，点右侧的心形" : "没有匹配的动作")
+                Text(group == "收藏"
+                     ? "还没有收藏的动作，点右侧的心形"
+                     : (videoOnly ? "没有匹配的精讲视频，关掉筛选看全部动作" : "没有匹配的动作"))
                     .font(TWFont.body)
                     .foregroundStyle(TWColor.ink3)
                     .padding(.top, 40)
@@ -293,13 +313,19 @@ struct LibPage: View {
                 } label: {
                     Label("仅新增实拍", systemImage: onlyNewMedia ? "checkmark.circle.fill" : "circle")
                 }
+                Divider()
+                Button {
+                    videoOnly.toggle()
+                } label: {
+                    Label("只看精讲视频", systemImage: videoOnly ? "checkmark.circle.fill" : "circle")
+                }
             } label: {
-                Image(systemName: onlyNewMedia ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                Image(systemName: onlyNewMedia || videoOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                     .font(.tw(16, .semibold))
-                    .foregroundStyle(onlyNewMedia ? TWColor.purple : TWColor.ink3)
+                    .foregroundStyle(onlyNewMedia || videoOnly ? TWColor.purple : TWColor.ink3)
                     .frame(width: 28, height: 28)
             }
-            .accessibilityLabel(onlyNewMedia ? "当前仅显示新增实拍配图" : "筛选配图范围")
+            .accessibilityLabel(filterAccessibilityLabel)
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 12)

@@ -464,6 +464,8 @@ struct TWRestLiveWidget: Widget {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .activityBackgroundTint(Color(red: 0.16, green: 0.13, blue: 0.32))
+            // 点锁屏实况卡直接回到训练页；休息结束不用先找 App 图标
+            .widgetURL(URL(string: "twfit://train"))
         } dynamicIsland: { context in
             let resting = context.state.phase == "rest"
             return DynamicIsland {

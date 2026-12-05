@@ -24,6 +24,11 @@ struct SystemStatusSheet: View {
     @State private var lastCrash: Date?
     @State private var cleanTip = ""
 
+    /// 动作库当前有多少条 App 内直链精讲；不用打开动作库也能一眼看到覆盖。
+    private var videoCount: Int {
+        MoveRepository.all.filter { !$0.video.isEmpty }.count
+    }
+
     struct Cap: Identifiable {
         let id = UUID()
         let name: String
@@ -175,6 +180,12 @@ struct SystemStatusSheet: View {
                         row("体重记录", "\(store.weightLogs.count) 条", TWColor.ink2)
                         row("餐食照片", "\(photoCount) 张 · \(bytes(photoBytes))", TWColor.ink2)
                         row("偏好项", "\(prefsCount) 个", TWColor.ink2)
+                    }
+
+                    card("内容覆盖") {
+                        row("动作库", "\(MoveRepository.all.count) 条 · 全部双帧实拍", TWColor.mint)
+                        row("精讲视频", "\(videoCount) 条 App 内直链", videoCount >= 45 ? TWColor.mint : TWColor.amber)
+                        row("其余动作", "详情里按名称搜抖音兜底", TWColor.ink2)
                     }
 
                     card("手表同步") {
