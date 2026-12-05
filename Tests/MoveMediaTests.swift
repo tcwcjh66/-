@@ -47,7 +47,7 @@ final class MoveMediaTests: XCTestCase {
         for name in names {
             let item = baseMoves.first { $0.name == name }
             XCTAssertNotNil(item, "\(name) 不在动作库里")
-            XCTAssertFalse(item?.video?.isEmpty ?? true, "\(name) 没有直接教学视频")
+            XCTAssertFalse(item?.video.isEmpty ?? true, "\(name) 没有直接教学视频")
         }
     }
 

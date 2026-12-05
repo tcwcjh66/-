@@ -10,7 +10,11 @@ on:
         type: boolean
         default: false
       tests_only:
-        description: "只跑单测和 UI 测试，不出包、不截图"
+        description: "只跑测试，不出包、不截图"
+        type: boolean
+        default: false
+      logic_only:
+        description: "配合 tests_only，只跑单测（UI 已单独验收时用）"
         type: boolean
         default: false
 
@@ -70,7 +74,7 @@ jobs:
             2>&1 | tee test.log | tail -50
 
       - name: Run UI test
-        if: ${{ github.event_name == 'push' || vars.RUN_TESTS == '1' || inputs.tests_only }}
+        if: ${{ (github.event_name == 'push' || vars.RUN_TESTS == '1' || inputs.tests_only) && !inputs.logic_only }}
         continue-on-error: true
         run: |
           set -o pipefail
