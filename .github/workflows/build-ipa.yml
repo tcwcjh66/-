@@ -9,6 +9,10 @@ on:
         description: "不带 Watch/Widget 扩展的瘦包（免费签名装不上时用）"
         type: boolean
         default: false
+      tests_only:
+        description: "只跑单测和 UI 测试，不出包、不截图"
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -52,7 +56,7 @@ jobs:
           ls -la
 
       - name: Run logic tests
-        if: ${{ github.event_name == 'push' || vars.RUN_TESTS == '1' }}
+        if: ${{ github.event_name == 'push' || vars.RUN_TESTS == '1' || inputs.tests_only }}
         # 模拟器起不来是这台 runner 的常见噪音，不能让它挡住出包。
         # 测试挂了照样往下走，test.log 会随失败工件上传，回来再看。
         continue-on-error: true
@@ -66,7 +70,7 @@ jobs:
             2>&1 | tee test.log | tail -50
 
       - name: Run UI test
-        if: ${{ github.event_name == 'push' || vars.RUN_TESTS == '1' }}
+        if: ${{ github.event_name == 'push' || vars.RUN_TESTS == '1' || inputs.tests_only }}
         continue-on-error: true
         run: |
           set -o pipefail
@@ -97,6 +101,7 @@ jobs:
       # 先单独编 watchos，再把产物摆进 iphoneos 的产品目录，让原生嵌入阶段自己搬——
       # 结构（Payload/App.app/Watch/Watch.app）跟 Xcode 归档出来的一模一样。
       - name: Build watch app
+        if: ${{ !inputs.tests_only }}
         run: |
           set -o pipefail
           xcodebuild -project TianCaiWei.xcodeproj \
@@ -114,6 +119,7 @@ jobs:
             build 2>&1 | tee watch.log | tail -60
 
       - name: Stage watch app
+        if: ${{ !inputs.tests_only }}
         run: |
           W="out/Release-watchos/TianCaiWeiWatch.app"
           ls -la "$W" || (echo "no watch bundle" && exit 1)
@@ -123,6 +129,7 @@ jobs:
           cp -R "$W" out/Release-iphoneos/
 
       - name: Build iOS app
+        if: ${{ !inputs.tests_only }}
         run: |
           set -o pipefail
           xcodebuild -project TianCaiWei.xcodeproj \
@@ -141,6 +148,7 @@ jobs:
 
       # 嵌入阶段万一没搬，这里手动补一份，别让「能不能装表」变成猜的
       - name: Verify watch embed
+        if: ${{ !inputs.tests_only }}
         run: |
           APP="out/Release-iphoneos/TianCaiWei.app"
           W="out/Release-watchos/TianCaiWeiWatch.app"
@@ -155,6 +163,7 @@ jobs:
           fi
 
       - name: Package ipa
+        if: ${{ !inputs.tests_only }}
         run: |
           APP="out/Release-iphoneos/TianCaiWei.app"
           ls -la "$APP" || (echo "no app bundle" && exit 1)
@@ -170,6 +179,7 @@ jobs:
           fi
 
       - name: Upload ipa
+        if: ${{ !inputs.tests_only }}
         uses: actions/upload-artifact@v4
         with:
           name: TianCaiWei-unsigned-ipa
@@ -178,7 +188,7 @@ jobs:
 
       - name: Capture simulator screenshots
         # push 一律跑完整 58 张主题矩阵；手动构建可用仓库变量跳过。
-        if: ${{ github.event_name == 'push' || vars.SKIP_SCREENSHOTS != '1' }}
+        if: ${{ !inputs.tests_only && (github.event_name == 'push' || vars.SKIP_SCREENSHOTS != '1') }}
         continue-on-error: true
         run: bash Tools/capture_screenshots.sh
 
