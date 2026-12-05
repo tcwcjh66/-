@@ -93,6 +93,13 @@ if [ "$(stat -f%z screenshots/04-flow.png 2>/dev/null || echo 0)" -le 200000 ]; 
   shoot screenshots/04-flow.png -twTab train
 fi
 
+# 刚换掉的五组动作图逐张验收：详情页大图能直接看出动作对不对。
+shoot screenshots/18-fix-bulgarian.png -twMoveCode mv_30
+shoot screenshots/19-fix-wallsit.png -twMoveCode mv_42
+shoot screenshots/20-fix-yraise.png -twMoveCode mv_52
+shoot screenshots/21-fix-birddog.png -twMoveCode mv_73
+shoot screenshots/22-fix-dragon.png -twMoveCode mv_88
+
 # 主题选择卡本身也要有图：直接让首页把设置 sheet 打开。
 shoot screenshots/12-theme-picker.png -twTheme mist -twOpenSettings
 
