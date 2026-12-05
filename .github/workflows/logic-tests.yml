@@ -1,0 +1,38 @@
+name: logic-tests
+
+on:
+  workflow_dispatch:
+
+jobs:
+  logic:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode
+        run: |
+          NEWEST=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$NEWEST/Contents/Developer"
+          xcodebuild -version
+      - name: Install XcodeGen
+        run: |
+          if command -v xcodegen >/dev/null 2>&1; then xcodegen --version; else brew install xcodegen; fi
+      - name: Generate project
+        run: xcodegen generate
+      - name: Run logic tests
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices available | awk -F'(' '/iPhone/ {print $1}' | head -1 | sed 's/^ *//;s/ *$//')
+          echo "simulator: [$DEVICE]"
+          xcodebuild test -project TianCaiWei.xcodeproj \
+            -scheme TianCaiWeiTests \
+            -destination "platform=iOS Simulator,name=$DEVICE" \
+            2>&1 | tee test.log | tail -80
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log-only
+          path: test.log
+          if-no-files-found: ignore
+          retention-days: 7
