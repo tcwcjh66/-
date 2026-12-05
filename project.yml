@@ -164,7 +164,7 @@ targets:
     platform: iOS
     sources:
       - path: Tests
-      # 只编被测的两个纯逻辑文件，不拉主 App，避免把 Watch/Widget 扩展一起拉进模拟器
+      # 只编被测的纯逻辑文件，不拉主 App，避免把 Watch/Widget 扩展一起拉进模拟器
       - path: App/Services/FoodOCR.swift
       - path: App/Data/FoodBase.swift
       - path: App/Data/FoodRank.swift
@@ -173,6 +173,10 @@ targets:
       - path: App/Services/FoodLearn.swift
       - path: App/Data/MoveMedia.swift
       - path: App/Data/MoveMediaPack.swift
+      - path: App/Data/MoveItem.swift
+      - path: App/Data/Library.swift
+      - path: App/ThemeCatalog.swift
+      - path: App/ThemeTexture.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tiancaiwei.app.tests

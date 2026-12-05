@@ -294,21 +294,6 @@ extension SleepLog {
     }
 }
 
-struct MoveItem: Identifiable, Hashable {
-    /// 稳定 ID：来自图片资产 mv_XX，改名不会丢收藏/PR/历史。
-    var id: String { code }
-    var code: String { MoveMediaLibrary.code(for: name) ?? "name-\(name)" }
-    var name: String
-    var group: String
-    var equipment: String
-    var cue: String
-    var pr: String
-    var error: String = ""
-    var alt: String = ""
-    var level: String = "初级"
-    var video: String = ""
-}
-
 /// 每日快照，用于趋势图
 struct DayLog: Codable, Identifiable, Hashable {
     var id: String        // yyyy-MM-dd
