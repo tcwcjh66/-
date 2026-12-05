@@ -44,6 +44,13 @@ sleep 25
 xcrun simctl terminate "$DEVICE" com.tiancaiwei.app 2>/dev/null || true
 sleep 2
 
+# 动作库有 200 张图要解码；第一次直接落动作库会黑十几秒。
+# 先单独暖一次，正式截图时它已经是热缓存。
+xcrun simctl launch "$DEVICE" com.tiancaiwei.app -twSkipOnboarding -twTab lib >/dev/null || true
+sleep 18
+xcrun simctl terminate "$DEVICE" com.tiancaiwei.app 2>/dev/null || true
+sleep 2
+
 # 用启动参数直达页面：custom URL 在模拟器里会弹「Open in Persist?」，截不进干净的图。
 snap() {
   local out="$1"
@@ -54,18 +61,26 @@ snap() {
     xcrun simctl io "$DEVICE" screenshot "$out" 2>/dev/null || true
     local size
     size=$(stat -f%z "$out" 2>/dev/null || echo 0)
-    if [ "$size" -gt 200000 ]; then return 0; fi
+    if [ "$size" -gt 100000 ]; then return 0; fi
     echo "screenshot looks blank ($size bytes), retrying: $out"
   done
   echo "::warning::截图可能还是黑屏：$out"
+  return 1
 }
 
 shoot() {
   local out="$1"; shift
-  xcrun simctl terminate "$DEVICE" com.tiancaiwei.app 2>/dev/null || true
-  sleep 1
-  xcrun simctl launch "$DEVICE" com.tiancaiwei.app -twSkipOnboarding -twSkipNotifyPrompt "$@" >/dev/null
-  snap "$out"
+  # 黑屏不一定是等得不够，直接杀掉重开一次通常就恢复；
+  # 只重拍不重开会一直对着同一张黑图。
+  for attempt in 1 2; do
+    xcrun simctl terminate "$DEVICE" com.tiancaiwei.app 2>/dev/null || true
+    sleep 1
+    xcrun simctl launch "$DEVICE" com.tiancaiwei.app -twSkipOnboarding -twSkipNotifyPrompt "$@" >/dev/null
+    if snap "$out"; then return 0; fi
+    echo "relaunching after blank frame (attempt $attempt): $out"
+  done
+  echo "::warning::重开两次仍可能黑屏：$out"
+  return 0
 }
 
 # 首页首帧最重，冷启动多给 12 秒；后面的页面已经热了
