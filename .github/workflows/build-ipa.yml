@@ -79,6 +79,19 @@ jobs:
             -parallel-testing-enabled NO \
             2>&1 | tee ui-test.log | tail -60
 
+      # 测试日志先单独传一份：截图步骤在这台 runner 上偶发挂住，
+      # 整 job 超时会把后面的 Upload logs 一起带走，测试结果就查不到了。
+      - name: Upload test logs early
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log
+          path: |
+            test.log
+            ui-test.log
+          if-no-files-found: ignore
+          retention-days: 7
+
       # 手表 App 必须先编：主 App 的 Embed Watch Content 阶段要找
       # $(BUILT_PRODUCTS_DIR)/TianCaiWeiWatch.app，文件不在就直接报错。
       # 先单独编 watchos，再把产物摆进 iphoneos 的产品目录，让原生嵌入阶段自己搬——
