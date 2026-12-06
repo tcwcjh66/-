@@ -51,9 +51,31 @@ final class MoveMediaTests: XCTestCase {
         }
     }
 
-    func testVideoCoverageAtLeast45() {
+    func testVideoFeedbackMarksAndRestoresByCode() {
+        var raw = ""
+        raw = VideoFeedback.markBroken("mv_01", raw: raw)
+        raw = VideoFeedback.markBroken("mv_02", raw: raw)
+        raw = VideoFeedback.markBroken("mv_01", raw: raw)
+        XCTAssertTrue(VideoFeedback.isBroken("mv_01", raw: raw))
+        XCTAssertTrue(VideoFeedback.isBroken("mv_02", raw: raw))
+        raw = VideoFeedback.restore("mv_01", raw: raw)
+        XCTAssertFalse(VideoFeedback.isBroken("mv_01", raw: raw))
+        XCTAssertTrue(VideoFeedback.isBroken("mv_02", raw: raw))
+        XCTAssertEqual(raw, "mv_02")
+    }
+
+    func testVideoFeedbackKeepsOnlyRecentEighty() {
+        var raw = ""
+        for i in 0..<85 { raw = VideoFeedback.markBroken("mv_\(i)", raw: raw) }
+        XCTAssertEqual(raw.split(separator: "|").count, 80)
+        XCTAssertFalse(VideoFeedback.isBroken("mv_0", raw: raw))
+        XCTAssertTrue(VideoFeedback.isBroken("mv_84", raw: raw))
+    }
+
+    func testEveryBaseMoveHasDirectVideo() {
         let withVideo = baseMoves.filter { !$0.video.isEmpty }
-        XCTAssertGreaterThanOrEqual(withVideo.count, 45, "精讲视频覆盖不足 45 条：\(withVideo.count)")
+        XCTAssertEqual(withVideo.count, baseMoves.count, "核心动作还有没配精讲视频的：\(baseMoves.filter { $0.video.isEmpty }.map(\.name))")
+        XCTAssertEqual(withVideo.count, 88, "核心动作视频覆盖应为 88 条，实际 \(withVideo.count)")
         XCTAssertEqual(Set(withVideo.map(\.video)).count, withVideo.count, "存在重复的教学视频直链")
         for item in withVideo {
             XCTAssertTrue(item.video.hasPrefix("https://www.iesdouyin.com/share/video/"),

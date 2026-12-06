@@ -122,6 +122,8 @@ struct RootView: View {
             destination = "lib:move:\(args[i + 1])"
         } else if let i = args.firstIndex(of: "-twTab"), args.count > i + 1 {
             destination = args[i + 1]
+        } else if args.contains("-twVideoFilter") {
+            destination = "lib:video"
         } else {
             destination = nil
         }
@@ -181,6 +183,11 @@ struct RootView: View {
             }
         case "lib":
             withAnimation(.snappy(duration: 0.26)) { tab = .lib }
+        case "lib:video":
+            withAnimation(.snappy(duration: 0.26)) { tab = .lib }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                NotificationCenter.default.post(name: .twDeepLink, object: "lib:video")
+            }
         default:
             if key.hasPrefix("lib:move:") {
                 let name = String(key.dropFirst("lib:move:".count))
@@ -425,6 +432,7 @@ struct RootView: View {
             if let move = dict["move"], !move.isEmpty {
                 post("lib:move:\(move)")
             }
+            if dict["video"] == "1" { post("lib:video") }
             return true
         }
         if host == "water" {

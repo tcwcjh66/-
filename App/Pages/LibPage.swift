@@ -9,8 +9,8 @@ struct LibPage: View {
     @State private var query: String = ""
     @State private var queryDraft: String = ""
     @State private var gearFilter: String = "全部"
-    @State private var onlyNewMedia = false
-    @State private var videoOnly = false
+    @AppStorage("tw.lib.onlyNewMedia") private var onlyNewMedia = false
+    @AppStorage("tw.lib.videoOnly") private var videoOnly = false
     @State private var searchWork: DispatchWorkItem?
     @AppStorage("tw.lib.recent") private var recentRaw = ""
     @State private var detail: MoveItem?
@@ -172,7 +172,16 @@ struct LibPage: View {
                 .presentationCornerRadius(28)
         }
         .onReceive(NotificationCenter.default.publisher(for: .twDeepLink)) { note in
-            guard let command = note.object as? String, command.hasPrefix("lib:move:") else { return }
+            guard let command = note.object as? String else { return }
+            if command == "lib:video" {
+                group = "全部"
+                gearFilter = "全部"
+                query = ""
+                queryDraft = ""
+                videoOnly = true
+                return
+            }
+            guard command.hasPrefix("lib:move:") else { return }
             let name = String(command.dropFirst("lib:move:".count))
             if let move = MoveRepository.all.first(where: { $0.name == name }) {
                 detail = move
@@ -388,6 +397,12 @@ struct LibPage: View {
                             .padding(.vertical, 2)
                             .background { Capsule().fill(TWColor.amber.opacity(0.14)) }
                     }
+                    if !move.video.isEmpty {
+                        Image(systemName: "play.rectangle.fill")
+                            .font(.tw(9.5, .bold))
+                            .foregroundStyle(TWColor.purple)
+                            .accessibilityLabel("有精讲视频")
+                    }
                 }
                 Text("\(move.group) · \(move.equipment) · \(move.level)")
                     .font(.tw(12.5, .medium))
@@ -435,6 +450,7 @@ struct MoveDetailSheet: View {
     @State private var move: MoveItem
     @State private var showPR = false
     @State private var videoLink: VideoLink?
+    @AppStorage("tw.video.broken") private var brokenVideoRaw = ""
     /// 叠加对比选中的第二个动作，空 = 不对比
     @State private var compareMove: String = ""
 
@@ -786,42 +802,89 @@ struct MoveDetailSheet: View {
 
     // MARK: - 视频与替代动作
 
-    private var videoBlock: some View {
-        Button {
-            let target = move.video.isEmpty ? moveSearchURL(move.name) : move.video
-            if let url = URL(string: target) {
-                videoLink = VideoLink(url: url)
-            }
-        } label: {
-            HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(LinearGradient(colors: [TWColor.purple.opacity(0.20), TWColor.blue.opacity(0.12)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 54, height: 54)
-                    .overlay {
-                        Image(systemName: "play.fill")
-                            .font(.tw(19, .bold))
-                            .foregroundStyle(TWColor.purple)
-                    }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(move.video.isEmpty ? "看教学视频" : "看精讲视频")
-                        .font(.tw(16, .bold))
-                        .foregroundStyle(TWColor.ink)
-                    Text(move.video.isEmpty ? "App 内打开抖音网页，搜标准示范" : "App 内直接看，不用跳出去")
-                        .font(.tw(12.5, .medium))
-                        .foregroundStyle(TWColor.ink3)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "play.rectangle")
-                    .font(TWFont.caption.weight(.bold))
-                    .foregroundStyle(TWColor.purple)
-            }
-            .padding(14)
-            .twGlass()
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    private var videoIsBroken: Bool {
+        VideoFeedback.isBroken(move.code, raw: brokenVideoRaw)
+    }
+
+    private var videoURLString: String {
+        if !move.video.isEmpty, !videoIsBroken { return move.video }
+        return moveSearchURL(move.name)
+    }
+
+    private func markVideoBroken() {
+        brokenVideoRaw = VideoFeedback.markBroken(move.code, raw: brokenVideoRaw)
+        if let url = URL(string: moveSearchURL(move.name)) {
+            videoLink = VideoLink(url: url)
         }
-        .buttonStyle(.twQuiet)
+    }
+
+    private func restoreVideo() {
+        brokenVideoRaw = VideoFeedback.restore(move.code, raw: brokenVideoRaw)
+    }
+
+    private var videoBlock: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                if let url = URL(string: videoURLString) {
+                    videoLink = VideoLink(url: url)
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(LinearGradient(colors: [TWColor.purple.opacity(0.20), TWColor.blue.opacity(0.12)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: 54, height: 54)
+                        .overlay {
+                            Image(systemName: videoIsBroken ? "magnifyingglass" : "play.fill")
+                                .font(.tw(19, .bold))
+                                .foregroundStyle(TWColor.purple)
+                        }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(videoIsBroken ? "搜同款教学" : (move.video.isEmpty ? "看教学视频" : "看精讲视频"))
+                            .font(.tw(16, .bold))
+                            .foregroundStyle(TWColor.ink)
+                        Text(videoIsBroken
+                             ? "直链已失效 · 抖音搜索兜底"
+                             : (move.video.isEmpty
+                                ? "App 内打开抖音网页，搜标准示范"
+                                : "App 内直接看，不用跳出去"))
+                            .font(.tw(12.5, .medium))
+                            .foregroundStyle(TWColor.ink3)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "play.rectangle")
+                        .font(TWFont.caption.weight(.bold))
+                        .foregroundStyle(TWColor.purple)
+                }
+                .padding(14)
+                .twGlass()
+                .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+            .buttonStyle(.twQuiet)
+            .accessibilityHint("在 App 内打开教学视频")
+
+            if !move.video.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.circle")
+                        .font(.tw(10.5, .semibold))
+                        .foregroundStyle(TWColor.ink3)
+                    Text(videoIsBroken ? "这条直链已标记失效" : "视频打不开？")
+                        .font(.tw(10.5, .medium))
+                        .foregroundStyle(TWColor.ink3)
+                    Spacer(minLength: 0)
+                    Button(videoIsBroken ? "恢复直链" : "标记失效并搜索") {
+                        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                        if videoIsBroken { restoreVideo() } else { markVideoBroken() }
+                    }
+                    .font(.tw(10.5, .bold))
+                    .foregroundStyle(videoIsBroken ? TWColor.mint : TWColor.purple)
+                    .buttonStyle(.twQuiet)
+                    .accessibilityHint(videoIsBroken ? "恢复这条精讲视频直链" : "标记直链失效，并改用抖音搜索")
+                }
+                .padding(.horizontal, 4)
+            }
+        }
     }
 
     @ViewBuilder

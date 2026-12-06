@@ -550,6 +550,21 @@ struct SettingsSheet: View {
                 .lineSpacing(2.5)
                 .fixedSize(horizontal: false, vertical: true)
 
+            if TWSideload.daysLeft <= 2, let exportURL {
+                ShareLink(item: exportURL, subject: Text("Persist到期前备份")) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "square.and.arrow.up")
+                        Text("到期前先导出一份备份")
+                    }
+                    .font(.tw(11.5, .bold))
+                    .foregroundStyle(TWColor.coral)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 8)
+                    .background { Capsule().fill(TWColor.coral.opacity(0.12)) }
+                }
+                .buttonStyle(.twQuiet)
+            }
+
             Button {
                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                 let t = TWSideload.reset()

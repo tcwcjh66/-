@@ -56,6 +56,20 @@ final class MoveDetailUITests: XCTestCase {
                       "搜索卧推后没有结果")
         XCTAssertFalse(app.staticTexts["深蹲"].exists, "搜索没有过滤掉不相关动作")
     }
+    func testVideoFilterShowsEightyEightCuratedMoves() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-twSkipOnboarding", "-twVideoFilter"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["动作库"].waitForExistence(timeout: 20),
+                      "动作库页没有打开")
+        let subtitle = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "88 个精讲")).firstMatch
+        XCTAssertTrue(subtitle.waitForExistence(timeout: 10),
+                      "精讲筛选没有显示 88 条")
+        XCTAssertTrue(app.staticTexts["杠铃平板卧推"].waitForExistence(timeout: 5),
+                      "精讲筛选里缺少核心动作")
+    }
+
     func testThemePickerShowsAllSevenAndApplies() {
         let app = XCUIApplication()
         app.launchArguments = ["-twSkipOnboarding", "-twOpenSettings"]
