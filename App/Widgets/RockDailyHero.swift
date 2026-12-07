@@ -84,7 +84,7 @@ struct RockDailyHero: View {
                     .font(.tw(11, .medium))
                     .foregroundStyle(TWColor.ink3)
             }
-            .padding(.top, 4)
+            .padding(.top, 12)
 
             HStack(spacing: 0) {
                 metric(color: theme.current.brand, label: "活动",
