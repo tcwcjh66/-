@@ -1,9 +1,9 @@
-# 天才威 · iPhone App 工程
+# Persist · iPhone App 工程
 
 这不是网页，是一个可以在 Xcode 里编译出 `.ipa` 安装包的原生 iOS 工程（Capacitor 7 壳 + 单页应用内容 + HealthKit 原生桥）。
 
 Bundle ID：`com.tiancaiwei.app`
-App 名称：天才威
+App 名称：Persist
 版本：1.0.0
 
 ---
