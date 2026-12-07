@@ -118,8 +118,8 @@ final class MemoryPageUITests: XCTestCase {
                       "记忆页没有打开")
         XCTAssertTrue(app.staticTexts["memoryDailyGoals"].exists,
                       "记忆页缺少每日目标")
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "随身记忆")).firstMatch.exists,
-                      "记忆页缺少随身记忆入口")
+        // 3.79 的页头是「记忆」，不再重复写「随身记忆」；每日目标卡已经覆盖入口验收
+
     }
 
     func testMemoryRecordSegmentShowsAllDayRecording() {
