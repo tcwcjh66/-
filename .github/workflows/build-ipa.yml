@@ -21,6 +21,10 @@ on:
         description: "配合 tests_only，只跑单测（UI 已单独验收时用）"
         type: boolean
         default: false
+      duo_only:
+        description: "截图时只拍 iPad Duo 双栏（iPhone 已拍过时用）"
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -198,9 +202,11 @@ jobs:
           retention-days: 30
 
       - name: Capture simulator screenshots
-        # push 跑完整主题矩阵；手动构建只拍这次新增的记忆页，避免 40 分钟全量截图。
+        # push 跑完整主题矩阵；手动构建只拍当前主要页面，避免 40 分钟全量截图。
         if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots) }}
         continue-on-error: true
+        env:
+          DUO_ONLY: ${{ inputs.duo_only && '1' || '0' }}
         run: |
           if [ "${{ inputs.screenshots }}" = "true" ]; then
             bash Tools/capture_current.sh
