@@ -55,9 +55,13 @@ limit() {
 
 boot_install() {
   local dev="$1"
-  xcrun simctl boot "$dev" 2>/dev/null || true
+  echo "booting $dev"
+  limit 120 xcrun simctl boot "$dev" 2>/dev/null || true
+  echo "waiting bootstatus $dev"
   limit 180 xcrun simctl bootstatus "$dev" -b || { echo "::warning::模拟器启动超时：$dev"; return 1; }
+  echo "installing $dev"
   limit 60 xcrun simctl install "$dev" "$APP" || { echo "::warning::安装超时：$dev"; return 1; }
+  echo "ready $dev"
 }
 
 snap() {
