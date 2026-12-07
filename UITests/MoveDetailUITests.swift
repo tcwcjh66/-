@@ -19,6 +19,20 @@ final class MoveDetailUITests: XCTestCase {
                       "详情页缺少动作要点区块")
     }
 
+    func testMove3DOpensFromDetail() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-twSkipOnboarding", "-twMoveCode", "mv_01"]
+        app.launch()
+
+        let button = app.buttons["move3DButton"]
+        XCTAssertTrue(button.waitForExistence(timeout: 25), "动作详情没有出现 3D 入口")
+        button.tap()
+        XCTAssertTrue(app.descendants(matching: .any)
+            .matching(identifier: "move3DSheet")
+            .firstMatch
+            .waitForExistence(timeout: 15), "3D 预览没有打开")
+    }
+
     func testLibraryShowsTodayPicks() {
         let app = XCUIApplication()
         app.launchArguments = ["-twSkipOnboarding", "-twTab", "lib"]

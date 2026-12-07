@@ -905,7 +905,6 @@ struct MemoryPage: View {
     }
 
     private func localAnswer(_ q: String) -> String {
-        let text = reviewDay.segments.map(\.transcript).joined(separator: " ")
         if q.contains("答应") {
             let acts = reviewDay.actions.map(\.text).filter { !$0.isEmpty }
             return acts.isEmpty ? "今天没有识别到明确的承诺。可以补一句「我答应了什么」，下次就会出现在待办里。" : "今天记下的承诺：\n" + acts.joined(separator: "\n")

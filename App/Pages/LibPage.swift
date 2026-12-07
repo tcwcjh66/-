@@ -549,6 +549,7 @@ struct MoveDetailSheet: View {
                         }
                     }
                     .buttonStyle(.twQuiet)
+                    .accessibilityIdentifier("move3DButton")
 
                     if let media {
                         muscleBlock(media)
@@ -688,6 +689,7 @@ struct MoveDetailSheet: View {
         }
         .sheet(isPresented: $show3D) {
             Move3DSheet(move: move, media: media)
+                .accessibilityIdentifier("move3DSheet")
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
         }

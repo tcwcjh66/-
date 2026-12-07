@@ -1762,6 +1762,7 @@ struct BioPage: View {
                 }
             }
             .buttonStyle(.twQuiet)
+            .accessibilityIdentifier("autonomicStart")
         }
         .padding(16)
         .twGlass(radius: 18)
