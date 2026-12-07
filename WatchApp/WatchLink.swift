@@ -3,7 +3,6 @@ import WatchConnectivity
 import ClockKit
 import WatchKit
 import AVFoundation
-import AudioToolbox
 
 /// 手表侧：接收手机推来的心率，回传自己的步数。不依赖 HealthKit。
 final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {

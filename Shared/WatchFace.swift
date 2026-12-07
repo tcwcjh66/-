@@ -5,7 +5,7 @@ import SwiftUI
 /// 注意：第三方 App 不能直接替换系统表盘，这里做的是「App 内表盘 + 复杂功能」：
 /// 抬腕打开 Persist 看到的表盘，以及同步到表盘 complication 的颜色/文案。
 /// 不假装能改系统表盘，避免用户点了“应用”却什么也没发生。
-struct WatchFaceStyle: Identifiable, Hashable {
+struct WatchFaceStyle: Identifiable {
     let id: String
     let name: String
     let subtitle: String
