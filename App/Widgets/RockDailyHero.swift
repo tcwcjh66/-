@@ -42,20 +42,22 @@ struct RockDailyHero: View {
                     size: 226
                 )
 
-                VStack(spacing: -2) {
+                VStack(spacing: -18) {
+                    // 角色是环内的主角：放大到接近环内径，头部约 100pt；
+                    // 百分比压在胸口下沿，像目标应用一样让「人」先被看见。
                     LivingAvatar(
                         asset: store.avatarAsset,
                         mood: store.mood,
                         hour: Calendar.current.component(.hour, from: Date()),
-                        boxWidth: 128,
-                        boxHeight: 122,
-                        artHeight: 110
+                        boxWidth: 184,
+                        boxHeight: 184,
+                        artHeight: 184
                     )
                     .id(store.avatarAsset)
-                    .frame(width: 128, height: 122)
+                    .frame(width: 184, height: 184)
 
                     Text("\(completion)%")
-                        .font(.system(size: 34, weight: .heavy, design: .rounded))
+                        .font(.system(size: 38, weight: .heavy, design: .rounded))
                         .foregroundStyle(TWColor.ink)
                         .monospacedDigit()
 

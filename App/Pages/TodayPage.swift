@@ -49,10 +49,6 @@ struct TodayPage: View {
                 saveBanner(issue)
                     .padding(.bottom, 10)
             }
-            if store.backupStale, Date().timeIntervalSince1970 >= backupSnooze {
-                backupBanner
-                    .padding(.bottom, 10)
-            }
             VStack(spacing: 12) {
                 // 岩团主题：中央粗环 + 角色 + 百分比，信息顺序和目标应用一致
                 if theme.current.id == "rockdaily" {
@@ -75,6 +71,12 @@ struct TodayPage: View {
                         recoveryBar
                     }
                     .twGlass(radius: 24)
+                }
+
+                // 备份提醒放在主卡之后：不挡住 1:1 的日期条和能量环，
+                // 但仍然在首屏第二屏可见，不会把「该备份了」藏掉。
+                if store.backupStale, Date().timeIntervalSince1970 >= backupSnooze {
+                    backupBanner
                 }
 
                 if firstRun { firstRunCard }
