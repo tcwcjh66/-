@@ -654,6 +654,17 @@ final class TWStore: ObservableObject {
     init() {
         load()
         loadPendingSession()
+        // 模拟器截图专用：造一个和目标首页一致的 50% / 2-of-4 / 250ml 状态，
+        // 正常启动不带这个参数，不会动用户数据。
+        if ProcessInfo.processInfo.arguments.contains("-twDemoData") {
+            live.steps = 4200
+            live.moveKcal = 0
+            live.exerciseMin = 30
+            live.standHours = 10
+            live.hrv = 0
+            waterCups = 1
+            waterExtraML = 0
+        }
         // 饮食、照片、训练记录这三个大数组放后台解，首屏不等
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             self?.loadHeavy()

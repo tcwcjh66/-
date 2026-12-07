@@ -89,18 +89,18 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
   xcrun simctl terminate "$IPHONE" com.tiancaiwei.app 2>/dev/null || true
   sleep 1
 
-  snap "$IPHONE" screenshots/01-home.png
+  snap "$IPHONE" screenshots/01-home.png -twDemoData
   snap "$IPHONE" screenshots/02-library.png -twTab lib
   snap "$IPHONE" screenshots/03-move-detail.png -twMoveCode mv_30
   snap "$IPHONE" screenshots/04-flow.png -twTab train
   snap "$IPHONE" screenshots/05-diet.png -twTab meal
   snap "$IPHONE" screenshots/06-bio.png -twTab weight
   snap "$IPHONE" screenshots/07-settings-theme.png -twOpenSettings
-  snap "$IPHONE" screenshots/08-home-mist.png -twTheme mist
   snap "$IPHONE" screenshots/23-memory-today.png -twTab memory
   snap "$IPHONE" screenshots/24-memory-record.png -twTab memory -twMemoryTab record
   snap "$IPHONE" screenshots/25-memory-review.png -twTab memory -twMemoryTab review
   snap "$IPHONE" screenshots/28-memory-faces.png -twTab memory -twOpenMemoryFaces
+  snap "$IPHONE" screenshots/08-home-mist.png -twTheme mist -twDemoData
 fi
 
 if [ "${CAPTURE_IPAD:-0}" = "1" ] && [ -n "${IPAD:-}" ] && boot_install "$IPAD"; then

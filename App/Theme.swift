@@ -135,6 +135,12 @@ struct AuroraBG: View {
                 startRadius: 0, endRadius: 330
             )
 
+            // 岩团在浅色下再压一层奶油纸底：四角光晕只留一丝色相，
+            // 否则截图会偏成淡紫，和目标应用的暖白差一截。
+            if rock && scheme == .light {
+                Color(uiColor: bg[0]).opacity(0.78)
+            }
+
             // 第二层主题：极光带、水波、叶脉、花瓣、电路网格、纸纹。
             // 放在光晕之后，近看才有材质，远看仍由大色块主导。
             TWThemeTexture(theme: t, strength: scheme == .dark ? 1.05 : 0.9)

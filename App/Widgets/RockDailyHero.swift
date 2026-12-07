@@ -23,11 +23,11 @@ struct RockDailyHero: View {
     var body: some View {
         VStack(spacing: 12) {
             ZStack {
-                // 最外圈是一条更淡的轨道，目标环压在它上面，边界更干净
+                // 只留一条很细的外轮廓，彩色环本身才是主角；
+                // 之前 24pt 的灰色外圈在 0% 时会像一个空轮胎。
                 Circle()
-                    .stroke(Color.black.opacity(0.045), lineWidth: 24)
-                    .frame(width: 226, height: 226)
-                    .blur(radius: 0.3)
+                    .stroke(Color.black.opacity(0.045), lineWidth: 1)
+                    .frame(width: 238, height: 238)
 
                 ProgressRing(
                     value: (store.ringMove + store.ringExercise + store.ringStand + store.ringHrv) / 4,
