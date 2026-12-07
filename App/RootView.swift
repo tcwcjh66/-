@@ -352,9 +352,12 @@ struct RootView: View {
                 }
             }
 
-            if duoWide && (tab == .lib || tab == .today) {
+            if duoWide && (tab == .lib || tab == .today || tab == .flow) {
                 Group {
-                    if tab == .today {
+                    if tab == .flow {
+                        DuoFlowPage()
+                            .padding(.top, 34)
+                    } else if tab == .today {
                         DuoHomePage(onOpenFlow: {
                             withAnimation(.snappy(duration: 0.26)) { tab = .flow }
                         }, onOpenMove: { name in
