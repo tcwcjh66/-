@@ -2100,6 +2100,7 @@ struct PageHeader: View {
     let title: String
     var subtitle: String = ""
     var trailing: AnyView? = nil
+    @ObservedObject private var theme = TWThemeManager.shared
 
     var body: some View {
         HStack(alignment: .bottom) {
@@ -2110,7 +2111,21 @@ struct PageHeader: View {
                         .tracking(1.0)
                         .foregroundStyle(TWColor.ink3)
                 }
-                TwGradientText(text: title, size: 28)
+                if theme.current.id == "rockdaily" {
+                    // 和「记忆」页同一套页头：34pt 近黑粗圆体 + 薄荷小圆点。
+                    // 四个主页面不再各拖一条紫蓝渐变，岩团只靠圆点提气。
+                    HStack(spacing: 7) {
+                        Text(title)
+                            .font(.tw(34, .heavy, .rounded))
+                            .foregroundStyle(TWColor.ink)
+                        Circle()
+                            .fill(TWColor.mint)
+                            .frame(width: 7, height: 7)
+                            .shadow(color: TWColor.mint.opacity(0.5), radius: 4)
+                    }
+                } else {
+                    TwGradientText(text: title, size: 28)
+                }
             }
             Spacer()
             if let trailing {
