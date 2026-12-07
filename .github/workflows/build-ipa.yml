@@ -13,6 +13,10 @@ on:
         description: "只跑测试，不出包、不截图"
         type: boolean
         default: false
+      screenshots:
+        description: "手动构建也跑模拟器截图"
+        type: boolean
+        default: false
       logic_only:
         description: "配合 tests_only，只跑单测（UI 已单独验收时用）"
         type: boolean
@@ -156,12 +160,15 @@ jobs:
         run: |
           APP="out/Release-iphoneos/TianCaiWei.app"
           W="out/Release-watchos/TianCaiWeiWatch.app"
-          if [ -d "$APP/Watch/TianCaiWeiWatch.app" ]; then
-            echo "手表 App 已嵌入：$(du -sh "$APP/Watch/TianCaiWeiWatch.app" | cut -f1)"
-          elif [ -d "$W" ]; then
-            echo "嵌入阶段没搬，手动补一份"
+          if [ -d "$W" ]; then
+            # iOS 目标会复用缓存里的旧手表包；这里无条件用刚编出来的覆盖，
+            # 否则 IPA 里的 Watch 可能是上一版，界面和麦克风权限都对不上。
+            rm -rf "$APP/Watch/TianCaiWeiWatch.app"
             mkdir -p "$APP/Watch"
             cp -R "$W" "$APP/Watch/"
+            echo "手表 App 已覆盖为本次构建：$(du -sh "$APP/Watch/TianCaiWeiWatch.app" | cut -f1)"
+            /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Watch/TianCaiWeiWatch.app/Info.plist"
+            /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Watch/TianCaiWeiWatch.app/Info.plist"
           else
             echo "::warning::本包不含手表 App，只能装 iPhone"
           fi
@@ -192,7 +199,7 @@ jobs:
 
       - name: Capture simulator screenshots
         # push 一律跑完整 58 张主题矩阵；手动构建可用仓库变量跳过。
-        if: ${{ !inputs.tests_only && (github.event_name == 'push' || vars.SKIP_SCREENSHOTS != '1') }}
+        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots) }}
         continue-on-error: true
         run: bash Tools/capture_screenshots.sh
 
