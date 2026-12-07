@@ -71,9 +71,10 @@ struct SessionSummarySheet: View {
                         .padding(.top, 8)
 
                     ZStack(alignment: .bottom) {
-                        // 练完切胜利态：叉腰大笑那版
-                        LivingAvatar(asset: "avatar-win", mood: "win", hour: -1)
-                            .frame(height: 288)
+                        // 练完切胜利态：举奖杯大笑那版
+                        LivingAvatar(asset: "avatar-win", mood: "win", hour: -1,
+                                     boxWidth: 220, boxHeight: 220, artHeight: 210)
+                            .frame(height: 220)
                             .scaleEffect(appeared ? 1 : 0.58)
                             .opacity(appeared ? 1 : 0)
 
@@ -93,7 +94,7 @@ struct SessionSummarySheet: View {
                         .shadow(color: TWColor.mint.opacity(0.35), radius: 9, y: 4)
                         .padding(.bottom, 4)
                     }
-                    .frame(height: 288)
+                    .frame(height: 220)
 
                     VStack(spacing: 6) {
                         Text(headline)

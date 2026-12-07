@@ -40,6 +40,8 @@ struct TodayPage: View {
             header
                 .padding(.bottom, 10)
             if theme.current.id == "rockdaily" {
+                rockAIPill
+                    .padding(.bottom, 8)
                 rockDateStrip
                     .padding(.bottom, 10)
             }
@@ -419,6 +421,42 @@ struct TodayPage: View {
                 }
         }
         .buttonStyle(.twQuiet)
+    }
+
+    /// 岩团顶部的「让 AI 帮你记」入口，对应目标应用日期条上方的搜索/记忆胶囊。
+    private var rockAIPill: some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            showMemoryRecorder = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles")
+                    .font(.tw(12, .bold))
+                    .foregroundStyle(theme.current.brand)
+                Text("让 AI 帮你记")
+                    .font(.tw(12.5, .semibold))
+                    .foregroundStyle(TWColor.ink2)
+                Spacer(minLength: 4)
+                Image(systemName: "mic.fill")
+                    .font(.tw(11, .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background { Circle().fill(theme.current.brand) }
+            }
+            .padding(.leading, 13)
+            .padding(.trailing, 5)
+            .frame(height: 44)
+            .background {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(Color(red: 1.0, green: 0.996, blue: 0.988).opacity(0.92))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(Color.black.opacity(0.045), lineWidth: 0.8)
+                    }
+            }
+        }
+        .buttonStyle(.twQuiet)
+        .accessibilityLabel("让 AI 帮你记，打开随身记忆录音")
     }
 
     /// 岩团的日期条：一周七天，今天黑底白字，练过的日子下面点一颗薄荷点。
