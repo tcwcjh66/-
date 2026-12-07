@@ -126,6 +126,7 @@ struct MemoryPage: View {
                     Text("记忆")
                         .font(.tw(34, .heavy, .rounded))
                         .foregroundStyle(TWColor.ink)
+                        .accessibilityIdentifier("memoryPageTitle")
                     Circle()
                         .fill(recorder.recording || phone.watchMemoryRecording ? TWColor.coral : TWColor.mint)
                         .frame(width: 7, height: 7)
@@ -212,6 +213,7 @@ struct MemoryPage: View {
 
             VStack(alignment: .leading, spacing: 7) {
                 Text("每日目标")
+                    .accessibilityIdentifier("memoryDailyGoals")
                     .font(.tw(12, .semibold))
                     .foregroundStyle(TWColor.ink3)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -440,6 +442,7 @@ struct MemoryPage: View {
                     .foregroundStyle(TWColor.mint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("每日全天录音")
+                        .accessibilityIdentifier("memoryAllDayRecording")
                         .font(.tw(16, .bold))
                         .foregroundStyle(TWColor.ink)
                     Text("自动备份 \(memory.retentionDays) 天 · 超期只留文字")

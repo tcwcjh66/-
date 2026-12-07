@@ -198,10 +198,15 @@ jobs:
           retention-days: 30
 
       - name: Capture simulator screenshots
-        # push 一律跑完整 58 张主题矩阵；手动构建可用仓库变量跳过。
+        # push 跑完整主题矩阵；手动构建只拍这次新增的记忆页，避免 40 分钟全量截图。
         if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots) }}
         continue-on-error: true
-        run: bash Tools/capture_screenshots.sh
+        run: |
+          if [ "${{ inputs.screenshots }}" = "true" ]; then
+            bash Tools/capture_memory.sh
+          else
+            bash Tools/capture_screenshots.sh
+          fi
 
       - name: Upload screenshots
         if: always()

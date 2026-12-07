@@ -93,3 +93,29 @@ final class MoveDetailUITests: XCTestCase {
     }
 
 }
+
+final class MemoryPageUITests: XCTestCase {
+    func testMemoryPageOpensWithDailyGoals() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-twSkipOnboarding", "-twTab", "memory"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["memoryPageTitle"].waitForExistence(timeout: 25),
+                      "记忆页没有打开")
+        XCTAssertTrue(app.staticTexts["memoryDailyGoals"].exists,
+                      "记忆页缺少每日目标")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "随身记忆")).firstMatch.exists,
+                      "记忆页缺少随身记忆入口")
+    }
+
+    func testMemoryRecordSegmentShowsAllDayRecording() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-twSkipOnboarding", "-twTab", "memory", "-twMemoryTab", "record"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["memoryAllDayRecording"].waitForExistence(timeout: 25),
+                      "录音分段没有打开全天录音卡")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "自动备份")).firstMatch.exists,
+                      "缺少 7 天自动备份说明")
+    }
+}

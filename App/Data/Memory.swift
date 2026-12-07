@@ -395,7 +395,7 @@ final class TWMemoryStore: ObservableObject {
                                           transferred: true,
                                           important: j == 2))
             }
-            let local = MemoryAI.local(MemoryDay(date: key, summary: "", keywords: s.2,
+            let local = MemoryAI.local(MemoryDay(date: key, summary: "", keywords: s.1,
                                                  highlights: [], actions: [], segments: segs,
                                                  capturedSeconds: i == 0 ? 18_000 : 86_400))
             out.append(MemoryDay(date: key, summary: s.0, keywords: s.2,

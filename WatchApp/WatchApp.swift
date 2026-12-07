@@ -36,6 +36,7 @@ struct WatchHome: View {
             )
             .ignoresSafeArea()
 
+            ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 5) {
                 Text(clock)
                     .font(.system(size: 30, weight: .heavy))
@@ -125,6 +126,8 @@ struct WatchHome: View {
                         .foregroundStyle(.white.opacity(0.55))
                 }
                 .padding(.top, 2)
+            }
+            .padding(.vertical, 2)
             }
         }
         .onReceive(tick) { now = $0 }
@@ -318,6 +321,7 @@ struct WatchMemoryView: View {
                 .offset(y: -60)
                 .ignoresSafeArea()
 
+            ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 8) {
                 HStack {
                     Button {
@@ -415,6 +419,7 @@ struct WatchMemoryView: View {
             }
             .padding(.horizontal, 8)
             .padding(.bottom, 4)
+            }
         }
         .onAppear { pulse = true }
     }
