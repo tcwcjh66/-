@@ -30,21 +30,38 @@ echo "app: $APP"
 mkdir -p screenshots
 for f in screenshots/*.png; do [ -e "$f" ] && rm -f "$f"; done
 
+# macOS runner 没装 GNU timeout；自己包一层，避免 simctl 偶发永久挂住把整个 job 拖死。
+limit() {
+  local secs="$1"; shift
+  "$@" &
+  local pid=$!
+  local i=0
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$i" -ge "$secs" ]; then
+      kill -9 "$pid" 2>/dev/null || true
+      return 124
+    fi
+    sleep 1
+    i=$((i + 1))
+  done
+  wait "$pid"
+}
+
 boot_install() {
   local dev="$1"
   xcrun simctl boot "$dev" 2>/dev/null || true
-  xcrun simctl bootstatus "$dev" -b
-  xcrun simctl install "$dev" "$APP"
+  limit 180 xcrun simctl bootstatus "$dev" -b || { echo "::warning::模拟器启动超时：$dev"; return 1; }
+  limit 60 xcrun simctl install "$dev" "$APP" || { echo "::warning::安装超时：$dev"; return 1; }
 }
 
 snap() {
   local dev="$1" out="$2"; shift 2
   xcrun simctl terminate "$dev" com.tiancaiwei.app 2>/dev/null || true
   sleep 1
-  xcrun simctl launch "$dev" com.tiancaiwei.app -twSkipOnboarding -twSkipNotifyPrompt "$@" >/dev/null || true
+  limit 45 xcrun simctl launch "$dev" com.tiancaiwei.app -twSkipOnboarding -twSkipNotifyPrompt "$@" >/dev/null || true
   sleep 10
   for _ in 1 2 3; do
-    xcrun simctl io "$dev" screenshot "$out" 2>/dev/null || true
+    limit 30 xcrun simctl io "$dev" screenshot "$out" 2>/dev/null || true
     local size
     size=$(stat -f%z "$out" 2>/dev/null || echo 0)
     echo "$out $size bytes"
@@ -54,9 +71,9 @@ snap() {
   echo "::warning::截图可能黑屏：$out"
 }
 
-boot_install "$IPHONE"
+boot_install "$IPHONE" || { echo "::warning::iPhone 模拟器没起来"; exit 1; }
 # 冷启动把图片缓存和首次引导彻底跑完
-xcrun simctl launch "$IPHONE" com.tiancaiwei.app -twSkipOnboarding >/dev/null || true
+limit 45 xcrun simctl launch "$IPHONE" com.tiancaiwei.app -twSkipOnboarding >/dev/null || true
 sleep 22
 xcrun simctl terminate "$IPHONE" com.tiancaiwei.app 2>/dev/null || true
 sleep 1
@@ -72,9 +89,8 @@ snap "$IPHONE" screenshots/24-memory-record.png -twTab memory -twMemoryTab recor
 snap "$IPHONE" screenshots/25-memory-review.png -twTab memory -twMemoryTab review
 snap "$IPHONE" screenshots/28-memory-faces.png -twTab memory -twOpenMemoryFaces
 
-if [ -n "${IPAD:-}" ]; then
-  boot_install "$IPAD"
-  xcrun simctl launch "$IPAD" com.tiancaiwei.app -twSkipOnboarding >/dev/null || true
+if [ -n "${IPAD:-}" ] && boot_install "$IPAD"; then
+  limit 45 xcrun simctl launch "$IPAD" com.tiancaiwei.app -twSkipOnboarding >/dev/null || true
   sleep 24
   xcrun simctl terminate "$IPAD" com.tiancaiwei.app 2>/dev/null || true
   sleep 1
@@ -82,7 +98,7 @@ if [ -n "${IPAD:-}" ]; then
   snap "$IPAD" screenshots/32-duo-library.png -twTab lib
   snap "$IPAD" screenshots/33-duo-flow.png -twTab train
 else
-  echo "::warning::没有 iPad 模拟器，跳过 Duo 双栏截图"
+  echo "::warning::没有可用的 iPad 模拟器，跳过 Duo 双栏截图"
 fi
 
 ls -lh screenshots
