@@ -70,7 +70,7 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
                 do {
                     let session = AVAudioSession.sharedInstance()
                     try session.setCategory(.playAndRecord, mode: .default,
-                                            options: [.mixWithOthers, .allowBluetooth])
+                                            options: [.mixWithOthers])
                     try session.setActive(true)
                     let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                         .appendingPathComponent("memory", isDirectory: true)
