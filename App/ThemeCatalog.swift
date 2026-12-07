@@ -160,6 +160,8 @@ final class TWThemeManager: ObservableObject {
             current = theme
         }
         UserDefaults.standard.set(theme.id, forKey: Self.key)
+        // 用户手动选过主题，就不再让 3.84 的默认迁移覆盖他的选择
+        UserDefaults.standard.set(true, forKey: Self.rockMigrationKey)
     }
 
     /// RootView 取走捕获值，避免下一次无关刷新又恢复旧位置
