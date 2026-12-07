@@ -1011,8 +1011,8 @@ struct MemoryRecorderSheet: View {
     private var orbBars: some View {
         HStack(alignment: .bottom, spacing: 3) {
             ForEach(0..<16, id: \.self) { i in
-                let wave = 0.6 + abs(sin(Double(i) * 0.7))
-                let h = max(4, CGFloat(rec.level) * 26 * wave)
+                let wave: CGFloat = 0.6 + CGFloat(abs(sin(Double(i) * 0.7)))
+                let h: CGFloat = max(4, CGFloat(rec.level) * 26 * wave)
                 Capsule()
                     .fill(TWColor.mint.opacity(rec.recording ? 0.75 : 0.22))
                     .frame(width: 3, height: h)
