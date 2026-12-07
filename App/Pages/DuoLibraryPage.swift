@@ -28,6 +28,14 @@ struct DuoLibraryPage: View {
                 rightPane
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .twDeepLink)) { note in
+            guard let cmd = note.object as? String, cmd.hasPrefix("lib:move:") else { return }
+            let name = String(cmd.dropFirst("lib:move:".count))
+            if let hit = MoveRepository.all.first(where: { $0.name == name }) {
+                selectedCode = hit.code
+                group = "全部"
+            }
+        }
         .sheet(isPresented: $showDetail) {
             MoveDetailSheet(move: selected)
                 .environmentObject(store)

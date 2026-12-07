@@ -352,13 +352,26 @@ struct RootView: View {
                 }
             }
 
-            if duoWide && tab == .lib {
-                DuoLibraryPage()
-                    .padding(.top, 34)
-                    .padding(.bottom, 116)
-                    .background(AuroraBG())
-                    .transition(.opacity)
-                    .zIndex(2)
+            if duoWide && (tab == .lib || tab == .today) {
+                Group {
+                    if tab == .today {
+                        DuoHomePage(onOpenFlow: {
+                            withAnimation(.snappy(duration: 0.26)) { tab = .flow }
+                        }, onOpenMove: { name in
+                            withAnimation(.snappy(duration: 0.26)) { tab = .lib }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                                NotificationCenter.default.post(name: .twDeepLink, object: "lib:move:\(name)")
+                            }
+                        })
+                    } else {
+                        DuoLibraryPage()
+                            .padding(.top, 34)
+                    }
+                }
+                .padding(.bottom, 116)
+                .background(AuroraBG())
+                .transition(.opacity)
+                .zIndex(2)
             }
 
             bottomScrim

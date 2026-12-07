@@ -33,6 +33,7 @@ struct MemoryPage: View {
     @State private var ask = ""
     @State private var answer: String?
     @State private var selectedReviewDate: String = DateFormatter.twDay.string(from: Date())
+    @AppStorage("tw.autonomic.score") private var autonomicScore = 0
 
     private var day: MemoryDay { memory.today }
 
@@ -383,6 +384,17 @@ struct MemoryPage: View {
         .twGlass(radius: 20)
     }
 
+    private var dayContextText: String {
+        var parts: [String] = []
+        if store.sessionSets > 0 { parts.append("训练 \(store.sessionSets) 组") }
+        if store.waterML > 0 { parts.append("饮水 \(store.waterML)ml") }
+        if let sleep = store.lastSleep {
+            parts.append("睡眠 \(sleep.durationMinutes / 60)h\(sleep.durationMinutes % 60)m")
+        }
+        if autonomicScore > 0 { parts.append("松弛度 \(autonomicScore)") }
+        return parts.isEmpty ? "" : "今日上下文 · " + parts.joined(separator: " · ")
+    }
+
     private var aiCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
@@ -400,6 +412,17 @@ struct MemoryPage: View {
                 .foregroundStyle(TWColor.ink2)
                 .fixedSize(horizontal: false, vertical: true)
                 .lineSpacing(3)
+            if !dayContextText.isEmpty {
+                HStack(spacing: 5) {
+                    Image(systemName: "square.stack.3d.up.fill")
+                        .font(.tw(9, .semibold))
+                        .foregroundStyle(TWColor.mint)
+                    Text(dayContextText)
+                        .font(.tw(10, .medium))
+                        .foregroundStyle(TWColor.ink3)
+                        .lineLimit(2)
+                }
+            }
             HStack(spacing: 6) {
                 ForEach(day.keywords.prefix(3), id: \.self) { k in
                     Text(k)

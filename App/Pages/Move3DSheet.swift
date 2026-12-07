@@ -189,7 +189,7 @@ struct Move3DView: UIViewRepresentable {
         floorNode.position = SCNVector3(0, 0, 0)
         scene.rootNode.addChildNode(floorNode)
 
-        let rig = MannequinRig(group: move.group, equipment: move.equipment, seed: stableSeed(move.name))
+        let rig = MannequinRig(name: move.name, group: move.group, equipment: move.equipment, seed: stableSeed(move.name))
         scene.rootNode.addChildNode(rig.root)
         rig.animate()
         return scene
@@ -209,12 +209,14 @@ private final class MannequinRig {
     private let suit = UIColor(red: 0.18, green: 0.22, blue: 0.28, alpha: 1)
     private let accent = UIColor(red: 0.34, green: 0.86, blue: 0.72, alpha: 1)
     private let metal = UIColor(red: 0.52, green: 0.56, blue: 0.62, alpha: 1)
+    private let name: String
     private let group: String
     private let equipment: String
     private let seed: Int
     private var phase: CGFloat = 0
 
-    init(group: String, equipment: String, seed: Int) {
+    init(name: String, group: String, equipment: String, seed: Int) {
+        self.name = name
         self.group = group
         self.equipment = equipment
         self.seed = seed
@@ -353,43 +355,156 @@ private final class MannequinRig {
     }
 
     private func applyBasePose() {
-        // 每个人先有一个自然的站姿，再按动作覆盖
+        // 自然站姿
         joints["shoulderL"]?.eulerAngles = SCNVector3(0.08, 0, -0.10)
         joints["shoulderR"]?.eulerAngles = SCNVector3(0.08, 0, 0.10)
         joints["elbowL"]?.eulerAngles = SCNVector3(-0.16, 0, 0)
         joints["elbowR"]?.eulerAngles = SCNVector3(-0.16, 0, 0)
 
-        let g = group
-        if g.contains("胸") {
+        let n = name
+        let isBench = n.contains("卧推") || n.contains("飞鸟") || n.contains("夹胸") || n.contains("臂屈伸") && n.contains("双杠")
+        let isPushup = n.contains("俯卧撑")
+        let isRow = n.contains("划船") || n.contains("面拉") || n.contains("下压") && n.contains("直臂")
+        let isPull = n.contains("引体") || n.contains("下拉")
+        let isLunge = n.contains("箭步") || n.contains("分腿") || n.contains("保加利亚") || n.contains("单腿")
+        let isCalf = n.contains("提踵") || n.contains("小腿")
+        let isHipThrust = n.contains("臀推") || n.contains("臀桥")
+        let isPlank = n.contains("平板") || n.contains("支撑") || n.contains("龙旗")
+        let isCrunch = n.contains("卷腹") || n.contains("举腿") || n.contains("两头起")
+        let isLateral = n.contains("侧平举") || n.contains("飞鸟") && n.contains("肩")
+        let isFrontRaise = n.contains("前平举")
+        let isShrug = n.contains("耸肩")
+        let isCurl = n.contains("弯举") || n.contains("锤式")
+        let isExtension = n.contains("臂屈伸") || n.contains("下压") && !n.contains("直臂")
+
+        if isBench {
+            joints["hips"]?.position.y = 0.56
+            joints["spine"]?.eulerAngles = SCNVector3(-1.42, 0, 0)
+            joints["chest"]?.eulerAngles = SCNVector3(-0.12, 0, 0)
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-1.35, 0, side == "L" ? -0.16 : 0.16)
+                joints["elbow\(side)"]?.eulerAngles = SCNVector3(-0.28, 0, 0)
+                joints["hip\(side)"]?.eulerAngles = SCNVector3(-1.25, 0, side == "L" ? -0.12 : 0.12)
+                joints["knee\(side)"]?.eulerAngles = SCNVector3(1.45, 0, 0)
+            }
+        } else if isPushup {
+            joints["hips"]?.position.y = 0.56
+            joints["spine"]?.eulerAngles = SCNVector3(1.34, 0, 0)
+            joints["chest"]?.eulerAngles = SCNVector3(0.10, 0, 0)
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-1.30, 0, side == "L" ? -0.20 : 0.20)
+                joints["elbow\(side)"]?.eulerAngles = SCNVector3(-0.12, 0, 0)
+                joints["hip\(side)"]?.eulerAngles = SCNVector3(0.05, 0, side == "L" ? -0.08 : 0.08)
+                joints["knee\(side)"]?.eulerAngles = SCNVector3(0.05, 0, 0)
+            }
+        } else if isPlank {
+            joints["hips"]?.position.y = 0.54
+            joints["spine"]?.eulerAngles = SCNVector3(1.42, 0, 0)
+            joints["chest"]?.eulerAngles = SCNVector3(0.08, 0, 0)
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-1.42, 0, side == "L" ? -0.16 : 0.16)
+                joints["elbow\(side)"]?.eulerAngles = SCNVector3(-0.18, 0, 0)
+                joints["hip\(side)"]?.eulerAngles = SCNVector3(0.03, 0, side == "L" ? -0.08 : 0.08)
+                joints["knee\(side)"]?.eulerAngles = SCNVector3(0.04, 0, 0)
+            }
+        } else if isCrunch {
+            joints["hips"]?.position.y = 0.62
+            joints["spine"]?.eulerAngles = SCNVector3(0.72, 0, 0)
+            joints["chest"]?.eulerAngles = SCNVector3(-0.18, 0, 0)
+            for side in ["L", "R"] {
+                joints["hip\(side)"]?.eulerAngles = SCNVector3(-1.35, 0, side == "L" ? -0.10 : 0.10)
+                joints["knee\(side)"]?.eulerAngles = SCNVector3(1.40, 0, 0)
+                joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-1.05, 0, side == "L" ? -0.12 : 0.12)
+                joints["elbow\(side)"]?.eulerAngles = SCNVector3(-0.35, 0, 0)
+            }
+        } else if isHipThrust {
+            joints["hips"]?.position.y = 0.58
+            joints["spine"]?.eulerAngles = SCNVector3(-0.32, 0, 0)
+            for side in ["L", "R"] {
+                joints["hip\(side)"]?.eulerAngles = SCNVector3(-1.45, 0, side == "L" ? -0.12 : 0.12)
+                joints["knee\(side)"]?.eulerAngles = SCNVector3(1.55, 0, 0)
+            }
+        } else if isLunge {
+            joints["hips"]?.position.y = 0.80
+            joints["spine"]?.eulerAngles = SCNVector3(0.18, 0, 0)
+            joints["hipL"]?.eulerAngles = SCNVector3(-1.35, 0, -0.08)
+            joints["kneeL"]?.eulerAngles = SCNVector3(1.50, 0, 0)
+            joints["hipR"]?.eulerAngles = SCNVector3(0.38, 0, 0.08)
+            joints["kneeR"]?.eulerAngles = SCNVector3(0.25, 0, 0)
+        } else if isCalf {
+            joints["hips"]?.position.y = 1.04
+            for side in ["L", "R"] {
+                joints["hip\(side)"]?.eulerAngles = SCNVector3(0.02, 0, side == "L" ? -0.06 : 0.06)
+                joints["knee\(side)"]?.eulerAngles = SCNVector3(0.02, 0, 0)
+            }
+        } else if isPull {
+            joints["spine"]?.eulerAngles = SCNVector3(-0.10, 0, 0)
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-2.70, 0, side == "L" ? -0.20 : 0.20)
+                joints["elbow\(side)"]?.eulerAngles = SCNVector3(-0.35, 0, 0)
+            }
+        } else if isRow {
+            joints["spine"]?.eulerAngles = SCNVector3(0.68, 0, 0)
+            joints["chest"]?.eulerAngles = SCNVector3(-0.10, 0, 0)
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-0.52, 0, side == "L" ? -0.14 : 0.14)
+                joints["elbow\(side)"]?.eulerAngles = SCNVector3(-0.72, 0, 0)
+            }
+        } else if isLateral {
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-0.18, 0, side == "L" ? -1.18 : 1.18)
+                joints["elbow\(side)"]?.eulerAngles = SCNVector3(-0.18, 0, 0)
+            }
+        } else if isFrontRaise {
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-1.48, 0, side == "L" ? -0.16 : 0.16)
+                joints["elbow\(side)"]?.eulerAngles = SCNVector3(-0.22, 0, 0)
+            }
+        } else if isShrug {
+            joints["shoulderL"]?.position.y = 0.26
+            joints["shoulderR"]?.position.y = 0.26
+            joints["elbowL"]?.eulerAngles = SCNVector3(-0.12, 0, 0)
+            joints["elbowR"]?.eulerAngles = SCNVector3(-0.12, 0, 0)
+        } else if isCurl {
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-0.10, 0, side == "L" ? -0.08 : 0.08)
+                joints["elbow\(side)"]?.eulerAngles = SCNVector3(-1.42, 0, 0)
+            }
+        } else if isExtension {
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-2.45, 0, side == "L" ? -0.12 : 0.12)
+                joints["elbow\(side)"]?.eulerAngles = SCNVector3(-1.20, 0, 0)
+            }
+        } else if group.contains("胸") {
             for side in ["L", "R"] {
                 joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-1.15, 0, side == "L" ? -0.18 : 0.18)
                 joints["elbow\(side)"]?.eulerAngles = SCNVector3(-0.65, 0, 0)
             }
-        } else if g.contains("背") {
+        } else if group.contains("背") {
             joints["spine"]?.eulerAngles = SCNVector3(0.62, 0, 0)
             joints["chest"]?.eulerAngles = SCNVector3(-0.10, 0, 0)
             for side in ["L", "R"] {
                 joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-0.55, 0, side == "L" ? -0.14 : 0.14)
                 joints["elbow\(side)"]?.eulerAngles = SCNVector3(-0.55, 0, 0)
             }
-        } else if g.contains("腿") || g.contains("臀") {
+        } else if group.contains("腿") || group.contains("臀") {
             joints["hips"]?.position.y = 0.82
             for side in ["L", "R"] {
                 joints["hip\(side)"]?.eulerAngles = SCNVector3(-1.05, 0, side == "L" ? -0.10 : 0.10)
                 joints["knee\(side)"]?.eulerAngles = SCNVector3(1.55, 0, 0)
             }
             joints["spine"]?.eulerAngles = SCNVector3(0.30, 0, 0)
-        } else if g.contains("肩") {
+        } else if group.contains("肩") {
             for side in ["L", "R"] {
                 joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-2.65, 0, side == "L" ? -0.14 : 0.14)
                 joints["elbow\(side)"]?.eulerAngles = SCNVector3(-0.25, 0, 0)
             }
-        } else if g.contains("臂") {
+        } else if group.contains("臂") {
             for side in ["L", "R"] {
                 joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-0.15, 0, side == "L" ? -0.08 : 0.08)
                 joints["elbow\(side)"]?.eulerAngles = SCNVector3(-1.35, 0, 0)
             }
-        } else if g.contains("核心") {
+        } else if group.contains("核心") {
             joints["hips"]?.position.y = 0.70
             joints["spine"]?.eulerAngles = SCNVector3(0.95, 0, 0)
             joints["chest"]?.eulerAngles = SCNVector3(-0.15, 0, 0)
@@ -398,10 +513,6 @@ private final class MannequinRig {
                 joints["knee\(side)"]?.eulerAngles = SCNVector3(1.35, 0, 0)
                 joints["shoulder\(side)"]?.eulerAngles = SCNVector3(-1.35, 0, side == "L" ? -0.12 : 0.12)
                 joints["elbow\(side)"]?.eulerAngles = SCNVector3(-0.12, 0, 0)
-            }
-        } else if g.contains("小臂") || g.contains("前臂") {
-            for side in ["L", "R"] {
-                joints["elbow\(side)"]?.eulerAngles = SCNVector3(-1.05, 0, 0)
             }
         }
 
