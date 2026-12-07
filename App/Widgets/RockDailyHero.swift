@@ -42,19 +42,19 @@ struct RockDailyHero: View {
                     size: 226
                 )
 
-                VStack(spacing: 0) {
-                    // 角色放大到环内径的约 2/3，头部约 80pt；
-                    // 百分比必须完整落在角色下方，不能被连帽衫盖住。
+                VStack(spacing: 8) {
+                    // 角色约占环内径的 2/3，头部约 75pt；
+                    // 留 8pt 呼吸位，百分比完整落在角色下方，不被连帽衫压住。
                     LivingAvatar(
                         asset: store.avatarAsset,
                         mood: store.mood,
                         hour: Calendar.current.component(.hour, from: Date()),
-                        boxWidth: 168,
-                        boxHeight: 168,
-                        artHeight: 165
+                        boxWidth: 150,
+                        boxHeight: 152,
+                        artHeight: 150
                     )
                     .id(store.avatarAsset)
-                    .frame(width: 168, height: 168)
+                    .frame(width: 150, height: 152)
 
                     Text("\(completion)%")
                         .font(.system(size: 36, weight: .heavy, design: .rounded))
