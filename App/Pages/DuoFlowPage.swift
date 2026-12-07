@@ -23,7 +23,9 @@ struct DuoFlowPage: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        GeometryReader { geo in
+            let leftWidth = min(304, geo.size.width * 0.42)
+            HStack(spacing: 0) {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
                     header
@@ -34,7 +36,7 @@ struct DuoFlowPage: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 20)
             }
-            .frame(width: 304)
+            .frame(width: leftWidth)
             .background(TWColor.glass(0.30))
 
             Rectangle()
@@ -48,6 +50,7 @@ struct DuoFlowPage: View {
                     .padding(.bottom, 24)
             }
             .frame(maxWidth: .infinity)
+            }
         }
         .onAppear {
             if selected.isEmpty, let first = day.items.first?.name {

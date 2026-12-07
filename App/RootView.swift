@@ -303,7 +303,7 @@ struct RootView: View {
     }
 
     private var duoWide: Bool {
-        UIScreen.main.bounds.width >= 700
+        UIScreen.main.bounds.width >= 500
     }
 
     private var content: some View {

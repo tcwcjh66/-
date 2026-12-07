@@ -8,6 +8,7 @@ struct DuoHomePage: View {
 
     var body: some View {
         GeometryReader { geo in
+            let leftRatio: CGFloat = geo.size.width < 650 ? 0.46 : 0.50
             HStack(spacing: 0) {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 0) {
@@ -17,7 +18,7 @@ struct DuoHomePage: View {
                     .padding(.top, 34)
                     .padding(.bottom, 120)
                 }
-                .frame(width: geo.size.width * 0.50)
+                .frame(width: geo.size.width * leftRatio)
 
                 Rectangle()
                     .fill(TWColor.ink.opacity(0.07))

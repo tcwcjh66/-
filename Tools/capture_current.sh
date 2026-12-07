@@ -1,0 +1,88 @@
+#!/bin/bash
+# 3.83 当前外观验收：iPhone 六个主页 + 记忆四屏 + iPad 三组 Duo 双栏。
+set -euo pipefail
+
+IPHONE=$(xcrun simctl list devices available | awk -F'[()]' '/iPhone/ {print $2; exit}')
+IPAD=$(xcrun simctl list devices available | awk -F'[()]' '/iPad/ {print $2; exit}')
+if [ -z "${IPHONE:-}" ]; then
+  echo "::warning::没有可用 iPhone 模拟器"
+  exit 1
+fi
+echo "iphone: $IPHONE"
+echo "ipad: ${IPAD:-none}"
+
+xcodebuild -project TianCaiWei.xcodeproj \
+  -scheme TianCaiWei \
+  -sdk iphonesimulator \
+  -configuration Debug \
+  -destination "platform=iOS Simulator,id=$IPHONE" \
+  -derivedDataPath out-sim \
+  CODE_SIGNING_ALLOWED=NO \
+  CODE_SIGNING_REQUIRED=NO \
+  CODE_SIGN_IDENTITY="" \
+  build 2>&1 | tee sim-build.log | tail -30
+
+APP="out-sim/Build/Products/Debug-iphonesimulator/TianCaiWei.app"
+[ -d "$APP" ] || APP=$(find out-sim -type d -name 'TianCaiWei.app' | head -1)
+[ -d "$APP" ] || { echo "::warning::模拟器产物没找到"; exit 1; }
+echo "app: $APP"
+
+mkdir -p screenshots
+for f in screenshots/*.png; do [ -e "$f" ] && rm -f "$f"; done
+
+boot_install() {
+  local dev="$1"
+  xcrun simctl boot "$dev" 2>/dev/null || true
+  xcrun simctl bootstatus "$dev" -b
+  xcrun simctl install "$dev" "$APP"
+}
+
+snap() {
+  local dev="$1" out="$2"; shift 2
+  xcrun simctl terminate "$dev" com.tiancaiwei.app 2>/dev/null || true
+  sleep 1
+  xcrun simctl launch "$dev" com.tiancaiwei.app -twSkipOnboarding -twSkipNotifyPrompt "$@" >/dev/null || true
+  sleep 10
+  for _ in 1 2 3; do
+    xcrun simctl io "$dev" screenshot "$out" 2>/dev/null || true
+    local size
+    size=$(stat -f%z "$out" 2>/dev/null || echo 0)
+    echo "$out $size bytes"
+    if [ "$size" -gt 100000 ]; then return 0; fi
+    sleep 4
+  done
+  echo "::warning::截图可能黑屏：$out"
+}
+
+boot_install "$IPHONE"
+# 冷启动把图片缓存和首次引导彻底跑完
+xcrun simctl launch "$IPHONE" com.tiancaiwei.app -twSkipOnboarding >/dev/null || true
+sleep 22
+xcrun simctl terminate "$IPHONE" com.tiancaiwei.app 2>/dev/null || true
+sleep 1
+
+snap "$IPHONE" screenshots/01-home.png
+snap "$IPHONE" screenshots/02-library.png -twTab lib
+snap "$IPHONE" screenshots/03-move-detail.png -twMoveCode mv_30
+snap "$IPHONE" screenshots/04-flow.png -twTab train
+snap "$IPHONE" screenshots/05-diet.png -twTab meal
+snap "$IPHONE" screenshots/06-bio.png -twTab weight
+snap "$IPHONE" screenshots/23-memory-today.png -twTab memory
+snap "$IPHONE" screenshots/24-memory-record.png -twTab memory -twMemoryTab record
+snap "$IPHONE" screenshots/25-memory-review.png -twTab memory -twMemoryTab review
+snap "$IPHONE" screenshots/28-memory-faces.png -twTab memory -twOpenMemoryFaces
+
+if [ -n "${IPAD:-}" ]; then
+  boot_install "$IPAD"
+  xcrun simctl launch "$IPAD" com.tiancaiwei.app -twSkipOnboarding >/dev/null || true
+  sleep 24
+  xcrun simctl terminate "$IPAD" com.tiancaiwei.app 2>/dev/null || true
+  sleep 1
+  snap "$IPAD" screenshots/31-duo-home.png -twTab today
+  snap "$IPAD" screenshots/32-duo-library.png -twTab lib
+  snap "$IPAD" screenshots/33-duo-flow.png -twTab train
+else
+  echo "::warning::没有 iPad 模拟器，跳过 Duo 双栏截图"
+fi
+
+ls -lh screenshots
