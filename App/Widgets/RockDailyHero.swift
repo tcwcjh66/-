@@ -67,7 +67,8 @@ struct RockDailyHero: View {
                 }
                 .offset(y: -4)
             }
-            .frame(height: 226)
+            // 让 238pt 外环完整落在自己的高度里，而不是向下溢出到每日目标行
+            .frame(height: 238)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("今日完成 \(completion)%，每日目标 \(goalsMet)/4")
 
@@ -83,7 +84,7 @@ struct RockDailyHero: View {
                     .font(.tw(11, .medium))
                     .foregroundStyle(TWColor.ink3)
             }
-            .padding(.top, -8)
+            .padding(.top, 4)
 
             HStack(spacing: 0) {
                 metric(color: theme.current.brand, label: "活动",
