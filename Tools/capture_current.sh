@@ -103,7 +103,7 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
   snap "$IPHONE" screenshots/28-memory-faces.png -twTab memory -twOpenMemoryFaces
 fi
 
-if [ -n "${IPAD:-}" ] && boot_install "$IPAD"; then
+if [ "${CAPTURE_IPAD:-0}" = "1" ] && [ -n "${IPAD:-}" ] && boot_install "$IPAD"; then
   limit 45 xcrun simctl launch "$IPAD" com.tiancaiwei.app -twSkipOnboarding >/dev/null || true
   sleep 24
   xcrun simctl terminate "$IPAD" com.tiancaiwei.app 2>/dev/null || true
@@ -112,7 +112,7 @@ if [ -n "${IPAD:-}" ] && boot_install "$IPAD"; then
   snap "$IPAD" screenshots/32-duo-library.png -twTab lib
   snap "$IPAD" screenshots/33-duo-flow.png -twTab train
 else
-  echo "::warning::没有可用的 iPad 模拟器，跳过 Duo 双栏截图"
+  echo "::warning::本轮未开启 iPad 截图（CAPTURE_IPAD=1 才拍），iPhone 截图不受影响"
 fi
 
 ls -lh screenshots
