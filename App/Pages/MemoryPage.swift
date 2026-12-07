@@ -966,38 +966,59 @@ struct MemoryRecorderSheet: View {
     private var orb: some View {
         ZStack {
             ForEach(0..<3, id: \.self) { i in
-                Circle()
-                    .stroke(TWColor.mint.opacity(0.18 - Double(i) * 0.04), lineWidth: 1)
-                    .frame(width: 170 + CGFloat(i) * 52)
-                    .scaleEffect(rec.recording && pulse ? 1.06 : 0.98)
-                    .animation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true).delay(Double(i) * 0.18), value: pulse)
+                orbRing(i)
             }
-            Circle()
-                .fill(RadialGradient(colors: [TWColor.mint.opacity(0.30), TWColor.mint.opacity(0.05)],
-                                     center: .center, startRadius: 4, endRadius: 120))
-                .frame(width: 190, height: 190)
-            VStack(spacing: 6) {
-                Text(rec.recording ? rec.elapsedText : "00:00")
-                    .font(.tw(44, .heavy, .rounded))
-                    .foregroundStyle(TWColor.ink)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                Text(rec.recording ? "录音中" : "准备录音")
-                    .font(.tw(10.5, .semibold))
-                    .tracking(2)
-                    .foregroundStyle(TWColor.mint)
-                HStack(alignment: .bottom, spacing: 3) {
-                    ForEach(0..<16, id: \.self) { i in
-                        Capsule()
-                            .fill(TWColor.mint.opacity(rec.recording ? 0.75 : 0.22))
-                            .frame(width: 3, height: max(4, CGFloat(rec.level) * 26 * (0.6 + abs(sin(Double(i) * 0.7)))))
-                    }
-                }
-                .frame(height: 30)
-            }
+            orbGlow
+            orbContent
         }
         .frame(height: 280)
         .onAppear { pulse = true }
+    }
+
+    private func orbRing(_ i: Int) -> some View {
+        let opacity = 0.18 - Double(i) * 0.04
+        let size = 170 + CGFloat(i) * 52
+        let delay = Double(i) * 0.18
+        return Circle()
+            .stroke(TWColor.mint.opacity(opacity), lineWidth: 1)
+            .frame(width: size, height: size)
+            .scaleEffect(rec.recording && pulse ? 1.06 : 0.98)
+            .animation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true).delay(delay), value: pulse)
+    }
+
+    private var orbGlow: some View {
+        Circle()
+            .fill(RadialGradient(colors: [TWColor.mint.opacity(0.30), TWColor.mint.opacity(0.05)],
+                                 center: .center, startRadius: 4, endRadius: 120))
+            .frame(width: 190, height: 190)
+    }
+
+    private var orbContent: some View {
+        VStack(spacing: 6) {
+            Text(rec.recording ? rec.elapsedText : "00:00")
+                .font(.tw(44, .heavy, .rounded))
+                .foregroundStyle(TWColor.ink)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+            Text(rec.recording ? "录音中" : "准备录音")
+                .font(.tw(10.5, .semibold))
+                .tracking(2)
+                .foregroundStyle(TWColor.mint)
+            orbBars
+        }
+    }
+
+    private var orbBars: some View {
+        HStack(alignment: .bottom, spacing: 3) {
+            ForEach(0..<16, id: \.self) { i in
+                let wave = 0.6 + abs(sin(Double(i) * 0.7))
+                let h = max(4, CGFloat(rec.level) * 26 * wave)
+                Capsule()
+                    .fill(TWColor.mint.opacity(rec.recording ? 0.75 : 0.22))
+                    .frame(width: 3, height: h)
+            }
+        }
+        .frame(height: 30)
     }
 
     private var action: some View {
