@@ -453,6 +453,7 @@ struct MoveDetailSheet: View {
     @AppStorage("tw.video.broken") private var brokenVideoRaw = ""
     /// 叠加对比选中的第二个动作，空 = 不对比
     @State private var compareMove: String = ""
+    @State private var show3D = false
 
     init(move: MoveItem) {
         _move = State(initialValue: move)
@@ -517,6 +518,37 @@ struct MoveDetailSheet: View {
                         GlassPill(text: move.equipment, tint: TWColor.blue)
                         GlassPill(text: move.level, tint: TWColor.amber)
                     }
+
+                    Button {
+                        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                        show3D = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "cube.transparent.fill")
+                                .font(.tw(15, .semibold))
+                            Text("3D 动作预览")
+                                .font(.tw(13.5, .bold))
+                            Spacer()
+                            Text("拖拽旋转 · 60fps")
+                                .font(.tw(10))
+                                .foregroundStyle(TWColor.ink3)
+                            Image(systemName: "chevron.right")
+                                .font(.tw(9, .bold))
+                                .foregroundStyle(TWColor.ink3)
+                        }
+                        .foregroundStyle(TWColor.ink)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 11)
+                        .background {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(TWColor.glass(0.48))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .strokeBorder(TWColor.mint.opacity(0.25), lineWidth: 1)
+                                }
+                        }
+                    }
+                    .buttonStyle(.twQuiet)
 
                     if let media {
                         muscleBlock(media)
@@ -653,6 +685,11 @@ struct MoveDetailSheet: View {
         .sheet(item: $videoLink) { link in
             SafariSheet(url: link.url)
                 .ignoresSafeArea()
+        }
+        .sheet(isPresented: $show3D) {
+            Move3DSheet(move: move, media: media)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
         }
     }
 

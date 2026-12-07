@@ -14,6 +14,7 @@ final class PulseMeter: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
 
     @Published var bpm: Int = 0
     @Published var hrv: Int = 0
+    @Published var sdnn: Int = 0
     @Published var quality: String = "等待信号"
     @Published var elapsed: Double = 0
     @Published var wave: [Double] = []
@@ -29,11 +30,13 @@ final class PulseMeter: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
     private var uiTimer: Timer?
     private var configured = false
 
-    let duration: Double = 30
+    /// 默认 30 秒；自主神经测试会把它调到 60 秒
+    var duration: Double = 30
 
     // MARK: - 控制
 
-    func start() {
+    func start(seconds: Double? = nil) {
+        if let seconds { duration = seconds }
         guard !running else { return }
         errorText = nil
         finished = false
@@ -41,6 +44,7 @@ final class PulseMeter: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
         wave.removeAll()
         bpm = 0
         hrv = 0
+        sdnn = 0
         quality = "把指腹盖住镜头"
         elapsed = 0
 
@@ -71,6 +75,7 @@ final class PulseMeter: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
         wave.removeAll()
         bpm = 0
         hrv = 0
+        sdnn = 0
         elapsed = 0
         finished = false
         quality = "把指腹盖住镜头"
@@ -180,8 +185,8 @@ final class PulseMeter: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
 
         let t = CACurrentMediaTime()
         raw.append((t, sum / Double(n)))
-        if raw.count > 1400 {
-            raw.removeFirst(500)
+        if raw.count > 3600 {
+            raw.removeFirst(600)
         }
 
         frameTick += 1
@@ -200,6 +205,7 @@ final class PulseMeter: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
             self.quality = result.note
             if let b = result.bpm { self.bpm = b }
             if let r = result.hrv { self.hrv = r }
+            if let s = result.sdnn { self.sdnn = s }
         }
     }
 
@@ -207,17 +213,18 @@ final class PulseMeter: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
         var wave: [Double]
         var bpm: Int?
         var hrv: Int?
+        var sdnn: Int?
         var note: String
     }
 
     private func solve() -> Solution {
         let n = raw.count
-        guard n > 140 else { return Solution(wave: [], bpm: nil, hrv: nil, note: "把指腹盖稳一点") }
+        guard n > 140 else { return Solution(wave: [], bpm: nil, hrv: nil, sdnn: nil, note: "把指腹盖稳一点") }
 
-        let tEnd = raw[n - 1].t
-        let recent = raw.filter { $0.t > tEnd - 12 }
+        // 30 秒测心率、60 秒测自主神经都用整段 RR；曲线只显示最后 110 帧
+        let recent = raw
         guard recent.count > 120 else {
-            return Solution(wave: [], bpm: nil, hrv: nil, note: "正在采集")
+            return Solution(wave: [], bpm: nil, hrv: nil, sdnn: nil, note: "正在采集")
         }
 
         let vals = recent.map { $0.v }
@@ -243,7 +250,7 @@ final class PulseMeter: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
         }
 
         guard peaks.count >= 3 else {
-            return Solution(wave: shown, bpm: nil, hrv: nil, note: "信号偏弱，手指压紧一点")
+            return Solution(wave: shown, bpm: nil, hrv: nil, sdnn: nil, note: "信号偏弱，手指压紧一点")
         }
 
         var rr: [Double] = []
@@ -252,13 +259,13 @@ final class PulseMeter: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
             if d > 0.30 && d < 1.60 { rr.append(d) }
         }
         guard rr.count >= 2 else {
-            return Solution(wave: shown, bpm: nil, hrv: nil, note: "还在找节拍")
+            return Solution(wave: shown, bpm: nil, hrv: nil, sdnn: nil, note: "还在找节拍")
         }
 
         let meanRR = rr.reduce(0, +) / Double(rr.count)
         let bpm = Int(60.0 / meanRR)
         guard bpm >= 40 && bpm <= 200 else {
-            return Solution(wave: shown, bpm: nil, hrv: nil, note: "读数不稳，重测一次")
+            return Solution(wave: shown, bpm: nil, hrv: nil, sdnn: nil, note: "读数不稳，重测一次")
         }
 
         var sq = 0.0
@@ -268,6 +275,12 @@ final class PulseMeter: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
         }
         let rmssd = rr.count > 1 ? sqrt(sq / Double(rr.count - 1)) : 0
         let hrv = Int(rmssd * 1000)
+        var variance = 0.0
+        for value in rr {
+            let d = value - meanRR
+            variance += d * d
+        }
+        let sdnn = Int(sqrt(variance / Double(rr.count)) * 1000)
 
         // 质量：RR 的变异不能过大，过大多半是峰检错了
         let cv = rmssd / meanRR
@@ -280,7 +293,7 @@ final class PulseMeter: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
             note = "有轻微抖动"
         }
 
-        return Solution(wave: shown, bpm: bpm, hrv: max(hrv, 0), note: note)
+        return Solution(wave: shown, bpm: bpm, hrv: max(hrv, 0), sdnn: max(sdnn, 0), note: note)
     }
 
     // MARK: - 计时

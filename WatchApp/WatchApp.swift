@@ -29,12 +29,8 @@ struct WatchHome: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [link.faceStyle.top, link.faceStyle.bottom],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            WatchFaceLiveBackground(style: link.faceStyle)
+                .ignoresSafeArea()
 
             ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 5) {
@@ -313,12 +309,7 @@ struct WatchMemoryView: View {
 
     var body: some View {
         ZStack {
-            style.gradient.ignoresSafeArea()
-            Circle()
-                .fill(style.accent.opacity(0.20))
-                .frame(width: 260, height: 260)
-                .blur(radius: 80)
-                .offset(y: -60)
+            WatchFaceLiveBackground(style: style, speed: 1.15)
                 .ignoresSafeArea()
 
             ScrollView(.vertical, showsIndicators: false) {

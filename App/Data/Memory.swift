@@ -310,6 +310,39 @@ final class TWMemoryStore: ObservableObject {
         return fm.fileExists(atPath: u.path) ? u : nil
     }
 
+    func updateTranscript(segmentID: UUID, text: String) {
+        for i in days.indices {
+            if let j = days[i].segments.firstIndex(where: { $0.id == segmentID }) {
+                days[i].segments[j].transcript = text
+                scheduleSave()
+                return
+            }
+        }
+    }
+
+    /// 把还没转写的真实录音补成文字。每次最多处理几条，避免一进页面就卡住。
+    @MainActor
+    func transcribePending(limit: Int = 4) async -> Int {
+        var targets: [(UUID, URL)] = []
+        for day in days {
+            for seg in day.segments where seg.transcript.isEmpty {
+                if let url = fileURL(for: seg) {
+                    targets.append((seg.id, url))
+                    if targets.count >= limit { break }
+                }
+            }
+            if targets.count >= limit { break }
+        }
+        var done = 0
+        for (id, url) in targets {
+            if let text = await TWMemoryTranscriber.shared.transcribe(url: url), !text.isEmpty {
+                updateTranscript(segmentID: id, text: text)
+                done += 1
+            }
+        }
+        return done
+    }
+
     /// 导出当天纯文本，直接进系统分享。
     func transcriptText(for day: MemoryDay) -> String {
         var lines = ["Persist 随身记忆 · \(day.shortDateText) \(day.weekdayText)", ""]

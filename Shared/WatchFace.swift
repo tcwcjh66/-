@@ -74,3 +74,142 @@ struct WatchFaceStyle: Identifiable {
         LinearGradient(colors: [top, bottom], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
+
+/// App 内的动态表盘背景。不是系统表盘替换，只是让抬腕看到的 Persist 表盘真的会动。
+/// 8 套主题各有自己的粒子/光带语言，30fps 渲染，静止时 TimelineView 会降频。
+struct WatchFaceLiveBackground: View {
+    let style: WatchFaceStyle
+    var speed: Double = 1
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate * speed
+            ZStack {
+                style.gradient
+                Canvas { ctx, size in
+                    draw(ctx: &ctx, size: size, t: t)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func draw(ctx: inout GraphicsContext, size: CGSize, t: Double) {
+        let w = size.width
+        let h = size.height
+        let tt = CGFloat(t)
+
+        // 两团缓慢游动的柔光，所有主题共用
+        ctx.addFilter(.blur(radius: max(18, w * 0.16)))
+        let b1 = CGPoint(x: w * (0.28 + 0.12 * sn(t * 0.22)),
+                         y: h * (0.30 + 0.08 * cs(t * 0.18)))
+        ctx.fill(Path(ellipseIn: CGRect(x: b1.x - w * 0.18, y: b1.y - w * 0.18,
+                                        width: w * 0.36, height: w * 0.36)),
+                 with: .color(style.accent.opacity(0.18)))
+        let b2 = CGPoint(x: w * (0.72 + 0.10 * cs(t * 0.16)),
+                         y: h * (0.68 + 0.07 * sn(t * 0.21)))
+        ctx.fill(Path(ellipseIn: CGRect(x: b2.x - w * 0.16, y: b2.y - w * 0.16,
+                                        width: w * 0.32, height: w * 0.32)),
+                 with: .color(style.accent2.opacity(0.13)))
+
+        switch style.id {
+        case "ocean":
+            for i in 0..<18 {
+                let seed = CGFloat(i) * 0.618
+                let x = w * (0.08 + 0.84 * fract(seed + 0.07 * sn(t * 0.20 + Double(i))))
+                let progress = fract(CGFloat(tt) * 0.035 + seed)
+                let y = h * (1.05 - progress * 1.1)
+                let r = 1.2 + 3.2 * fract(seed * 3.1)
+                let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+                ctx.stroke(Path(ellipseIn: rect), with: .color(style.accent.opacity(0.24)), lineWidth: 0.7)
+            }
+        case "sakura":
+            for i in 0..<14 {
+                let seed = CGFloat(i) * 0.517
+                let x = w * fract(seed + 0.035 * sn(t * 0.5 + Double(i) * 1.7))
+                let y = h * fract(seed * 0.8 + CGFloat(tt) * 0.018)
+                let s = 2.0 + 3.6 * fract(seed * 2.3)
+                var p = Path()
+                p.addEllipse(in: CGRect(x: x, y: y, width: s * 1.6, height: s))
+                ctx.fill(p, with: .color(style.accent.opacity(0.32)))
+            }
+        case "forest":
+            for i in 0..<16 {
+                let seed = CGFloat(i) * 0.731
+                let x = w * fract(seed + 0.06 * sn(t * 0.28 + Double(i)))
+                let y = h * fract(seed * 1.3 + CGFloat(tt) * 0.012)
+                let r = 1.0 + 2.2 * fract(seed * 4.7)
+                let alpha = 0.20 + 0.25 * (0.5 + 0.5 * sn(t * 0.8 + Double(i)))
+                ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
+                         with: .color(style.accent.opacity(Double(alpha))))
+            }
+        case "sunset":
+            for i in 0..<20 {
+                let seed = CGFloat(i) * 0.433
+                let x = w * fract(seed + 0.02 * sn(t * 0.17 + Double(i)))
+                let y = h * fract(seed * 0.6 + CGFloat(tt) * 0.008)
+                let r = 0.8 + 1.6 * fract(seed * 3.9)
+                ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r, height: r)),
+                         with: .color(style.accent2.opacity(0.30)))
+            }
+        case "cream":
+            for i in 0..<24 {
+                let seed = CGFloat(i) * 0.377
+                let y = h * fract(seed + CGFloat(tt) * 0.003)
+                let x = w * fract(seed * 2.7)
+                var p = Path()
+                p.move(to: CGPoint(x: x, y: y))
+                p.addLine(to: CGPoint(x: x + w * (0.06 + 0.10 * fract(seed)), y: y + 0.4))
+                ctx.stroke(p, with: .color(style.accent2.opacity(0.10)), lineWidth: 0.6)
+            }
+        case "graphite":
+            let step = max(18, w / 9)
+            var grid = Path()
+            var x: CGFloat = 0
+            while x < w { grid.move(to: CGPoint(x: x, y: 0)); grid.addLine(to: CGPoint(x: x, y: h)); x += step }
+            var y: CGFloat = 0
+            while y < h { grid.move(to: CGPoint(x: 0, y: y)); grid.addLine(to: CGPoint(x: w, y: y)); y += step }
+            ctx.stroke(grid, with: .color(style.accent.opacity(0.055)), lineWidth: 0.5)
+            let scanY = h * fract(CGFloat(tt) * 0.045)
+            var scan = Path()
+            scan.move(to: CGPoint(x: 0, y: scanY))
+            scan.addLine(to: CGPoint(x: w, y: scanY))
+            ctx.stroke(scan, with: .color(style.accent.opacity(0.18)), lineWidth: 1)
+        case "aurora":
+            for band in 0..<3 {
+                var p = Path()
+                let baseY = h * (0.30 + CGFloat(band) * 0.13)
+                p.move(to: CGPoint(x: -w * 0.1, y: baseY))
+                var x: CGFloat = -w * 0.1
+                while x < w * 1.1 {
+                    let y = baseY + sn(Double(x / max(w, 1)) * 5.2 + t * (0.35 + Double(band) * 0.08)) * h * 0.05
+                    p.addLine(to: CGPoint(x: x, y: y))
+                    x += max(4, w / 34)
+                }
+                ctx.stroke(p, with: .color((band == 1 ? style.accent2 : style.accent).opacity(0.16)),
+                           style: StrokeStyle(lineWidth: max(4, w * 0.035), lineCap: .round))
+            }
+        default:
+            for i in 0..<18 {
+                let seed = CGFloat(i) * 0.593
+                let x = w * fract(seed + 0.05 * sn(t * 0.4 + Double(i) * 1.3))
+                let y = h * fract(seed * 1.6 + CGFloat(tt) * 0.015)
+                let r = 0.8 + 2.0 * fract(seed * 5.1)
+                let alpha = 0.16 + 0.28 * (0.5 + 0.5 * sn(t * 1.1 + Double(i)))
+                ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r, height: r)),
+                         with: .color(style.accent.opacity(Double(alpha))))
+            }
+        }
+    }
+
+    private func sn(_ x: Double) -> CGFloat { CGFloat(sin(x)) }
+    private func cs(_ x: Double) -> CGFloat { CGFloat(cos(x)) }
+
+    private func fract(_ x: CGFloat) -> CGFloat {
+        x - floor(x)
+    }
+
+    private func fract(_ x: Double) -> Double {
+        x - floor(x)
+    }
+}

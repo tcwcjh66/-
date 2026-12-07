@@ -7,6 +7,11 @@ struct BioPage: View {
     @EnvironmentObject var live: TWLive
 
     @State private var showPulse = false
+    @State private var showAutonomic = false
+    @AppStorage("tw.autonomic.score") private var autonomicScore = 0
+    @AppStorage("tw.autonomic.sdnn") private var autonomicSDNN = 0
+    @AppStorage("tw.autonomic.rmssd") private var autonomicRMSSD = 0
+    @AppStorage("tw.autonomic.date") private var autonomicDate = ""
     @State private var showManual = false
     @State private var manualText = ""
     @State private var motionStatus: String = "未查询"
@@ -44,6 +49,7 @@ struct BioPage: View {
             }
             heatmapCard
             hrCard
+            autonomicCard
             watchSyncCard
             spo2Card
             stepCard
@@ -88,6 +94,11 @@ struct BioPage: View {
                 store.hrv = hrv
                 PhoneLink.shared.pushToWatch()
             }
+        }
+        .sheet(isPresented: $showAutonomic) {
+            AutonomicSheet()
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
         }
         .sheet(isPresented: $showManual) {
             ManualHeartSheet(text: $manualText) { bpm in
@@ -1679,6 +1690,78 @@ struct BioPage: View {
                 }
                 .buttonStyle(.twQuiet)
             }
+        }
+        .padding(16)
+        .twGlass(radius: 18)
+    }
+
+    // MARK: - 自主神经
+
+    private var autonomicCard: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack {
+                HStack(spacing: 8) {
+                    Image(systemName: "brain.head.profile")
+                        .font(.tw(15, .semibold))
+                        .foregroundStyle(TWColor.mint)
+                    Text("自主神经")
+                        .font(.tw(16, .bold))
+                        .foregroundStyle(TWColor.ink)
+                }
+                Spacer()
+                GlassPill(text: "60 秒 · SDNN/RMSSD", tint: TWColor.mint)
+            }
+
+            if autonomicScore > 0 {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("\(autonomicScore)")
+                        .font(.tw(46, .heavy))
+                        .foregroundStyle(TWColor.mint)
+                        .contentTransition(.numericText())
+                    Text("/ 100 松弛度")
+                        .font(.tw(12.5, .semibold))
+                        .foregroundStyle(TWColor.ink3)
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("SDNN \(autonomicSDNN) · RMSSD \(autonomicRMSSD)")
+                            .font(.tw(11, .semibold))
+                            .foregroundStyle(TWColor.ink2)
+                        Text(autonomicDate)
+                            .font(.tw(10))
+                            .foregroundStyle(TWColor.ink3)
+                    }
+                }
+            } else {
+                Text("把压力测成一条曲线：同时看 SDNN 和 RMSSD，比单看 HRV 更稳。")
+                    .font(.tw(12.5))
+                    .foregroundStyle(TWColor.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Button {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                showAutonomic = true
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "waveform.path.ecg.rectangle")
+                        .font(TWFont.body.weight(.bold))
+                    Text(autonomicScore > 0 ? "再测 60 秒" : "开始 60 秒测试")
+                        .font(.tw(14, .bold))
+                    Spacer()
+                    Text("坐稳 · 指腹盖镜头")
+                        .font(.tw(10.5))
+                        .foregroundStyle(.white.opacity(0.66))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .background {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(LinearGradient(colors: [TWColor.mint, TWColor.blue],
+                                             startPoint: .leading, endPoint: .trailing))
+                }
+            }
+            .buttonStyle(.twQuiet)
         }
         .padding(16)
         .twGlass(radius: 18)

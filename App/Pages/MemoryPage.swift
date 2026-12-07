@@ -27,6 +27,7 @@ struct MemoryPage: View {
     @State private var showSettings = false
     @State private var showFaces = false
     @State private var pulling = false
+    @State private var transcribing = false
     @State private var toast: String?
     @State private var reviewBusy = false
     @State private var ask = ""
@@ -499,6 +500,19 @@ struct MemoryPage: View {
             .buttonStyle(.twQuiet)
             .disabled(pulling)
 
+            Button {
+                TWHaptic.tap(.soft)
+                transcribeMissing()
+            } label: {
+                actionRow(icon: "text.bubble.fill",
+                          title: transcribing ? "正在本机转写…" : "补全没转写的录音",
+                          subtitle: "Speech · 50 秒分块",
+                          tint: TWColor.amber,
+                          primary: false)
+            }
+            .buttonStyle(.twQuiet)
+            .disabled(transcribing)
+
             HStack(spacing: 8) {
                 Button {
                     TWHaptic.tap(.soft)
@@ -525,6 +539,17 @@ struct MemoryPage: View {
                 }
                 .buttonStyle(.twQuiet)
             }
+        }
+    }
+
+    private func transcribeMissing() {
+        guard !transcribing else { return }
+        transcribing = true
+        Task { @MainActor in
+            let n = await memory.transcribePending(limit: 6)
+            transcribing = false
+            showToast(n > 0 ? "转写完成 \(n) 段，已写回时间线" : "没有待转写的录音")
+            if n > 0 { await memory.regenerateSummary(for: memory.todayKey, useAI: true) }
         }
     }
 
@@ -1062,6 +1087,13 @@ struct MemoryRecorderSheet: View {
         memory.addSegment(seg)
         saved = true
         TWHaptic.success()
+        Task { @MainActor in
+            if let url = memory.fileURL(for: seg),
+               let text = await TWMemoryTranscriber.shared.transcribe(url: url), !text.isEmpty {
+                memory.updateTranscript(segmentID: seg.id, text: text)
+                await memory.regenerateSummary(for: seg.date, useAI: true)
+            }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { dismiss() }
     }
 
