@@ -87,6 +87,8 @@ struct AuroraBG: View {
     var body: some View {
         let t = theme.current
         let bg = scheme == .dark ? t.darkBG : t.lightBG
+        // 岩团要的是干净的奶油纸底，四角光晕只留一丝色相，不能抢首页的彩环
+        let rock = t.id == "rockdaily"
         ZStack {
             // 底色不再是一块均匀的奶油，让每个主题从左上到右下先有色相偏移
             LinearGradient(
@@ -99,8 +101,8 @@ struct AuroraBG: View {
             LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0),
-                    .init(color: t.brand.opacity(scheme == .dark ? 0.18 : 0.10), location: 0.34),
-                    .init(color: t.accent.opacity(scheme == .dark ? 0.15 : 0.08), location: 0.62),
+                    .init(color: t.brand.opacity(scheme == .dark ? 0.18 : (rock ? 0.035 : 0.10)), location: 0.34),
+                    .init(color: t.accent.opacity(scheme == .dark ? 0.15 : (rock ? 0.030 : 0.08)), location: 0.62),
                     .init(color: .clear, location: 1)
                 ],
                 startPoint: .topLeading,
@@ -110,25 +112,25 @@ struct AuroraBG: View {
             // 四角光晕：品牌色、强调色、第二品牌色、冷高光各守一角，
             // 比原来三团同位置的紫雾更有层次，石墨也不会再是一块灰。
             RadialGradient(
-                colors: [t.brand.opacity(scheme == .dark ? 0.64 : 0.38), .clear],
+                colors: [t.brand.opacity(scheme == .dark ? 0.64 : (rock ? 0.085 : 0.38)), .clear],
                 center: UnitPoint(x: 0.10, y: 0.08),
                 startRadius: 0, endRadius: 380
             )
 
             RadialGradient(
-                colors: [t.accent.opacity(scheme == .dark ? 0.50 : 0.30), .clear],
+                colors: [t.accent.opacity(scheme == .dark ? 0.50 : (rock ? 0.065 : 0.30)), .clear],
                 center: UnitPoint(x: 0.92, y: 0.13),
                 startRadius: 0, endRadius: 360
             )
 
             RadialGradient(
-                colors: [t.brand2.opacity(scheme == .dark ? 0.46 : 0.26), .clear],
+                colors: [t.brand2.opacity(scheme == .dark ? 0.46 : (rock ? 0.060 : 0.26)), .clear],
                 center: UnitPoint(x: 0.82, y: 0.92),
                 startRadius: 0, endRadius: 390
             )
 
             RadialGradient(
-                colors: [t.highlight.opacity(scheme == .dark ? 0.34 : 0.18), .clear],
+                colors: [t.highlight.opacity(scheme == .dark ? 0.34 : (rock ? 0.045 : 0.18)), .clear],
                 center: UnitPoint(x: 0.12, y: 0.78),
                 startRadius: 0, endRadius: 330
             )

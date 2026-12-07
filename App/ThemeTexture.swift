@@ -10,11 +10,13 @@ enum TWTextureKind: Hashable {
     case petals   // 樱花：花瓣散景
     case circuit  // 石墨：电路网格
     case paper    // 奶油：纸纹
+    case rings    // 岩团：右上角同心彩弧
 }
 
 extension TWTheme {
     var textureKind: TWTextureKind {
         switch id {
+        case "rockdaily": return .rings
         case "ocean": return .waves
         case "sunset": return .sun
         case "forest": return .leaves
@@ -54,6 +56,8 @@ struct TWThemeTexture: View {
                 circuit(&context, size, alpha: a)
             case .paper:
                 paper(&context, size, alpha: a)
+            case .rings:
+                rings(&context, size, alpha: a)
             }
         }
         .blendMode(scheme == .dark ? .screen : .softLight)
@@ -236,6 +240,44 @@ struct TWThemeTexture: View {
                                                     width: r * 2, height: r * 2)),
                              with: .color(theme.highlight.opacity(a * 0.85)))
             }
+        }
+    }
+
+    // MARK: - 岩团
+
+    /// 右上角四圈很淡的同心圆弧，对应目标应用的能量环语言。
+    /// 只取右上半弧，避免整屏都是圆；底色越干净，越能把首页的粗环托出来。
+    private func rings(_ context: inout GraphicsContext, _ size: CGSize, alpha a: Double) {
+        let center = CGPoint(x: size.width * 0.92, y: size.height * 0.08)
+        let minSide = min(size.width, size.height)
+        let colors = [theme.brand, theme.brand2, theme.accent, theme.highlight]
+        for i in 0..<4 {
+            let radius = minSide * (0.20 + CGFloat(i) * 0.13)
+            var p = Path()
+            p.addArc(center: center,
+                     radius: radius,
+                     startAngle: .degrees(105),
+                     endAngle: .degrees(305),
+                     clockwise: false)
+            context.stroke(
+                p,
+                with: .color(colors[i].opacity(a * (0.52 - Double(i) * 0.07))),
+                style: StrokeStyle(lineWidth: compact ? 2.2 : 5.5, lineCap: .round)
+            )
+        }
+
+        // 几个很小的实心点，近看能看出不是一张纯渐变
+        for i in 0..<7 {
+            let angle = Double(112 + i * 26) * .pi / 180
+            let r = minSide * (0.19 + CGFloat(i % 3) * 0.12)
+            let point = CGPoint(x: center.x + CGFloat(cos(angle)) * r,
+                                y: center.y + CGFloat(sin(angle)) * r)
+            let dot: CGFloat = compact ? 1.3 : 2.4
+            context.fill(
+                Path(ellipseIn: CGRect(x: point.x - dot, y: point.y - dot,
+                                       width: dot * 2, height: dot * 2)),
+                with: .color(colors[i % colors.count].opacity(a * 0.55))
+            )
         }
     }
 

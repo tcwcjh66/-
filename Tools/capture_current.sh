@@ -1,5 +1,5 @@
 #!/bin/bash
-# 3.83 当前外观验收：iPhone 六个主页 + 记忆四屏 + iPad 三组 Duo 双栏。
+# 3.84 当前外观验收：iPhone 七个主页 + 记忆四屏 + 主题页 + iPad 三组 Duo 双栏。
 set -euo pipefail
 
 PICK_DEVICE='import json,sys
@@ -95,6 +95,8 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
   snap "$IPHONE" screenshots/04-flow.png -twTab train
   snap "$IPHONE" screenshots/05-diet.png -twTab meal
   snap "$IPHONE" screenshots/06-bio.png -twTab weight
+  snap "$IPHONE" screenshots/07-settings-theme.png -twOpenSettings
+  snap "$IPHONE" screenshots/08-home-mist.png -twTheme mist
   snap "$IPHONE" screenshots/23-memory-today.png -twTab memory
   snap "$IPHONE" screenshots/24-memory-record.png -twTab memory -twMemoryTab record
   snap "$IPHONE" screenshots/25-memory-review.png -twTab memory -twMemoryTab review

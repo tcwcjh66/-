@@ -30,8 +30,9 @@ struct LivingAvatar: View {
 
     private var cfg: MotionCfg { MotionCfg.of(mood) }
 
-    /// 睡眠态是横版构图（侧卧），按宽度适配；其余竖版按高度适配
-    private var isWide: Bool { asset.hasSuffix("sleep") }
+    /// 五态已经统一为竖版半身像，睡眠不再走旧的横卧分支；
+    /// 保留这个开关是为了以后真的要做横版构图时不用再改所有调用点。
+    private var isWide: Bool { false }
     private var artW: CGFloat? { isWide ? (boxWidth ?? 348) : nil }
     private var artH: CGFloat? { isWide ? nil : (artHeight ?? 286) }
     /// 横版躺姿整体压到地面附近

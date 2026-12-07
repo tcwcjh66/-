@@ -325,7 +325,7 @@ struct SettingsSheet: View {
                 .buttonStyle(.twQuiet)
             }
 
-            Text("只换品牌色和背景光晕；蛋白、碳水、心率这些语义色不变。")
+            Text("岩团会同时接管首页排版与卡片材质；其余主题只换品牌色和背景光晕，蛋白、碳水、心率这些语义色不变。")
                 .font(.tw(10))
                 .foregroundStyle(TWColor.ink3)
         }

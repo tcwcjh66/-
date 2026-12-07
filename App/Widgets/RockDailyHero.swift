@@ -1,0 +1,127 @@
+import SwiftUI
+
+/// 岩团主题的首页主卡。
+///
+/// 目标不是「再换一套色」，而是把首页的核心信息顺序改成：
+/// 中央一个很粗的彩色能量环 → 环里是角色和百分比 → 下方是 4 项目标。
+/// 其它主题仍走原来的左立绘 + 四环 + 右指标布局，互不影响。
+struct RockDailyHero: View {
+    @EnvironmentObject var store: TWStore
+    @ObservedObject private var theme = TWThemeManager.shared
+
+    private var completion: Int {
+        let avg = (store.ringMove + store.ringExercise + store.ringStand + store.ringHrv) / 4
+        return Int((avg * 100).rounded())
+    }
+
+    private var goalsMet: Int {
+        [store.ringMove, store.ringExercise, store.ringStand, store.ringHrv]
+            .filter { $0 >= 0.995 }
+            .count
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ZStack {
+                // 最外圈是一条更淡的轨道，目标环压在它上面，边界更干净
+                Circle()
+                    .stroke(Color.black.opacity(0.045), lineWidth: 24)
+                    .frame(width: 226, height: 226)
+                    .blur(radius: 0.3)
+
+                ProgressRing(
+                    value: (store.ringMove + store.ringExercise + store.ringStand + store.ringHrv) / 4,
+                    lineWidth: 14,
+                    colors: [
+                        theme.current.brand,
+                        theme.current.accent,
+                        theme.current.brand2,
+                        TWColor.pink,
+                        theme.current.brand
+                    ],
+                    size: 226
+                )
+
+                VStack(spacing: -2) {
+                    LivingAvatar(
+                        asset: store.avatarAsset,
+                        mood: store.mood,
+                        hour: Calendar.current.component(.hour, from: Date()),
+                        boxWidth: 128,
+                        boxHeight: 122,
+                        artHeight: 110
+                    )
+                    .id(store.avatarAsset)
+                    .frame(width: 128, height: 122)
+
+                    Text("\(completion)%")
+                        .font(.system(size: 34, weight: .heavy, design: .rounded))
+                        .foregroundStyle(TWColor.ink)
+                        .monospacedDigit()
+
+                    Text("今日完成")
+                        .font(.tw(10, .semibold))
+                        .foregroundStyle(TWColor.ink3)
+                }
+                .offset(y: -2)
+            }
+            .frame(height: 226)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("今日完成 \(completion)%，每日目标 \(goalsMet)/4")
+
+            HStack(spacing: 6) {
+                Text("每日目标")
+                    .font(.tw(12, .semibold))
+                    .foregroundStyle(TWColor.ink2)
+                Text("\(goalsMet)/4")
+                    .font(.tw(14, .heavy, .rounded))
+                    .foregroundStyle(TWColor.ink)
+                    .monospacedDigit()
+                Text("· 水量 \(store.waterML)ml")
+                    .font(.tw(11, .medium))
+                    .foregroundStyle(TWColor.ink3)
+            }
+            .padding(.top, -8)
+
+            HStack(spacing: 0) {
+                metric(color: theme.current.brand, label: "活动",
+                       value: "\(Int(store.moveKcal))", unit: "/\(Int(store.moveTarget)) kcal")
+                metric(color: theme.current.accent, label: "锻炼",
+                       value: "\(Int(store.exerciseMin))", unit: "/\(Int(store.exerciseTarget)) 分")
+                metric(color: theme.current.brand2, label: "站立",
+                       value: "\(Int(store.standHours))", unit: "/\(Int(store.standTarget)) 时")
+                metric(color: theme.current.highlight, label: "HRV",
+                       value: "\(store.hrv)", unit: "ms")
+            }
+            .padding(.horizontal, 2)
+        }
+        .padding(.top, 14)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func metric(color: Color, label: String, value: String, unit: String) -> some View {
+        VStack(spacing: 3) {
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 5.5, height: 5.5)
+                Text(label)
+                    .font(.tw(10, .semibold))
+                    .foregroundStyle(TWColor.ink2)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
+                Text(value)
+                    .font(.tw(16, .heavy, .rounded))
+                    .foregroundStyle(TWColor.ink)
+                    .monospacedDigit()
+                Text(unit)
+                    .font(.tw(7.5, .medium))
+                    .foregroundStyle(TWColor.ink3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}

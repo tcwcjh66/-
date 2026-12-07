@@ -2,8 +2,9 @@ import SwiftUI
 import UIKit
 import Combine
 
-/// 七套界面主题：只换品牌色和背景光晕，营养/心率/完成这几类语义色保持固定，
+/// 八套界面主题：只换品牌色和背景光晕，营养/心率/完成这几类语义色保持固定，
 /// 不然换个主题「蛋白」就从珊瑚变蓝，数据读起来会乱。
+/// 「岩团」是例外：它额外接管首页排版，做成奶油白 + 彩色能量环的 1:1 形态。
 struct TWTheme: Identifiable {
     let id: String
     let name: String
@@ -42,6 +43,15 @@ struct TWTheme: Identifiable {
     }
 
     static let all: [TWTheme] = [
+        TWTheme(
+            id: "rockdaily", name: "岩团", tagline: "奶油白配五色能量环",
+            brandLight: ui(0.357, 0.333, 0.929), brandDark: ui(0.565, 0.545, 1.0),
+            brand2Light: ui(0.902, 0.349, 0.831), brand2Dark: ui(1.0, 0.573, 0.914),
+            accentLight: ui(0.208, 0.780, 0.961), accentDark: ui(0.420, 0.875, 1.0),
+            highlightLight: ui(0.761, 0.918, 0.361), highlightDark: ui(0.812, 0.953, 0.451),
+            lightBG: [ui(0.996, 0.984, 0.961), ui(1.0, 0.992, 0.973), ui(0.976, 0.973, 1.0)],
+            darkBG: [ui(0.039, 0.035, 0.067), ui(0.071, 0.047, 0.102), ui(0.031, 0.063, 0.086)]
+        ),
         TWTheme(
             id: "mist", name: "紫雾", tagline: "紫粉里透一点薄荷",
             brandLight: ui(0.520, 0.302, 0.965), brandDark: ui(0.722, 0.580, 1.0),
@@ -118,6 +128,8 @@ private func ui(_ r: Double, _ g: Double, _ b: Double) -> UIColor {
 final class TWThemeManager: ObservableObject {
     static let shared = TWThemeManager()
     private static let key = "tw.theme.id"
+    /// 3.84 之前默认是 mist；老用户升级后只迁一次，之后仍可手动选回紫雾
+    private static let rockMigrationKey = "tw.theme.rockdaily.migrated.v1"
 
     @Published private(set) var current: TWTheme
     /// 由根视图持续写入的纵向滚动位置；换主题重建页面前暂存，重建后恢复
@@ -126,8 +138,15 @@ final class TWThemeManager: ObservableObject {
     private(set) var pendingRestore: CGFloat?
 
     private init() {
-        let saved = UserDefaults.standard.string(forKey: Self.key) ?? "mist"
-        current = TWTheme.find(saved)
+        let d = UserDefaults.standard
+        let saved = d.string(forKey: Self.key) ?? "rockdaily"
+        if saved == "mist", !d.bool(forKey: Self.rockMigrationKey) {
+            current = TWTheme.find("rockdaily")
+            d.set("rockdaily", forKey: Self.key)
+            d.set(true, forKey: Self.rockMigrationKey)
+        } else {
+            current = TWTheme.find(saved)
+        }
     }
 
     func apply(_ id: String) {

@@ -194,7 +194,7 @@ struct MemoryPage: View {
                         style: StrokeStyle(lineWidth: 10, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
-                Image("avatar")
+                Image("avatar-face")
                     .resizable()
                     .scaledToFill()
                     .frame(width: 82, height: 82)

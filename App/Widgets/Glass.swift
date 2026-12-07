@@ -10,6 +10,9 @@ struct GlassSurface: ViewModifier {
     var shadow: Bool = true
 
     @Environment(\.colorScheme) private var scheme
+    @ObservedObject private var theme = TWThemeManager.shared
+
+    private var isRock: Bool { theme.current.id == "rockdaily" }
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -20,17 +23,22 @@ struct GlassSurface: ViewModifier {
                     // 深色下材质差异明显，保留。
                     if scheme == .dark {
                         shape.fill(.ultraThinMaterial)
+                    } else if isRock {
+                        // 岩团是实心奶油白卡片，几乎不做模糊，靠大圆角和很轻的阴影分层
+                        shape.fill(Color(red: 1.0, green: 0.996, blue: 0.988).opacity(0.94))
                     } else {
                         shape.fill(TWColor.fill)
                     }
 
                     shape.fill(
                         LinearGradient(
-                            colors: [
-                                TWColor.glass(0.46),
-                                TWColor.glass(0.14),
-                                TWColor.glass(0.06)
-                            ],
+                            colors: isRock && scheme == .light
+                                ? [Color.white.opacity(0.30), Color.white.opacity(0.02), Color.clear]
+                                : [
+                                    TWColor.glass(0.46),
+                                    TWColor.glass(0.14),
+                                    TWColor.glass(0.06)
+                                  ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
@@ -42,11 +50,13 @@ struct GlassSurface: ViewModifier {
 
                     shape.strokeBorder(
                         LinearGradient(
-                            colors: [
-                                TWColor.glass(0.92),
-                                TWColor.glass(0.34),
-                                TWColor.glass(0.55)
-                            ],
+                            colors: isRock && scheme == .light
+                                ? [Color.black.opacity(0.045), Color.black.opacity(0.025), Color.black.opacity(0.035)]
+                                : [
+                                    TWColor.glass(0.92),
+                                    TWColor.glass(0.34),
+                                    TWColor.glass(0.55)
+                                  ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
@@ -54,7 +64,7 @@ struct GlassSurface: ViewModifier {
                     )
 
                     // 浅色下没有实时模糊了，补一条极淡内边，别让卡片显得发平
-                    if scheme == .light {
+                    if scheme == .light, !isRock {
                         shape.strokeBorder(Color.black.opacity(0.045), lineWidth: 1)
                     }
                 }
@@ -62,10 +72,12 @@ struct GlassSurface: ViewModifier {
             .clipShape(shape)
             .compositingGroup()
             .shadow(
-                color: shadow ? TWColor.cardShadow : .clear,
-                radius: shadow ? 12 : 0,
+                color: shadow
+                    ? (isRock && scheme == .light ? Color.black.opacity(0.075) : TWColor.cardShadow)
+                    : .clear,
+                radius: shadow ? (isRock && scheme == .light ? 18 : 12) : 0,
                 x: 0,
-                y: shadow ? 5 : 0
+                y: shadow ? (isRock && scheme == .light ? 8 : 5) : 0
             )
     }
 }

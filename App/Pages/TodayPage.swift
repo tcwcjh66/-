@@ -10,6 +10,7 @@ struct TodayPage: View {
     @State private var showWaterLog = false
     @StateObject private var memory = TWMemoryStore.shared
     @ObservedObject private var phone = PhoneLink.shared
+    @ObservedObject private var theme = TWThemeManager.shared
     @State private var showMemoryRecorder = false
     @State private var showRingInfo = false
     @State private var homePickOffset = 0
@@ -38,6 +39,10 @@ struct TodayPage: View {
         VStack(spacing: 0) {
             header
                 .padding(.bottom, 10)
+            if theme.current.id == "rockdaily" {
+                rockDateStrip
+                    .padding(.bottom, 10)
+            }
             if let issue = store.saveIssue {
                 saveBanner(issue)
                     .padding(.bottom, 10)
@@ -47,19 +52,28 @@ struct TodayPage: View {
                     .padding(.bottom, 10)
             }
             VStack(spacing: 12) {
-                // 立绘 + 四环并排，压成一张紧凑的「今天状态」卡
-                VStack(spacing: 0) {
-                    HStack(alignment: .center, spacing: 8) {
-                        heroDial
-                        ringsCard
-                        heroMetrics
+                // 岩团主题：中央粗环 + 角色 + 百分比，信息顺序和目标应用一致
+                if theme.current.id == "rockdaily" {
+                    VStack(spacing: 0) {
+                        RockDailyHero()
+                        recoveryBar
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
+                    .twGlass(radius: 28)
+                } else {
+                    // 其它主题：立绘 + 四环并排，压成一张紧凑的「今天状态」卡
+                    VStack(spacing: 0) {
+                        HStack(alignment: .center, spacing: 8) {
+                            heroDial
+                            ringsCard
+                            heroMetrics
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
 
-                    recoveryBar
+                        recoveryBar
+                    }
+                    .twGlass(radius: 24)
                 }
-                .twGlass(radius: 24)
 
                 if firstRun { firstRunCard }
 
@@ -330,43 +344,120 @@ struct TodayPage: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(dateText)
-                    .font(.tw(13, .semibold))
-                    .tracking(1.2)
-                    .foregroundStyle(TWColor.ink2)
-                    .shadow(color: .white.opacity(0.55), radius: 6, y: 1)
-                TwGradientText(text: "今天", size: 31)
-                    // 主题底色现在更有颜色，给渐变大标题留一圈很淡的纸白，
-                    // 石墨/日落这种高饱和角上也不会糊成一片
-                    .shadow(color: .white.opacity(0.42), radius: 9, y: 1)
+                if theme.current.id == "rockdaily" {
+                    // 目标应用只有近黑大标题；日期交给下面的七日条，不再重复一行
+                    Text("今天")
+                        .font(.tw(34, .heavy))
+                        .foregroundStyle(TWColor.ink)
+                } else {
+                    Text(dateText)
+                        .font(.tw(13, .semibold))
+                        .tracking(1.2)
+                        .foregroundStyle(TWColor.ink2)
+                        .shadow(color: .white.opacity(0.55), radius: 6, y: 1)
+                    TwGradientText(text: "今天", size: 31)
+                        // 主题底色现在更有颜色，给渐变大标题留一圈很淡的纸白，
+                        // 石墨/日落这种高饱和角上也不会糊成一片
+                        .shadow(color: .white.opacity(0.42), radius: 9, y: 1)
+                }
             }
             Spacer()
-            HStack(spacing: 8) {
-                Button {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    showSearch = true
-                } label: {
-                    Image(systemName: "magnifyingglass")
-                        .font(.tw(15, .semibold))
+            if theme.current.id == "rockdaily" {
+                HStack(spacing: 8) {
+                    rockHeaderButton("sparkles", tint: theme.current.brand) {
+                        showSearch = true
+                    }
+                    rockHeaderButton("waveform", tint: theme.current.accent) {
+                        showMemoryRecorder = true
+                    }
+                    rockHeaderButton("gearshape.fill", tint: TWColor.mint) {
+                        showSettings = true
+                    }
+                }
+            } else {
+                HStack(spacing: 8) {
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        showSearch = true
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                            .font(.tw(15, .semibold))
+                            .foregroundStyle(TWColor.ink2)
+                            .frame(width: 38, height: 38)
+                            .twGlass(radius: 19)
+                    }
+                    .buttonStyle(.twQuiet)
+
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "gearshape.fill")
+                        .font(.tw(16, .semibold))
                         .foregroundStyle(TWColor.ink2)
                         .frame(width: 38, height: 38)
                         .twGlass(radius: 19)
+                    }
+                    .buttonStyle(.twQuiet)
                 }
-                .buttonStyle(.twQuiet)
-
-                Button {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    showSettings = true
-                } label: {
-                    Image(systemName: "gearshape.fill")
-                    .font(.tw(16, .semibold))
-                    .foregroundStyle(TWColor.ink2)
-                    .frame(width: 38, height: 38)
-                    .twGlass(radius: 19)
-                }
-                .buttonStyle(.twQuiet)
             }
         }
+    }
+
+    private func rockHeaderButton(_ icon: String, tint: Color,
+                                  action: @escaping () -> Void) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            action()
+        } label: {
+            Image(systemName: icon)
+                .font(.tw(14, .bold))
+                .foregroundStyle(tint)
+                .frame(width: 38, height: 38)
+                .background {
+                    Circle().fill(tint.opacity(0.14))
+                }
+        }
+        .buttonStyle(.twQuiet)
+    }
+
+    /// 岩团的日期条：一周七天，今天黑底白字，练过的日子下面点一颗薄荷点。
+    private var rockDateStrip: some View {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let weekday = cal.component(.weekday, from: today)
+        let offset = (weekday + 5) % 7
+        let monday = cal.date(byAdding: .day, value: -offset, to: today) ?? today
+        let days = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: monday) }
+        let trained = Set(store.sessions.map { $0.date })
+        let weekNames = ["一", "二", "三", "四", "五", "六", "日"]
+
+        return HStack(spacing: 4) {
+            ForEach(Array(days.enumerated()), id: \.offset) { idx, day in
+                let isToday = cal.isDate(day, inSameDayAs: today)
+                let key = DateFormatter.twDay.string(from: day)
+                VStack(spacing: 3) {
+                    Text(weekNames[idx])
+                        .font(.tw(9, .medium))
+                        .foregroundStyle(TWColor.ink3)
+                    Text("\(cal.component(.day, from: day))")
+                        .font(.tw(14, .bold, .rounded))
+                        .foregroundStyle(isToday ? .white : TWColor.ink)
+                        .monospacedDigit()
+                        .frame(width: 34, height: 34)
+                        .background {
+                            Circle()
+                                .fill(isToday ? TWColor.ink : .clear)
+                        }
+                    Circle()
+                        .fill(trained.contains(key) ? TWColor.mint : .clear)
+                        .frame(width: 4, height: 4)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 2)
     }
 
     /// 段与段之间的细线：整页是一张卡，靠线分层而不是靠留白分块
@@ -378,8 +469,8 @@ struct TodayPage: View {
     }
 
     private var heroDial: some View {
-        let isSleep = store.avatarAsset.hasSuffix("sleep")
-        let h: CGFloat = isSleep ? 150 : 168
+        // 五态已经统一成竖版半身像，睡眠不再单独压矮
+        let h: CGFloat = 168
         return GeometryReader { geo in
             let w = max(96, geo.size.width - 4)
             ZStack {

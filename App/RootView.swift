@@ -626,14 +626,23 @@ struct GlassTabBar: View {
     @Binding var selected: TWTab
     /// 选中胶囊在 tab 之间滑动，而不是每格各画一个
     @Namespace private var pill
+    @ObservedObject private var theme = TWThemeManager.shared
+
+    private var isRock: Bool { theme.current.id == "rockdaily" }
 
     var body: some View {
         bar
             .background {
-                RoundedRectangle(cornerRadius: 29, style: .continuous)
-                    .fill(.regularMaterial)
+                if isRock {
+                    // 目标应用是白底黑线 tab，不用漂浮的彩色胶囊
+                    RoundedRectangle(cornerRadius: 29, style: .continuous)
+                        .fill(Color(red: 1.0, green: 0.996, blue: 0.988).opacity(0.96))
+                } else {
+                    RoundedRectangle(cornerRadius: 29, style: .continuous)
+                        .fill(.regularMaterial)
+                }
             }
-            .twGlass(radius: 29, tintAmount: 0.04)
+            .twGlass(radius: 29, tintAmount: isRock ? 0 : 0.04)
     }
 
     private var bar: some View {
@@ -657,12 +666,14 @@ struct GlassTabBar: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
-                    .foregroundStyle(t == selected ? TWColor.purple : TWColor.ink3)
+                    .foregroundStyle(isRock
+                        ? (t == selected ? TWColor.ink : TWColor.ink3)
+                        : (t == selected ? TWColor.purple : TWColor.ink3))
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 42)
                     .padding(.vertical, 5)
                     .background {
-                        if t == selected {
+                        if t == selected && !isRock {
                             Capsule(style: .continuous)
                                 .fill(TWColor.purple.opacity(0.16))
                                 .matchedGeometryEffect(id: "tabPill", in: pill)
