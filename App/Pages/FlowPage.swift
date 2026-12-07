@@ -188,6 +188,15 @@ struct FlowPage: View {
             activeMove = pick
             store.pendingMovePick = ""
         }
+        .onChange(of: activeMove) { _, name in
+            // 0 打字训练台：换动作自动带入上次重量/次数，不用键盘
+            guard !name.isEmpty else { return }
+            guard let last = store.lastRecord(move: name), last.weight > 0 else { return }
+            setWeight = last.weight
+            setReps = last.reps
+            if let r = last.rir { rir = r }
+            weightNote = "上次 \(fmtKg(last.weight))kg × \(last.reps) · 已自动带入"
+        }
         .onReceive(NotificationCenter.default.publisher(for: .twRestSync)) { note in
             // 后台回来：全局时钟按真实时间扣完，训练页接回同一条时间线
             guard let seconds = note.object as? Int else { return }

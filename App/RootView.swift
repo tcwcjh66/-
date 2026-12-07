@@ -302,6 +302,10 @@ struct RootView: View {
         .twGlass(radius: 18, tintAmount: 0.04)
     }
 
+    private var duoWide: Bool {
+        UIScreen.main.bounds.width >= 700
+    }
+
     private var content: some View {
         ZStack(alignment: .bottom) {
             AuroraBG()
@@ -346,6 +350,15 @@ struct RootView: View {
                         proxy.scrollTo("flowRestTimer", anchor: .center)
                     }
                 }
+            }
+
+            if duoWide && tab == .lib {
+                DuoLibraryPage()
+                    .padding(.top, 34)
+                    .padding(.bottom, 116)
+                    .background(AuroraBG())
+                    .transition(.opacity)
+                    .zIndex(2)
             }
 
             bottomScrim

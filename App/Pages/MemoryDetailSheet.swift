@@ -600,8 +600,13 @@ struct WatchFacePreview: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(style.gradient)
+            if selected {
+                WatchFaceLiveBackground(style: style)
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            } else {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(style.gradient)
+            }
             // 两团柔光，像表盘上的动态材质
             Circle()
                 .fill(style.accent.opacity(0.32))

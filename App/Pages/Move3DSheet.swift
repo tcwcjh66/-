@@ -286,6 +286,26 @@ private final class MannequinRig {
         hair.scale = SCNVector3(0.96, 0.78, 0.94)
         head.addChildNode(hair)
 
+        // 一双简单的眼睛，让低模人偶更像角色而不是解剖模型
+        let eyeWhite = UIColor(white: 0.98, alpha: 1)
+        let eyeDark = UIColor(white: 0.08, alpha: 1)
+        for side in [-1.0, 1.0] {
+            let s = CGFloat(side)
+            let eye = sphere(0.024, eyeWhite)
+            eye.position = SCNVector3(Float(0.046 * s), 0.020, 0.103)
+            eye.scale = SCNVector3(1.0, 1.12, 0.62)
+            head.addChildNode(eye)
+            let pupil = sphere(0.012, eyeDark)
+            pupil.position = SCNVector3(Float(0.048 * s), 0.018, 0.121)
+            head.addChildNode(pupil)
+        }
+        let mouth = SCNCapsule(capRadius: 0.008, height: 0.045)
+        mouth.firstMaterial = material(UIColor(red: 0.55, green: 0.28, blue: 0.26, alpha: 1))
+        let mouthNode = SCNNode(geometry: mouth)
+        mouthNode.eulerAngles.z = .pi / 2
+        mouthNode.position = SCNVector3(0, -0.044, 0.112)
+        head.addChildNode(mouthNode)
+
         for side in [-1.0, 1.0] {
             let s = CGFloat(side)
             let shoulder = SCNNode()
