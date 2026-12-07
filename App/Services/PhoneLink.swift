@@ -170,7 +170,6 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
             }
         }
     }
-}
 
     /// 手表点「+1 组」：按当前动作的上一次重量/次数补一组，没开练就直接开
     private func addSetFromWatch() {

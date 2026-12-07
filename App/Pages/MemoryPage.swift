@@ -97,6 +97,23 @@ struct MemoryPage: View {
         .animation(.snappy(duration: 0.24), value: toast)
         .onAppear {
             if let first = memory.recent.first { selectedReviewDate = first.date }
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "-twMemoryTab"), i + 1 < args.count {
+                switch args[i + 1] {
+                case "record": tab = .record
+                case "review": tab = .review
+                default: tab = .today
+                }
+            }
+            if args.contains("-twOpenMemoryDetail"), let first = memory.recent.first {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { detailDay = first }
+            }
+            if args.contains("-twOpenMemorySettings") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { showSettings = true }
+            }
+            if args.contains("-twOpenMemoryFaces") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { showFaces = true }
+            }
         }
     }
 

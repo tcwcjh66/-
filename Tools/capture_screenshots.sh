@@ -92,6 +92,14 @@ shoot screenshots/04-flow.png -twTab train
 shoot screenshots/05-diet.png -twTab meal
 shoot screenshots/06-bio.png -twTab weight
 
+# 3.79 随身记忆：今天 / 录音 / 复盘 / 日详情 / 设置 / 表盘
+shoot screenshots/23-memory-today.png -twTab memory
+shoot screenshots/24-memory-record.png -twTab memory -twMemoryTab record
+shoot screenshots/25-memory-review.png -twTab memory -twMemoryTab review
+shoot screenshots/26-memory-detail.png -twTab memory -twOpenMemoryDetail
+shoot screenshots/27-memory-settings.png -twTab memory -twOpenMemorySettings
+shoot screenshots/28-memory-faces.png -twTab memory -twOpenMemoryFaces
+
 # 七套主题逐套起一次：首页之外再拍动作库 / 训练 / 饮食 / 身体，
 # 避免只验收首页，主题在列表、图表和玻璃卡上翻车却看不出来。
 for theme in mist ocean sunset forest sakura graphite cream; do
