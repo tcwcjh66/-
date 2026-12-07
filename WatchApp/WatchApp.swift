@@ -1,6 +1,7 @@
 import SwiftUI
 import Combine
 import CoreMotion
+import WatchKit
 
 @main
 struct TianCaiWeiWatchApp: App {
@@ -15,6 +16,7 @@ struct WatchHome: View {
     @StateObject private var link = WatchLink.shared
     @State private var now = Date()
     @State private var steps = 0
+    @State private var showMemory = false
 
     private let pedometer = CMPedometer()
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -28,11 +30,7 @@ struct WatchHome: View {
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [
-                    Color(red: 0.09, green: 0.07, blue: 0.16),
-                    Color(red: 0.16, green: 0.10, blue: 0.24),
-                    Color(red: 0.06, green: 0.15, blue: 0.18)
-                ],
+                colors: [link.faceStyle.top, link.faceStyle.bottom],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -89,6 +87,8 @@ struct WatchHome: View {
                         .foregroundStyle(.white.opacity(0.55))
                 }
 
+                memoryCard
+
                 localTrainingCard
 
                 if !link.picks.isEmpty {
@@ -129,6 +129,55 @@ struct WatchHome: View {
         }
         .onReceive(tick) { now = $0 }
         .onAppear { loadSteps() }
+        .sheet(isPresented: $showMemory) {
+            WatchMemoryView()
+        }
+    }
+
+    /// 抬腕第一眼：今天录了多久、手表在不在录。
+    private var memoryCard: some View {
+        Button {
+            WKInterfaceDevice.current().play(.click)
+            showMemory = true
+        } label: {
+            HStack(spacing: 6) {
+                ZStack {
+                    Circle()
+                        .fill(link.faceStyle.accent.opacity(0.18))
+                        .frame(width: 26, height: 26)
+                    Image(systemName: link.memoryRecording ? "waveform" : "mic.fill")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(link.faceStyle.accent)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("随身记忆")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                    Text(link.memoryRecording
+                         ? "录制中 \(clockText(link.memoryElapsed)) · \(link.memorySegments) 段"
+                         : "待机 · 抬腕即录")
+                        .font(.system(size: 8.5, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.55))
+                }
+                Spacer(minLength: 0)
+                Circle()
+                    .fill(link.memoryRecording ? Color(red: 1.0, green: 0.42, blue: 0.45) : link.faceStyle.accent)
+                    .frame(width: 5, height: 5)
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 6)
+            .background {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.white.opacity(0.08))
+            }
+            .padding(.horizontal, 6)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func clockText(_ t: TimeInterval) -> String {
+        let s = Int(t)
+        return String(format: "%02d:%02d", s / 60, s % 60)
     }
 
     /// 手机不在身边也能开练：本地记组、60 秒休息、结束后把摘要回传手机。
@@ -247,5 +296,131 @@ struct WatchHome: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - 手表随身记忆
+
+struct WatchMemoryView: View {
+    @ObservedObject private var link = WatchLink.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var pulse = false
+
+    private var style: WatchFaceStyle { link.faceStyle }
+
+    var body: some View {
+        ZStack {
+            style.gradient.ignoresSafeArea()
+            Circle()
+                .fill(style.accent.opacity(0.20))
+                .frame(width: 260, height: 260)
+                .blur(radius: 80)
+                .offset(y: -60)
+                .ignoresSafeArea()
+
+            VStack(spacing: 8) {
+                HStack {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.7))
+                            .frame(width: 28, height: 24)
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                    Text("随身记忆")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.75))
+                    Spacer()
+                    Circle()
+                        .fill(link.memoryRecording ? Color(red: 1.0, green: 0.42, blue: 0.45) : style.accent)
+                        .frame(width: 6, height: 6)
+                        .frame(width: 28, height: 24)
+                }
+                .padding(.horizontal, 4)
+
+                Text(link.memoryRecording ? "监听中" : "待机")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(2)
+                    .foregroundStyle(link.memoryRecording ? Color(red: 1.0, green: 0.55, blue: 0.55) : style.accent)
+
+                ZStack {
+                    ForEach(0..<3, id: \.self) { i in
+                        Circle()
+                            .stroke(style.accent.opacity(0.22 - Double(i) * 0.05), lineWidth: 1)
+                            .frame(width: 112 + CGFloat(i) * 26)
+                            .scaleEffect(link.memoryRecording && pulse ? 1.06 : 0.98)
+                            .animation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true).delay(Double(i) * 0.16), value: pulse)
+                    }
+                    Circle()
+                        .fill(style.accent.opacity(0.16))
+                        .frame(width: 118, height: 118)
+                    VStack(spacing: 2) {
+                        Image(systemName: link.memoryRecording ? "waveform" : "mic.fill")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundStyle(style.accent)
+                        Text(link.memoryRecording ? clock(link.memoryElapsed) : "00:00")
+                            .font(.system(size: 18, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.white)
+                            .monospacedDigit()
+                        Text("\(link.memorySegments) 段已保存")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.45))
+                    }
+                }
+                .frame(height: 156)
+
+                if let e = link.memoryError {
+                    Text(e)
+                        .font(.system(size: 8.5))
+                        .foregroundStyle(Color(red: 1.0, green: 0.55, blue: 0.55))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 10)
+                }
+
+                Button {
+                    link.toggleMemory()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: link.memoryRecording ? "stop.fill" : "mic.fill")
+                            .font(.system(size: 11, weight: .bold))
+                        Text(link.memoryRecording ? "结束并上传" : "开始全天录")
+                            .font(.system(size: 11, weight: .bold))
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(link.memoryRecording
+                                  ? Color(red: 0.92, green: 0.28, blue: 0.34)
+                                  : style.accent.opacity(0.85))
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 8)
+
+                HStack(spacing: 8) {
+                    Text(link.reachable ? "手机已连接" : "手机不在附近")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.45))
+                    if link.memoryPending > 0 {
+                        Text("· \(link.memoryPending) 段待传")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(style.accent)
+                    }
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.bottom, 4)
+        }
+        .onAppear { pulse = true }
+    }
+
+    private func clock(_ t: TimeInterval) -> String {
+        let s = Int(t)
+        return String(format: "%02d:%02d", s / 60, s % 60)
     }
 }

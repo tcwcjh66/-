@@ -8,6 +8,9 @@ struct TodayPage: View {
     @State private var showSettings = false
     @State private var showSearch = false
     @State private var showWaterLog = false
+    @StateObject private var memory = TWMemoryStore.shared
+    @ObservedObject private var phone = PhoneLink.shared
+    @State private var showMemoryRecorder = false
     @State private var showRingInfo = false
     @State private var homePickOffset = 0
     /// 首页卡片显隐：设置里能关掉不想看的那几张
@@ -78,6 +81,9 @@ struct TodayPage: View {
                 waterQuick
                     .twGlass(radius: 18)
 
+                memoryQuick
+                    .twGlass(radius: 18)
+
                 if !hideTrend {
                     trendCard
                         .twGlass(radius: 20)
@@ -124,6 +130,12 @@ struct TodayPage: View {
                 .environmentObject(store)
                 .presentationDetents([.height(460), .large])
                 .presentationCornerRadius(26)
+        }
+        .sheet(isPresented: $showMemoryRecorder) {
+            MemoryRecorderSheet()
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
         }
     }
 
@@ -833,8 +845,71 @@ struct TodayPage: View {
         return p.count == 3 ? "\(p[1])/\(p[2])" : raw
     }
 
-    private var waterQuick: some View {
+    /// 今天的第一条记忆：不抢训练卡，但让人一眼看到“手表在录”。
+    private var memoryQuick: some View {
         HStack(spacing: 11) {
+            ZStack {
+                Circle()
+                    .fill(TWColor.mint.opacity(0.12))
+                    .frame(width: 30, height: 30)
+                Image(systemName: memory.today.totalSeconds > 0 ? "waveform" : "mic.fill")
+                    .font(.tw(13, .semibold))
+                    .foregroundStyle(TWColor.mint)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text("随身记忆")
+                        .font(TWFont.micro.weight(.semibold))
+                        .foregroundStyle(TWColor.ink3)
+                    Circle()
+                        .fill(phone.watchMemoryRecording ? TWColor.coral : TWColor.mint)
+                        .frame(width: 5, height: 5)
+                }
+                Text(memory.today.totalSeconds > 0
+                     ? "今天 \(memory.today.effectiveText) · \(memory.today.segments.count) 段"
+                     : "今天还没录 · 抬腕就能开始")
+                    .font(.tw(13.5, .bold))
+                    .foregroundStyle(TWColor.ink)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 0)
+
+            Button {
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                showMemoryRecorder = true
+            } label: {
+                Image(systemName: "mic.fill")
+                    .font(.tw(12, .semibold))
+                    .foregroundStyle(TWColor.mint)
+                    .frame(width: 31, height: 31)
+                    .background { Circle().fill(TWColor.mint.opacity(0.11)) }
+            }
+            .buttonStyle(.twQuiet)
+
+            Button {
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                NotificationCenter.default.post(name: .twShortcut, object: "memory")
+            } label: {
+                HStack(spacing: 3) {
+                    Text("打开")
+                        .font(.tw(12, .bold))
+                    Image(systemName: "chevron.right")
+                        .font(.tw(8, .bold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background { Capsule().fill(LinearGradient(colors: [TWColor.mint, TWColor.mintSoft], startPoint: .leading, endPoint: .trailing)) }
+            }
+            .buttonStyle(.twQuiet)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+    }
+
+    private var waterQuick: some View {        HStack(spacing: 11) {
             Image(systemName: "drop.fill")
                 .font(.tw(13, .semibold))
                 .foregroundStyle(TWColor.blue)

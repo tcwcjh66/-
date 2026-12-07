@@ -2,6 +2,8 @@ import Foundation
 import WatchConnectivity
 import ClockKit
 import WatchKit
+import AVFoundation
+import AudioToolbox
 
 /// 手表侧：接收手机推来的心率，回传自己的步数。不依赖 HealthKit。
 final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
@@ -20,6 +22,18 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published var activated = false
     @Published var reachable = false
 
+    // 随身记忆：手表本地录音，停止后通过 transferFile 回手机
+    @Published var memoryRecording = false
+    @Published var memoryElapsed: TimeInterval = 0
+    @Published var memorySegments = 0
+    @Published var memoryPending = 0
+    @Published var memoryError: String?
+    @Published var faceID = UserDefaults.standard.string(forKey: "tw.watch.face") ?? "mist"
+
+    private var memoryRecorder: AVAudioRecorder?
+    private var memoryStartedAt: Date?
+    private var memoryTimer: Timer?
+
     // 手表本地独立训练：不依赖手机也能开练、记组、计时
     @Published var localActive = false
     @Published var localSets = 0
@@ -33,6 +47,120 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
+    }
+
+    // MARK: - 手表独立训练
+
+    var faceStyle: WatchFaceStyle { WatchFaceStyle.style(id: faceID) }
+
+    // MARK: - 随身记忆
+
+    func toggleMemory() {
+        if memoryRecording { stopMemory() } else { startMemory() }
+    }
+
+    func startMemory() {
+        guard !memoryRecording else { return }
+        AVAudioSession.sharedInstance().requestRecordPermission { [weak self] ok in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                guard ok else {
+                    self.memoryError = "请在手表设置里允许 Persist 使用麦克风"
+                    return
+                }
+                do {
+                    let session = AVAudioSession.sharedInstance()
+                    try session.setCategory(.playAndRecord, mode: .default,
+                                            options: [.mixWithOthers, .allowBluetooth])
+                    try session.setActive(true)
+                    let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                        .appendingPathComponent("memory", isDirectory: true)
+                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                    let name = "watch-\(Int(Date().timeIntervalSince1970)).m4a"
+                    let url = dir.appendingPathComponent(name)
+                    let settings: [String: Any] = [
+                        AVFormatIDKey: kAudioFormatMPEG4AAC,
+                        AVSampleRateKey: 22_050,
+                        AVNumberOfChannelsKey: 1,
+                        AVEncoderBitRateKey: 48_000,
+                        AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue
+                    ]
+                    let r = try AVAudioRecorder(url: url, settings: settings)
+                    r.isMeteringEnabled = true
+                    guard r.record() else {
+                        self.memoryError = "录音启动失败，可能麦克风被占用"
+                        return
+                    }
+                    self.memoryRecorder = r
+                    self.memoryStartedAt = Date()
+                    self.memoryElapsed = 0
+                    self.memoryRecording = true
+                    self.memoryError = nil
+                    WKInterfaceDevice.current().play(.start)
+                    self.memoryTimer?.invalidate()
+                    self.memoryTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+                        DispatchQueue.main.async {
+                            guard let self, let start = self.memoryStartedAt else { return }
+                            self.memoryElapsed = Date().timeIntervalSince(start)
+                        }
+                    }
+                    self.pushMemoryState()
+                } catch {
+                    self.memoryError = "录音失败：\(error.localizedDescription)"
+                }
+            }
+        }
+    }
+
+    func stopMemory(upload: Bool = true) {
+        guard let r = memoryRecorder, let start = memoryStartedAt else { return }
+        let duration = max(0.5, Date().timeIntervalSince(start))
+        r.stop()
+        memoryTimer?.invalidate()
+        memoryTimer = nil
+        memoryRecorder = nil
+        memoryStartedAt = nil
+        memoryRecording = false
+        memorySegments += 1
+        memoryElapsed = 0
+        WKInterfaceDevice.current().play(.success)
+        if upload {
+            let url = r.url
+            let meta: [String: Any] = [
+                "start": start.timeIntervalSince1970,
+                "duration": duration,
+                "source": "watch",
+                "segments": memorySegments
+            ]
+            let transfer = WCSession.default.transferFile(url, metadata: meta)
+            memoryPending += 1
+            _ = transfer
+        }
+        pushMemoryState()
+        reloadComplications()
+    }
+
+    func pushMemoryState() {
+        let payload: [String: Any] = [
+            "memoryState": [
+                "recording": memoryRecording,
+                "segments": memorySegments,
+                "pending": memoryPending,
+                "elapsed": memoryElapsed
+            ],
+            "at": Date().timeIntervalSince1970
+        ]
+        let s = WCSession.default
+        guard s.activationState == .activated else { return }
+        try? s.updateApplicationContext(payload)
+        if s.isReachable { s.sendMessage(payload, replyHandler: nil) { _ in } }
+    }
+
+    func reloadComplications() {
+        #if os(watchOS)
+        let server = CLKComplicationServer.sharedInstance()
+        for c in server.activeComplications ?? [] { server.reloadTimeline(for: c) }
+        #endif
     }
 
     // MARK: - 手表独立训练
@@ -173,6 +301,26 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
             if let active = d["active"] as? Int, active == 0, self.localActive == false {
                 self.localSets = 0
             }
+            if let f = d["face"] as? String, !f.isEmpty {
+                self.faceID = f
+                UserDefaults.standard.set(f, forKey: "tw.watch.face")
+                self.reloadComplications()
+            }
+            if let pull = d["memoryPull"] as? Bool, pull {
+                self.pushMemoryState()
+            }
+            if let wake = d["memoryWake"] as? Bool, wake, !self.memoryRecording {
+                self.startMemory()
+            }
+        }
+    }
+
+    func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
+        DispatchQueue.main.async {
+            self.memoryPending = max(0, self.memoryPending - 1)
+            if error != nil { self.memoryError = "上传失败，等手机靠近再试" }
+            self.pushMemoryState()
+            self.reloadComplications()
         }
     }
 }

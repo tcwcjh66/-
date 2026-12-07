@@ -3,14 +3,15 @@ import Combine
 import UIKit
 
 enum TWTab: String, CaseIterable, Identifiable {
-    // 顺序即底栏顺序：今天 → 训练 → 饮食 → 身体 → 动作库
-    case today, flow, diet, bio, lib
+    // 顺序即底栏顺序：今天 → 记忆 → 训练 → 饮食 → 身体 → 动作库
+    case today, memory, flow, diet, bio, lib
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .today: return "今天"
+        case .memory: return "记忆"
         case .flow:  return "训练"
         case .diet:  return "饮食"
         case .bio:   return "身体"
@@ -22,6 +23,7 @@ enum TWTab: String, CaseIterable, Identifiable {
     var emoji: String {
         switch self {
         case .today: return "🏠"
+        case .memory: return "🎙️"
         case .flow:  return "🏋️"
         case .diet:  return "🥗"
         case .bio:   return "❤️"
@@ -32,6 +34,7 @@ enum TWTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .today: return "house"
+        case .memory: return "waveform"
         case .flow:  return "dumbbell"
         case .diet:  return "fork.knife"
         case .bio:   return "heart"

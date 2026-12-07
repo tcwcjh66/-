@@ -138,6 +138,8 @@ struct RootView: View {
             tab = .diet
         } else if destination == "weight" {
             tab = .bio
+        } else if destination == "memory" || destination == "record" {
+            tab = .memory
         }
         // 等首帧落稳再切页，避免在 onAppear 里改 tab 触发黑屏/布局竞态
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
@@ -150,6 +152,8 @@ struct RootView: View {
         switch key {
         case "today":
             withAnimation(TWMotion.standard) { tab = .today }
+        case "memory", "record":
+            withAnimation(.snappy(duration: 0.26)) { tab = .memory }
         case "water":
             store.addWater(1)
             withAnimation(TWMotion.standard) { tab = .diet }
@@ -315,6 +319,7 @@ struct RootView: View {
                                 NotificationCenter.default.post(name: .twDeepLink, object: "lib:move:\(name)")
                             }
                         })
+                        case .memory: MemoryPage()
                         case .bio:   BioPage()
                         case .lib:   LibPage()
                         case .flow:  FlowPage()
@@ -613,13 +618,15 @@ struct GlassTabBar: View {
                 } label: {
                     VStack(spacing: 2) {
                         Image(systemName: t.symbol)
-                            .font(.tw(19, .semibold))
+                            .font(.tw(18, .semibold))
                             .symbolVariant(t == selected ? .fill : .none)
                             .frame(height: 22)
                             .scaleEffect(t == selected ? 1.06 : 1.0)
                             .animation(TWMotion.panel, value: selected)
                         Text(t.title)
-                            .font(TWFont.micro.weight(.semibold))
+                            .font(.tw(10, .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
                     .foregroundStyle(t == selected ? TWColor.purple : TWColor.ink3)
                     .frame(maxWidth: .infinity)

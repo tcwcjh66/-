@@ -10,6 +10,12 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published var installed = false
     @Published var reachable = false
     @Published var activated = false
+    /// 手表是否正在全天录音；手表通过 applicationContext / message 回传。
+    @Published var watchMemoryRecording = false
+    @Published var watchPendingFiles = 0
+    @Published var watchMemorySegments = 0
+
+    var watchConnected: Bool { activated && paired && installed }
 
     weak var store: TWStore?
 
@@ -62,6 +68,30 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
         }
     }
 
+    // MARK: - 随身记忆
+
+    func requestWatchRecordings() {
+        send(["memoryPull": true, "at": Date().timeIntervalSince1970])
+    }
+
+    func wakeWatchMemory() {
+        send(["memoryWake": true, "at": Date().timeIntervalSince1970])
+    }
+
+    func sendFace(_ id: String) {
+        UserDefaults.standard.set(id, forKey: "tw.watch.face")
+        send(["face": id, "at": Date().timeIntervalSince1970])
+    }
+
+    private func send(_ payload: [String: Any]) {
+        let s = WCSession.default
+        guard s.activationState == .activated else { return }
+        if s.isReachable {
+            s.sendMessage(payload, replyHandler: nil) { _ in }
+        }
+        try? s.updateApplicationContext(payload)
+    }
+
     func session(_ session: WCSession,
                  activationDidCompleteWith activationState: WCSessionActivationState,
                  error: Error?) {
@@ -112,8 +142,35 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
                                                moves: moves, start: Date(timeIntervalSince1970: ts))
                 self.pushToWatch()
             }
+            if let state = d["memoryState"] as? [String: Any] {
+                self.watchMemoryRecording = state["recording"] as? Bool ?? false
+                self.watchPendingFiles = state["pending"] as? Int ?? 0
+                self.watchMemorySegments = state["segments"] as? Int ?? 0
+            }
+            if let face = d["face"] as? String, !face.isEmpty {
+                UserDefaults.standard.set(face, forKey: "tw.watch.face")
+            }
         }
     }
+
+    // MARK: - 手表录音文件
+
+    func session(_ session: WCSession, didReceive file: WCSessionFile) {
+        let meta = file.metadata ?? [:]
+        DispatchQueue.main.async {
+            _ = TWMemoryStore.shared.importAudio(from: file.fileURL, metadata: meta)
+            self.watchPendingFiles = max(0, self.watchPendingFiles - 1)
+        }
+    }
+
+    func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
+        DispatchQueue.main.async {
+            if error == nil {
+                self.watchPendingFiles = max(0, self.watchPendingFiles - 1)
+            }
+        }
+    }
+}
 
     /// 手表点「+1 组」：按当前动作的上一次重量/次数补一组，没开练就直接开
     private func addSetFromWatch() {
