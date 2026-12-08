@@ -218,6 +218,53 @@ struct SettingsSheet: View {
     }
 
 
+    /// 选中主题的实时迷你首页：版式和岩团完全一致，只换颜色。
+    private var themePreview: some View {
+        let t = TWTheme.find(themeDraft)
+        return HStack(spacing: 14) {
+            TWThemeMiniPreview(theme: t)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("实时预览")
+                    .font(.tw(9.5, .semibold))
+                    .tracking(1.2)
+                    .foregroundStyle(TWColor.ink3)
+                Text(t.name)
+                    .font(.tw(24, .heavy))
+                    .foregroundStyle(TWColor.ink)
+                Text(t.tagline)
+                    .font(.tw(11.5, .medium))
+                    .foregroundStyle(TWColor.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 5) {
+                    ForEach(Array(t.swatches.enumerated()), id: \.offset) { _, c in
+                        Circle().fill(c).frame(width: 12, height: 12)
+                    }
+                }
+                Spacer(minLength: 2)
+                if t.id == themeMgr.current.id {
+                    Label("正在使用", systemImage: "checkmark.circle.fill")
+                        .font(.tw(10.5, .semibold))
+                        .foregroundStyle(t.brand)
+                } else {
+                    Text("预览中 · 点下面应用")
+                        .font(.tw(10.5, .semibold))
+                        .foregroundStyle(t.brand)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(scheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.58))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(t.brand.opacity(0.16), lineWidth: 0.8)
+                }
+        }
+        .animation(.easeInOut(duration: 0.22), value: themeDraft)
+    }
+
     private var themeCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
@@ -232,6 +279,8 @@ struct SettingsSheet: View {
                     .font(TWFont.micro)
                     .foregroundStyle(TWColor.ink3)
             }
+
+            themePreview
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 9),
                                 GridItem(.flexible(), spacing: 9)], spacing: 9) {
@@ -1196,6 +1245,143 @@ struct SettingsSheet: View {
                 .font(.tw(12.5, .semibold))
                 .foregroundStyle(TWColor.ink2)
                 .multilineTextAlignment(.trailing)
+        }
+    }
+}
+
+/// 设置页里的迷你首页：结构固定，只从主题取色，选主题前先看到真实版式。
+private struct TWThemeMiniPreview: View {
+    let theme: TWTheme
+    @Environment(\.colorScheme) private var scheme
+
+    private var bg: [UIColor] { scheme == .dark ? theme.darkBG : theme.lightBG }
+    private var weekNames: [String] { ["一", "二", "三", "四", "五", "六", "日"] }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("今天")
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .foregroundStyle(TWColor.ink)
+                Spacer()
+                HStack(spacing: 4) {
+                    Circle().fill(theme.brand).frame(width: 7, height: 7)
+                    Circle().fill(theme.accent).frame(width: 7, height: 7)
+                    Circle().fill(TWColor.mint).frame(width: 7, height: 7)
+                }
+            }
+
+            HStack(spacing: 4) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 6, weight: .bold))
+                    .foregroundStyle(theme.brand)
+                Text("让 AI 帮你记")
+                    .font(.system(size: 6.5, weight: .semibold))
+                    .foregroundStyle(TWColor.ink2)
+                Spacer(minLength: 0)
+                Circle()
+                    .fill(theme.brand)
+                    .frame(width: 10, height: 10)
+            }
+            .padding(.horizontal, 6)
+            .frame(height: 20)
+            .background { Capsule().fill(Color.white.opacity(0.92)) }
+
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { i in
+                    VStack(spacing: 2) {
+                        Text(weekNames[i])
+                            .font(.system(size: 5.5, weight: .medium))
+                            .foregroundStyle(TWColor.ink3)
+                        Text("\(7 + i)")
+                            .font(.system(size: 7, weight: .bold, design: .rounded))
+                            .foregroundStyle(i == 1 ? .white : TWColor.ink)
+                            .frame(width: 14, height: 14)
+                            .background { Circle().fill(i == 1 ? TWColor.ink : .clear) }
+                        Circle()
+                            .fill(i == 1 ? theme.accent : .clear)
+                            .frame(width: 2.5, height: 2.5)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.white.opacity(0.94))
+                VStack(spacing: 3) {
+                    ZStack {
+                        Circle()
+                            .stroke(Color.black.opacity(0.06), lineWidth: 4)
+                            .frame(width: 64, height: 64)
+                        Circle()
+                            .trim(from: 0, to: 0.72)
+                            .stroke(
+                                AngularGradient(
+                                    colors: [theme.brand, theme.accent, theme.brand2, TWColor.pink, theme.brand],
+                                    center: .center
+                                ),
+                                style: StrokeStyle(lineWidth: 5, lineCap: .round)
+                            )
+                            .rotationEffect(.degrees(-90))
+                            .frame(width: 64, height: 64)
+                        Text("50%")
+                            .font(.system(size: 12, weight: .heavy, design: .rounded))
+                            .foregroundStyle(TWColor.ink)
+                    }
+                    HStack(spacing: 8) {
+                        miniMetric("活动", theme.brand)
+                        miniMetric("锻炼", theme.accent)
+                        miniMetric("站立", theme.brand2)
+                    }
+                }
+            }
+            .frame(height: 96)
+
+            HStack(spacing: 3) {
+                ForEach(0..<6, id: \.self) { i in
+                    VStack(spacing: 2) {
+                        Circle()
+                            .fill(i == 0 ? TWColor.ink : TWColor.ink3.opacity(0.55))
+                            .frame(width: 4, height: 4)
+                        RoundedRectangle(cornerRadius: 1, style: .continuous)
+                            .fill(i == 0 ? TWColor.ink : TWColor.ink3.opacity(0.35))
+                            .frame(width: 7, height: 1.5)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.horizontal, 5)
+            .padding(.vertical, 4)
+            .background { Capsule().fill(Color.white.opacity(0.94)) }
+        }
+        .padding(8)
+        .frame(width: 150, height: 250)
+        .background {
+            ZStack {
+                LinearGradient(
+                    colors: bg.map { Color(uiColor: $0) },
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                TWThemeTexture(theme: theme, strength: 0.55, compact: true)
+                    .opacity(0.7)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.black.opacity(0.07), lineWidth: 0.8)
+        }
+        .shadow(color: Color.black.opacity(0.10), radius: 10, x: 0, y: 6)
+    }
+
+    private func miniMetric(_ label: String, _ color: Color) -> some View {
+        VStack(spacing: 1) {
+            Circle().fill(color).frame(width: 2.5, height: 2.5)
+            Text(label)
+                .font(.system(size: 5, weight: .medium))
+                .foregroundStyle(TWColor.ink3)
         }
     }
 }

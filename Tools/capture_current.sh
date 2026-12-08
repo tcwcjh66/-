@@ -111,6 +111,7 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
   # 再取训练 / 身体两页的非默认主题，确认页头、卡片和底部 Tab 也走同一套。
   snap "$IPHONE" screenshots/15-flow-ocean.png -twTheme ocean -twTab train
   snap "$IPHONE" screenshots/16-bio-ocean.png -twTheme ocean -twTab weight
+  snap "$IPHONE" screenshots/17-settings-ocean.png -twTheme ocean -twOpenSettings
 
   # 训练页 / 饮食页偶发冷启动黑屏；暖机后各补拍一次，别让验收图缺页。
   if [ "$(stat -f%z screenshots/04-flow.png 2>/dev/null || echo 0)" -le 200000 ]; then
