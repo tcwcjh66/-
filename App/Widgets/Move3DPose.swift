@@ -14,7 +14,7 @@ private func configureBoth(_ a: inout MovePoseSpec,
 /// 关键词只负责「这是哪一类动作」，具体角度交给 MovePoseSpec。
 enum MovePoseKind: String, CaseIterable, Hashable {
     case bench, benchSingle, benchIncline, benchDecline, floorPress, chestPress, chestPressSeated, pecDeck, pushup, dip, pullover
-    case plank, sidePlank, dragonFlag, crunch, kneelCrunch, situp, legRaise, bicycle, scissor
+    case plank, sidePlank, dragonFlag, crunch, kneelCrunch, kneelCrunchSingle, situp, legRaise, bicycle, scissor
     case hipThrust, hipThrustSingle, lunge, calf, calfSingle, calfSeated, calfSeatedSingle
     case squat, hinge, legPress, legPressSingle, legCurl, legCurlSingle
     case legExtension, legExtensionSingle, hipAbduct, hipAbductSeated, stepUp
