@@ -58,9 +58,9 @@ boot_install() {
   echo "booting $dev"
   limit 120 xcrun simctl boot "$dev" 2>/dev/null || true
   echo "waiting bootstatus $dev"
-  limit 180 xcrun simctl bootstatus "$dev" -b || { echo "::warning::模拟器启动超时：$dev"; return 1; }
+  limit 240 xcrun simctl bootstatus "$dev" -b || { echo "::warning::模拟器启动超时：$dev"; return 1; }
   echo "installing $dev"
-  limit 60 xcrun simctl install "$dev" "$APP" || { echo "::warning::安装超时：$dev"; return 1; }
+  limit 180 xcrun simctl install "$dev" "$APP" || { echo "::warning::安装超时：$dev"; return 1; }
   echo "ready $dev"
 }
 
@@ -69,7 +69,7 @@ snap() {
   xcrun simctl terminate "$dev" com.tiancaiwei.app 2>/dev/null || true
   sleep 1
   limit 45 xcrun simctl launch "$dev" com.tiancaiwei.app -twSkipOnboarding -twSkipNotifyPrompt "$@" >/dev/null || true
-  sleep 10
+  sleep 14
   for _ in 1 2 3; do
     limit 30 xcrun simctl io "$dev" screenshot "$out" 2>/dev/null || true
     local size
