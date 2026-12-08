@@ -751,21 +751,21 @@ enum MovePoseKind: String, CaseIterable, Hashable {
             a.hipY = 0.60; b.hipY = 0.60
             configureBoth(&a, &b) { p in
                 p.spine = SCNVector3(0.02, 0, 0)
-                p.setArms(shoulderX: -0.85, shoulderZ: 0.18, elbowX: -1.05)
+                p.setArms(shoulderX: -2.30, shoulderZ: 0.18, elbowX: -1.00)
                 p.setLegs(hipX: -1.45, hipZ: 0.10, kneeX: 1.35)
             }
-            b.setArms(shoulderX: -0.85, shoulderZ: 0.18, elbowX: -0.08)
+            b.setArms(shoulderX: -2.90, shoulderZ: 0.18, elbowX: -0.10)
 
         case .overheadPressSingle:
             a.hipY = 0.88; b.hipY = 0.88
             configureBoth(&a, &b) { p in
-                p.setArms(shoulderX: -0.85, shoulderZ: 0.18, elbowX: -1.05)
+                p.setArms(shoulderX: -2.30, shoulderZ: 0.18, elbowX: -1.00)
                 p.shoulderR = SCNVector3(0.05, 0, 0.10)
                 p.elbowR = SCNVector3(-0.20, 0, 0)
                 p.setLegs(hipX: -0.08, hipZ: 0.08, kneeX: 0.16)
             }
-            b.shoulderL = SCNVector3(-0.85, 0, 0.18)
-            b.elbowL = SCNVector3(-0.08, 0, 0)
+            b.shoulderL = SCNVector3(-2.90, 0, 0.18)
+            b.elbowL = SCNVector3(-0.10, 0, 0)
 
         case .handstand:
             a.hipY = 0.93; b.hipY = 0.93
