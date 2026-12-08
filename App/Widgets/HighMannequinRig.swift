@@ -61,15 +61,12 @@ final class MannequinRig {
 
     private func capsule(_ r: CGFloat, _ h: CGFloat, _ color: UIColor, rough: CGFloat = 0.55) -> SCNNode {
         let g = SCNCapsule(capRadius: r, height: h)
-        g.radialSegments = 48
-        g.capSegments = 24
         g.firstMaterial = material(color, rough: rough)
         return SCNNode(geometry: g)
     }
 
     private func cylinder(_ r: CGFloat, _ h: CGFloat, _ color: UIColor, rough: CGFloat = 0.4) -> SCNNode {
         let g = SCNCylinder(radius: r, height: h)
-        g.radialSegments = 48
         g.firstMaterial = material(color, rough: rough)
         return SCNNode(geometry: g)
     }
