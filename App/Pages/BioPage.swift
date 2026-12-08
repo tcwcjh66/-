@@ -263,7 +263,7 @@ struct BioPage: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
-                TWSparkBars(values: weekBars, tint: TWColor.blue)
+                TWSparkBars(values: weekBars, tint: TWColor.blue, emptyText: "第一次训练后生成周曲线")
                     .frame(height: 18)
                     .padding(.top, -2)
             }
@@ -309,7 +309,7 @@ struct BioPage: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
-                TWSparkBars(values: yearBars, tint: TWColor.pink)
+                TWSparkBars(values: yearBars, tint: TWColor.pink, emptyText: "第一次训练后生成年度曲线")
                     .frame(height: 18)
                     .padding(.top, -2)
             }
@@ -2053,21 +2053,32 @@ struct ManualHeartSheet: View {
 struct TWSparkBars: View {
     let values: [Double]
     let tint: Color
+    /// 全 0 时不要画一排虚线骨架，直接给一句「什么时候会有数据」。
+    var emptyText: String? = nil
 
     var body: some View {
-        GeometryReader { geo in
-            let maxValue = max(values.max() ?? 0, 1)
-            let gap: CGFloat = 3
-            let barWidth = max(2, (geo.size.width - gap * CGFloat(max(0, values.count - 1))) / CGFloat(max(1, values.count)))
-            HStack(alignment: .bottom, spacing: gap) {
-                ForEach(values.indices, id: \.self) { i in
-                    Capsule(style: .continuous)
-                        .fill(tint.opacity(values[i] > 0 ? 0.82 : 0.16))
-                        .frame(width: barWidth,
-                               height: max(2, geo.size.height * CGFloat(values[i] / maxValue)))
+        if let emptyText, values.allSatisfy({ $0 <= 0 }) {
+            Text(emptyText)
+                .font(.tw(9.5, .medium))
+                .foregroundStyle(tint.opacity(0.55))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            GeometryReader { geo in
+                let maxValue = max(values.max() ?? 0, 1)
+                let gap: CGFloat = 3
+                let barWidth = max(2, (geo.size.width - gap * CGFloat(max(0, values.count - 1))) / CGFloat(max(1, values.count)))
+                HStack(alignment: .bottom, spacing: gap) {
+                    ForEach(values.indices, id: \.self) { i in
+                        Capsule(style: .continuous)
+                            .fill(tint.opacity(values[i] > 0 ? 0.82 : 0.16))
+                            .frame(width: barWidth,
+                                   height: max(2, geo.size.height * CGFloat(values[i] / maxValue)))
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
     }
 }
