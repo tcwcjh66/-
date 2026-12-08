@@ -138,6 +138,13 @@ final class TWThemeManager: ObservableObject {
     private(set) var pendingRestore: CGFloat?
 
     private init() {
+        // 截图/验收启动参数必须在第一帧之前生效；否则会先渲染旧主题、再走一次
+        // apply + 滚动恢复，ScrollView 被重建后容易把内容顶到状态栏下面。
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-twTheme"), args.count > i + 1 {
+            current = TWTheme.find(args[i + 1])
+            return
+        }
         let d = UserDefaults.standard
         let saved = d.string(forKey: Self.key) ?? "rockdaily"
         if saved == "mist", !d.bool(forKey: Self.rockMigrationKey) {

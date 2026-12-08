@@ -73,8 +73,11 @@ struct TWScrollKeeper: UIViewRepresentable {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [weak self, weak sv] in
                 defer { self?.isRestoring = false }
                 guard let sv else { return }
-                let maxY = max(0, sv.contentSize.height - sv.bounds.height + sv.adjustedContentInset.bottom)
-                sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: min(max(0, y), maxY)), animated: false)
+                // 顶部静止位置是 -adjustedContentInset.top，不是 0；
+                // 强行钳到 0 会把标题顶进状态栏。底部仍按内容高度钳住。
+                let minY = -sv.adjustedContentInset.top
+                let maxY = max(minY, sv.contentSize.height - sv.bounds.height + sv.adjustedContentInset.bottom)
+                sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: min(max(minY, y), maxY)), animated: false)
             }
         }
     }
