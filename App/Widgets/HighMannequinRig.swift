@@ -554,6 +554,9 @@ final class MannequinRig {
         if name.contains("腿举") {
             addLegPressMachine()
         }
+        if name.contains("保加利亚") {
+            addBulgarianBench()
+        }
 
         if eq.contains("杠铃") {
             addBarbell()
@@ -706,6 +709,20 @@ final class MannequinRig {
             node.position = SCNVector3(Float(x), 0.55, 0.34)
             node.eulerAngles.x = 0.55
             root.addChildNode(node)
+        }
+    }
+
+    private func addBulgarianBench() {
+        let pad = box(0.46, 0.075, 0.40, 0.03, UIColor(red: 0.14, green: 0.16, blue: 0.20, alpha: 1))
+        pad.position = SCNVector3(0, 0.34, -0.52)
+        root.addChildNode(pad)
+        for z in [-0.68, -0.36] {
+            for x in [-0.18, 0.18] {
+                let leg = cylinder(0.020, 0.32, darkMetal, rough: 0.35)
+                let node = SCNNode(geometry: leg.geometry)
+                node.position = SCNVector3(Float(x), 0.16, Float(z))
+                root.addChildNode(node)
+            }
         }
     }
 

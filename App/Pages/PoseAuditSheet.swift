@@ -129,7 +129,7 @@ private struct PoseFamily: Identifiable {
 private enum PoseAuditLabel {
     static let labels: [MovePoseKind: String] = [
         .bench: "平板卧推", .benchSingle: "单臂卧推", .benchIncline: "上斜卧推", .benchDecline: "下斜卧推", .floorPress: "地板卧推",
-        .chestPress: "站姿推胸", .chestPressSeated: "坐姿推胸", .pecDeck: "蝴蝶机夹胸", .pushup: "俯卧撑",
+        .chestPress: "站姿推胸", .chestPressSeated: "坐姿推胸", .cableFly: "绳索夹胸", .pecDeck: "蝴蝶机夹胸", .pushup: "俯卧撑",
         .dip: "双杠臂屈伸", .pullover: "仰卧上拉",
         .plank: "平板支撑", .sidePlank: "侧平板", .dragonFlag: "龙旗",
         .crunch: "卷腹", .kneelCrunch: "跪姿绳索卷腹", .kneelCrunchSingle: "单臂跪姿卷腹", .situp: "仰卧起坐", .legRaise: "仰卧举腿",
@@ -153,7 +153,7 @@ private enum PoseAuditLabel {
     ]
 
     static let order: [MovePoseKind] = [
-        .bench, .benchSingle, .benchIncline, .benchDecline, .floorPress, .pecDeck, .chestPress, .chestPressSeated, .pullover, .pushup, .dip,
+        .bench, .benchSingle, .benchIncline, .benchDecline, .floorPress, .pecDeck, .chestPress, .chestPressSeated, .cableFly, .pullover, .pushup, .dip,
         .plank, .sidePlank, .dragonFlag, .crunch, .kneelCrunch, .kneelCrunchSingle, .situp, .legRaise, .bicycle, .scissor,
         .hipThrust, .hipThrustSingle, .lunge, .squat, .hinge, .legPress, .legPressSingle,
         .legCurl, .legCurlSingle, .legExtension, .legExtensionSingle, .hipAbduct, .hipAbductSeated,

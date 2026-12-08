@@ -13,7 +13,7 @@ private func configureBoth(_ a: inout MovePoseSpec,
 /// 200 个动作先归到可数的姿态族，再在族内做起始/发力两帧。
 /// 关键词只负责「这是哪一类动作」，具体角度交给 MovePoseSpec。
 enum MovePoseKind: String, CaseIterable, Hashable {
-    case bench, benchSingle, benchIncline, benchDecline, floorPress, chestPress, chestPressSeated, pecDeck, pushup, dip, pullover
+    case bench, benchSingle, benchIncline, benchDecline, floorPress, chestPress, chestPressSeated, cableFly, pecDeck, pushup, dip, pullover
     case plank, sidePlank, dragonFlag, crunch, kneelCrunch, kneelCrunchSingle, situp, legRaise, bicycle, scissor
     case hipThrust, hipThrustSingle, lunge, calf, calfSingle, calfSeated, calfSeatedSingle
     case squat, hinge, legPress, legPressSingle, legCurl, legCurlSingle
@@ -50,7 +50,8 @@ enum MovePoseKind: String, CaseIterable, Hashable {
         else if n.contains("侧屈") { self = .sideBend }
         else if n.contains("侧平板") || n.contains("侧向平板") { self = .sidePlank }
         else if n.contains("夹胸") {
-            if n.contains("器械") || n.contains("蝴蝶") { self = .pecDeck }
+            if n.contains("绳索") || n.contains("弹力带") || n.contains("站姿") { self = .cableFly }
+            else if n.contains("器械") || n.contains("蝴蝶") { self = .pecDeck }
             else if n.contains("上斜") { self = .benchIncline }
             else { self = .chestPress }
         }
@@ -145,6 +146,7 @@ enum MovePoseKind: String, CaseIterable, Hashable {
         case .legRaise, .legCurl, .legCurlSingle, .legExtensionSingle, .deadBug: return 1.12
         case .legPress, .legPressSingle: return 0.9
         case .legExtension: return 1.05
+        case .cableFly: return 0.32
         case .pecDeck, .seatedRow, .chestPressSeated: return 0.55
         case .straightArmPulldown: return 0.50
         case .lateralSeated, .hipAbductSeated, .calfSeated, .calfSeatedSingle,
@@ -244,6 +246,15 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.setLegs(hipX: -1.45, hipZ: 0.10, kneeX: 1.35)
             }
             b.setArms(shoulderX: -1.55, shoulderZ: 0.18, elbowX: -0.15)
+
+        case .cableFly:
+            a.hipY = 0.86; b.hipY = 0.86
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(0.18, 0, 0)
+                p.setArms(shoulderX: -0.24, shoulderZ: 1.30, elbowX: -0.30)
+                p.setLegs(hipX: -0.12, hipZ: 0.10, kneeX: 0.22)
+            }
+            b.setArms(shoulderX: -0.30, shoulderZ: 0.24, elbowX: -0.24)
 
         case .pecDeck:
             a.hipY = 0.62; b.hipY = 0.62
@@ -416,8 +427,8 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.setArms(shoulderX: -0.12, shoulderZ: 0.10, elbowX: -0.30)
                 p.hipL = SCNVector3(-1.35, 0, -0.08)
                 p.kneeL = SCNVector3(1.50, 0, 0)
-                p.hipR = SCNVector3(0.38, 0, 0.08)
-                p.kneeR = SCNVector3(0.25, 0, 0)
+                p.hipR = SCNVector3(0.55, 0, 0.08)
+                p.kneeR = SCNVector3(1.45, 0, 0)
             }
             b.hipL = SCNVector3(-1.50, 0, -0.08)
             b.kneeL = SCNVector3(1.55, 0, 0)
