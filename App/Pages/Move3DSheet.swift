@@ -160,17 +160,25 @@ struct Move3DView: UIViewRepresentable {
             scene.background.contents = UIColor.clear
         }
 
+        let poseKind = MovePoseKind(name: move.name, group: move.group)
         let camera = SCNNode()
         camera.camera = SCNCamera()
         camera.camera?.fieldOfView = studio ? 38 : 42
         camera.camera?.zNear = 0.1
         camera.camera?.zFar = 100
-        camera.position = studio
-            ? SCNVector3(0, 1.30, 4.05)
-            : SCNVector3(0, 1.45, 4.6)
-        camera.look(at: studio ? SCNVector3(0, 0.98, 0) : SCNVector3(0, 1.05, 0),
-                    up: SCNVector3(0, 1, 0),
-                    localFront: SCNVector3(0, 0, -1))
+        if studio {
+            // 卧推 / 平板这类横躺动作从 3/4 侧面看，站姿则更近一点，别让主体缩成小点。
+            let horizontal = poseKind.isHorizontal
+            camera.position = SCNVector3(0, horizontal ? 1.16 : 1.34, horizontal ? 4.10 : 3.55)
+            camera.look(at: SCNVector3(0, horizontal ? 0.62 : 0.95, 0),
+                        up: SCNVector3(0, 1, 0),
+                        localFront: SCNVector3(0, 0, -1))
+        } else {
+            camera.position = SCNVector3(0, 1.45, 4.6)
+            camera.look(at: SCNVector3(0, 1.05, 0),
+                        up: SCNVector3(0, 1, 0),
+                        localFront: SCNVector3(0, 0, -1))
+        }
         scene.rootNode.addChildNode(camera)
 
         let key = SCNNode()
@@ -186,6 +194,8 @@ struct Move3DView: UIViewRepresentable {
             key.light?.shadowSampleCount = 8
             key.light?.maximumShadowDistance = 12
             key.light?.orthographicScale = 6
+            key.light?.shadowRadius = 7
+            key.light?.shadowColor = UIColor.black.withAlphaComponent(0.32)
         }
         scene.rootNode.addChildNode(key)
 
@@ -281,6 +291,23 @@ enum MovePoseKind {
             self = .core
         } else {
             self = .standing
+        }
+    }
+
+    var isHorizontal: Bool {
+        switch self {
+        case .bench, .pushup, .plank, .crunch, .hipThrust: return true
+        default: return false
+        }
+    }
+
+    var studioYaw: Float {
+        switch self {
+        case .bench: return 0.72
+        case .pushup, .plank: return 1.12
+        case .crunch, .hipThrust: return 0.96
+        case .lunge: return 0.55
+        default: return 0.22
         }
     }
 }
@@ -613,7 +640,7 @@ final class MannequinRig {
     func setPhase(_ phase: CGFloat) {
         let p = Float(max(0, min(1, phase)))
         root.position.y = 0.04
-        root.eulerAngles.y = (p - 0.5) * 0.34
+        root.eulerAngles.y = kind.studioYaw + (p - 0.5) * 0.22
 
         switch kind {
         case .bench:
@@ -713,6 +740,12 @@ final class MannequinRig {
 
     private func buildEquipment() {
         let eq = equipment
+        if (name.contains("卧推") || name.contains("飞鸟") || name.contains("夹胸")) && !group.contains("肩") {
+            addBench()
+        }
+        if name.contains("引体") || name.contains("下拉") {
+            addPullupBar()
+        }
         if eq.contains("杠铃") {
             let bar = SCNCylinder(radius: 0.016, height: 1.55)
             bar.firstMaterial = material(metal, rough: 0.25)
@@ -756,6 +789,41 @@ final class MannequinRig {
             node.eulerAngles.z = .pi / 2
             root.addChildNode(node)
             equipmentNode = node
+        }
+    }
+
+    private func addBench() {
+        let pad = SCNBox(width: 0.58, height: 0.10, length: 1.28, chamferRadius: 0.05)
+        pad.firstMaterial = material(UIColor(red: 0.17, green: 0.19, blue: 0.23, alpha: 1), rough: 0.6)
+        let padNode = SCNNode(geometry: pad)
+        padNode.position = SCNVector3(0, 0.43, 0.30)
+        root.addChildNode(padNode)
+
+        for z in [-0.02, 0.62] {
+            for x in [-0.23, 0.23] {
+                let leg = SCNCylinder(radius: 0.025, height: 0.40)
+                leg.firstMaterial = material(metal, rough: 0.35)
+                let node = SCNNode(geometry: leg)
+                node.position = SCNVector3(Float(x), 0.21, Float(z))
+                root.addChildNode(node)
+            }
+        }
+    }
+
+    private func addPullupBar() {
+        let bar = SCNCylinder(radius: 0.017, height: 1.38)
+        bar.firstMaterial = material(metal, rough: 0.3)
+        let node = SCNNode(geometry: bar)
+        node.eulerAngles.z = .pi / 2
+        node.position = SCNVector3(0, 2.18, 0.02)
+        root.addChildNode(node)
+
+        for x in [-0.68, 0.68] {
+            let post = SCNCylinder(radius: 0.025, height: 2.15)
+            post.firstMaterial = material(UIColor(red: 0.25, green: 0.27, blue: 0.31, alpha: 1), rough: 0.4)
+            let p = SCNNode(geometry: post)
+            p.position = SCNVector3(Float(x), 1.08, 0.02)
+            root.addChildNode(p)
         }
     }
 
