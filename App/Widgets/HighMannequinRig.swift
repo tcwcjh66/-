@@ -583,25 +583,81 @@ final class MannequinRig {
     }
 
     private func addDumbbells() {
-        for side in ["L", "R"] {
+        // 单臂动作只让发力手握铃，另一只手保持支撑/扶凳，避免“双手各一只”穿帮。
+        // 仰卧上拉、仰卧臂屈伸、颈后臂屈伸是双手共握一只，也只挂一只。
+        let shared = name.contains("仰卧上拉") || name.contains("仰卧臂屈伸") || name.contains("颈后臂屈伸") || name.contains("过顶臂屈伸")
+        let oneHand = shared || name.contains("单臂")
+        let hands = oneHand ? ["L"] : ["L", "R"]
+        for side in hands {
             guard let hand = joints["hand\(side)"] else { continue }
-            let handle = cylinder(0.020, 0.230, darkMetal, rough: 0.32)
-            let node = SCNNode(geometry: handle.geometry)
-            node.geometry?.firstMaterial = material(darkMetal, rough: 0.32, metalness: 0.5)
-            node.eulerAngles.z = .pi / 2
-            node.position = SCNVector3(0, -0.045, 0.018)
+            let node = makeDumbbell()
+            node.position = SCNVector3(0, -0.055, 0.026)
             hand.addChildNode(node)
-            // 哑铃片用深色圆盘，避免高亮弹力球一样的观感
-            for x in [-0.112, 0.112] {
-                let plate = cylinder(0.062, 0.026, darkMetal, rough: 0.30)
-                let pn = SCNNode(geometry: plate.geometry)
-                pn.geometry?.firstMaterial = material(darkMetal, rough: 0.30, metalness: 0.45)
-                pn.eulerAngles.z = .pi / 2
-                pn.position = SCNVector3(Float(x), 0, 0)
-                node.addChildNode(pn)
-            }
             equipmentNode = node
         }
+    }
+
+    /// 一只橡胶包胶哑铃：滚花握把 + 双片配重 + 金属套环 + 轮毂。
+    /// 所有零件沿局部 x 轴排布，挂到手掌后随手腕一起转。
+    private func makeDumbbell() -> SCNNode {
+        let node = SCNNode()
+        let rubber = UIColor(red: 0.105, green: 0.115, blue: 0.135, alpha: 1)
+        let rubberEdge = UIColor(red: 0.17, green: 0.18, blue: 0.21, alpha: 1)
+        let steel = UIColor(red: 0.58, green: 0.60, blue: 0.64, alpha: 1)
+
+        let handle = cylinder(0.020, 0.220, steel, rough: 0.28)
+        handle.eulerAngles.z = .pi / 2
+        node.addChildNode(handle)
+
+        // 中间橡胶握把，比金属杆粗一圈，手掌能真正“握住”。
+        let grip = cylinder(0.026, 0.132, rubber, rough: 0.72)
+        grip.eulerAngles.z = .pi / 2
+        node.addChildNode(grip)
+        for x in stride(from: -0.054, through: 0.054, by: 0.018) {
+            let ring = SCNTorus(ringRadius: 0.0262, pipeRadius: 0.0022)
+            ring.ringSegmentCount = 28
+            ring.pipeSegmentCount = 8
+            ring.firstMaterial = material(steel, rough: 0.34, metalness: 0.55)
+            let rn = SCNNode(geometry: ring)
+            rn.eulerAngles.z = .pi / 2
+            rn.position = SCNVector3(Float(x), 0, 0)
+            node.addChildNode(rn)
+        }
+
+        for side in [-1.0, 1.0] {
+            // 内侧卡箍
+            let collar = cylinder(0.031, 0.012, steel, rough: 0.26)
+            collar.eulerAngles.z = .pi / 2
+            collar.position = SCNVector3(Float(side * 0.107), 0, 0)
+            node.addChildNode(collar)
+
+            // 内片 + 外片，外片小一圈，侧面看有真实配重片的层次。
+            let plates: [(CGFloat, CGFloat, CGFloat)] = [(0.079, 0.038, 0.132), (0.061, 0.026, 0.168)]
+            for (radius, thickness, offset) in plates {
+                let g = SCNCylinder(radius: radius, height: thickness)
+                g.firstMaterial = material(rubber, rough: 0.78)
+                let pn = SCNNode(geometry: g)
+                pn.eulerAngles.z = .pi / 2
+                pn.position = SCNVector3(Float(side * offset), 0, 0)
+                node.addChildNode(pn)
+
+                let rim = SCNTorus(ringRadius: radius - 0.005, pipeRadius: 0.0035)
+                rim.ringSegmentCount = 32
+                rim.pipeSegmentCount = 8
+                rim.firstMaterial = material(rubberEdge, rough: 0.62)
+                let rn = SCNNode(geometry: rim)
+                rn.eulerAngles.z = .pi / 2
+                rn.position = SCNVector3(Float(side * offset), 0, 0)
+                node.addChildNode(rn)
+            }
+
+            // 最外侧金属轮毂
+            let hub = cylinder(0.018, 0.016, steel, rough: 0.24)
+            hub.eulerAngles.z = .pi / 2
+            hub.position = SCNVector3(Float(side * 0.184), 0, 0)
+            node.addChildNode(hub)
+        }
+        return node
     }
 
     private func addKettlebell() {

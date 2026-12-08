@@ -99,6 +99,10 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
     snap "$IPHONE" screenshots/42-bulgarian-detail.png -twMoveCode mv_30
     snap "$IPHONE" screenshots/43-cable-fly-detail.png -twMoveCode mv_06
     snap "$IPHONE" screenshots/44-dragonflag-detail.png -twMoveCode mv_88
+    snap "$IPHONE" screenshots/45-dumbbell-curl.png -twMoveCode mv_55
+    snap "$IPHONE" screenshots/46-dumbbell-bench.png -twMoveCode mv_03
+    snap "$IPHONE" screenshots/47-dumbbell-pullover.png -twMoveCode mv_11
+    snap "$IPHONE" screenshots/48-single-arm-row.png -twMoveCode mv_20
     ls -lh screenshots
     exit 0
   fi
