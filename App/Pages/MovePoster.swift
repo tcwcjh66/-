@@ -397,16 +397,11 @@ struct MovePosterSinglePR: View {
                     .foregroundStyle(.white)
                     .padding(.top, 6)
 
-                if let media = MoveMediaLibrary.media(for: move.name) {
-                    Image(media.startAsset)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(height: 250)
-                        .frame(maxWidth: .infinity)
-                        .clipped()
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .padding(.top, 16)
-                }
+                Move3DStill(move: move, phase: 0, renderSize: 900)
+                    .frame(height: 250)
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding(.top, 16)
 
                 Text(pr)
                     .font(.system(size: 36, weight: .heavy, design: .rounded))
@@ -481,15 +476,10 @@ struct MovePosterContent: View {
                           spacing: 9) {
                     ForEach(items.prefix(8)) { item in
                         VStack(alignment: .leading, spacing: 4) {
-                            if let media = MoveMediaLibrary.media(for: item.move.name) {
-                                Image(media.startAsset)
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(height: 78)
-                                    .frame(maxWidth: .infinity)
-                                    .clipped()
-                                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                            }
+                            Move3DStill(move: item.move, phase: 0, renderSize: 600)
+                                .frame(height: 78)
+                                .frame(maxWidth: .infinity)
+                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                             Text(item.move.name)
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundStyle(.white)

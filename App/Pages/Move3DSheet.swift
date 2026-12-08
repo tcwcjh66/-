@@ -81,7 +81,7 @@ struct Move3DSheet: View {
                     .padding(14)
                     .background { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(TWColor.glass(0.05)) }
 
-                    Text("程序化 3D 预览：按肌群与器械生成姿态，不是原版扫描模型。")
+                    Text("程序化 3D 人偶：按肌群与器械生成姿态；列表图、详情双帧和海报共用同一套 3D 模型。")
                         .font(.tw(10))
                         .foregroundStyle(TWColor.glass(0.28))
                         .multilineTextAlignment(.center)
@@ -133,7 +133,9 @@ struct Move3DView: UIViewRepresentable {
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView()
         view.backgroundColor = .clear
-        view.scene = buildScene()
+        let built = Self.makeScene(move: move, studio: false, phase: nil)
+        view.scene = built.scene
+        view.pointOfView = built.camera
         view.allowsCameraControl = true
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling4X
@@ -145,31 +147,52 @@ struct Move3DView: UIViewRepresentable {
 
     func updateUIView(_ uiView: SCNView, context: Context) {}
 
-    private func buildScene() -> SCNScene {
+    /// 同一个场景同时服务详情里的可旋转预览和动作库的 3D 缩略图。
+    /// studio = true 时换成奶油纸底、彩色光晕和投影，适合当静态图。
+    static func makeScene(move: MoveItem,
+                          studio: Bool,
+                          phase: CGFloat?) -> (scene: SCNScene, camera: SCNNode) {
         let scene = SCNScene()
-        scene.background.contents = UIColor.clear
+        if studio {
+            scene.background.contents = Move3DStudioBackground.image(group: move.group,
+                                                                     size: CGSize(width: 720, height: 720))
+        } else {
+            scene.background.contents = UIColor.clear
+        }
 
         let camera = SCNNode()
         camera.camera = SCNCamera()
-        camera.camera?.fieldOfView = 42
+        camera.camera?.fieldOfView = studio ? 38 : 42
         camera.camera?.zNear = 0.1
         camera.camera?.zFar = 100
-        camera.position = SCNVector3(0, 1.45, 4.6)
-        camera.look(at: SCNVector3(0, 1.05, 0), up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
+        camera.position = studio
+            ? SCNVector3(0, 1.30, 4.05)
+            : SCNVector3(0, 1.45, 4.6)
+        camera.look(at: studio ? SCNVector3(0, 0.98, 0) : SCNVector3(0, 1.05, 0),
+                    up: SCNVector3(0, 1, 0),
+                    localFront: SCNVector3(0, 0, -1))
         scene.rootNode.addChildNode(camera)
 
         let key = SCNNode()
         key.light = SCNLight()
         key.light?.type = .directional
-        key.light?.intensity = 950
+        key.light?.intensity = studio ? 1050 : 950
         key.light?.color = UIColor(white: 1.0, alpha: 1)
         key.eulerAngles = SCNVector3(-0.7, 0.5, 0)
+        if studio {
+            key.light?.castsShadow = true
+            key.light?.shadowMode = .deferred
+            key.light?.shadowMapSize = CGSize(width: 1024, height: 1024)
+            key.light?.shadowSampleCount = 8
+            key.light?.maximumShadowDistance = 12
+            key.light?.orthographicScale = 6
+        }
         scene.rootNode.addChildNode(key)
 
         let rim = SCNNode()
         rim.light = SCNLight()
         rim.light?.type = .omni
-        rim.light?.intensity = 700
+        rim.light?.intensity = studio ? 620 : 700
         rim.light?.color = UIColor(red: 0.45, green: 0.95, blue: 0.80, alpha: 1)
         rim.position = SCNVector3(-2.2, 1.8, 1.5)
         scene.rootNode.addChildNode(rim)
@@ -177,49 +200,112 @@ struct Move3DView: UIViewRepresentable {
         let fill = SCNNode()
         fill.light = SCNLight()
         fill.light?.type = .omni
-        fill.light?.intensity = 420
-        fill.light?.color = UIColor(red: 0.55, green: 0.50, blue: 1.0, alpha: 1)
+        fill.light?.intensity = studio ? 500 : 420
+        fill.light?.color = studio
+            ? Move3DPalette.accent(for: move.group).withAlphaComponent(0.80)
+            : UIColor(red: 0.55, green: 0.50, blue: 1.0, alpha: 1)
         fill.position = SCNVector3(2.0, 1.2, 2.0)
         scene.rootNode.addChildNode(fill)
 
-        let floor = SCNCylinder(radius: 1.55, height: 0.02)
-        floor.firstMaterial?.diffuse.contents = UIColor(white: 0.12, alpha: 1)
-        floor.firstMaterial?.roughness.contents = 0.85
+        let floor = SCNCylinder(radius: studio ? 2.1 : 1.55, height: 0.02)
+        floor.firstMaterial?.diffuse.contents = studio
+            ? UIColor(red: 0.84, green: 0.81, blue: 0.76, alpha: 1)
+            : UIColor(white: 0.12, alpha: 1)
+        floor.firstMaterial?.roughness.contents = 0.9
         let floorNode = SCNNode(geometry: floor)
-        floorNode.position = SCNVector3(0, 0, 0)
+        floorNode.position = SCNVector3(0, -0.02, 0)
         scene.rootNode.addChildNode(floorNode)
 
-        let rig = MannequinRig(name: move.name, group: move.group, equipment: move.equipment, seed: stableSeed(move.name))
+        let seed = stableSeed(move.name)
+        let rig = MannequinRig(name: move.name, group: move.group, equipment: move.equipment, seed: seed)
+        if let phase {
+            rig.setPhase(phase)
+        } else {
+            rig.animate()
+        }
         scene.rootNode.addChildNode(rig.root)
-        rig.animate()
-        return scene
+        return (scene, camera)
     }
 
-    private func stableSeed(_ text: String) -> Int {
+    private static func stableSeed(_ text: String) -> Int {
         text.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }
     }
 }
 
-private final class MannequinRig {
+enum MovePoseKind {
+    case bench, pushup, plank, crunch, hipThrust, lunge, calf
+    case pull, row, lateral, frontRaise, shrug, curl, extension
+    case chest, back, legs, shoulders, arms, core, standing
+
+    init(name n: String, group: String) {
+        if n.contains("卧推") || (n.contains("飞鸟") && !group.contains("肩")) || n.contains("夹胸")
+            || (n.contains("臂屈伸") && n.contains("双杠")) {
+            self = .bench
+        } else if n.contains("俯卧撑") {
+            self = .pushup
+        } else if n.contains("划船") || n.contains("面拉") || (n.contains("下压") && n.contains("直臂")) {
+            self = .row
+        } else if n.contains("引体") || n.contains("下拉") {
+            self = .pull
+        } else if n.contains("箭步") || n.contains("分腿") || n.contains("保加利亚") || n.contains("单腿") {
+            self = .lunge
+        } else if n.contains("提踵") || n.contains("小腿") {
+            self = .calf
+        } else if n.contains("臀推") || n.contains("臀桥") {
+            self = .hipThrust
+        } else if n.contains("平板") || n.contains("支撑") || n.contains("龙旗") {
+            self = .plank
+        } else if n.contains("卷腹") || n.contains("举腿") || n.contains("两头起") {
+            self = .crunch
+        } else if n.contains("侧平举") || (n.contains("飞鸟") && group.contains("肩")) {
+            self = .lateral
+        } else if n.contains("前平举") {
+            self = .frontRaise
+        } else if n.contains("耸肩") {
+            self = .shrug
+        } else if n.contains("弯举") || n.contains("锤式") {
+            self = .curl
+        } else if n.contains("臂屈伸") || (n.contains("下压") && !n.contains("直臂")) {
+            self = .extension
+        } else if group.contains("胸") {
+            self = .chest
+        } else if group.contains("背") {
+            self = .back
+        } else if group.contains("腿") || group.contains("臀") {
+            self = .legs
+        } else if group.contains("肩") {
+            self = .shoulders
+        } else if group.contains("手臂") || group.contains("臂") {
+            self = .arms
+        } else if group.contains("核心") {
+            self = .core
+        } else {
+            self = .standing
+        }
+    }
+}
+
+final class MannequinRig {
     let root = SCNNode()
     private var joints: [String: SCNNode] = [:]
     private var equipmentNode: SCNNode?
 
-    private let skin = UIColor(red: 0.82, green: 0.72, blue: 0.66, alpha: 1)
-    private let suit = UIColor(red: 0.18, green: 0.22, blue: 0.28, alpha: 1)
-    private let accent = UIColor(red: 0.34, green: 0.86, blue: 0.72, alpha: 1)
-    private let metal = UIColor(red: 0.52, green: 0.56, blue: 0.62, alpha: 1)
+    private let skin = UIColor(red: 0.88, green: 0.69, blue: 0.55, alpha: 1)
+    private var suit: UIColor { Move3DPalette.suit(for: group) }
+    private var accent: UIColor { Move3DPalette.accent(for: group) }
+    private let metal = UIColor(red: 0.72, green: 0.75, blue: 0.80, alpha: 1)
     private let name: String
     private let group: String
     private let equipment: String
     private let seed: Int
-    private var phase: CGFloat = 0
+    private let kind: MovePoseKind
 
     init(name: String, group: String, equipment: String, seed: Int) {
         self.name = name
         self.group = group
         self.equipment = equipment
         self.seed = seed
+        self.kind = MovePoseKind(name: name, group: group)
         build()
         applyBasePose()
         buildEquipment()
@@ -362,7 +448,7 @@ private final class MannequinRig {
         joints["elbowR"]?.eulerAngles = SCNVector3(-0.16, 0, 0)
 
         let n = name
-        let isBench = n.contains("卧推") || n.contains("飞鸟") || n.contains("夹胸") || n.contains("臂屈伸") && n.contains("双杠")
+        let isBench = n.contains("卧推") || (n.contains("飞鸟") && !group.contains("肩")) || n.contains("夹胸") || n.contains("臂屈伸") && n.contains("双杠")
         let isPushup = n.contains("俯卧撑")
         let isRow = n.contains("划船") || n.contains("面拉") || n.contains("下压") && n.contains("直臂")
         let isPull = n.contains("引体") || n.contains("下拉")
@@ -522,6 +608,109 @@ private final class MannequinRig {
         joints["head"]?.eulerAngles.y = Float(-jitter * 0.6)
     }
 
+    /// 静态缩略图用的两帧姿态：0 = 起始位，1 = 发力位。
+    /// 不追求解剖级精确，但让同一动作在列表和详情里不是同一张图。
+    func setPhase(_ phase: CGFloat) {
+        let p = Float(max(0, min(1, phase)))
+        root.position.y = 0.04
+        root.eulerAngles.y = (p - 0.5) * 0.34
+
+        switch kind {
+        case .bench:
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles.x = -1.55 + 0.30 * p
+                joints["elbow\(side)"]?.eulerAngles.x = -0.15 - 0.20 * p
+            }
+        case .pushup:
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles.x = -1.45 + 0.25 * p
+                joints["elbow\(side)"]?.eulerAngles.x = -0.10 - 0.30 * p
+            }
+        case .pull:
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles.x = -2.75 + 0.65 * p
+                joints["elbow\(side)"]?.eulerAngles.x = -0.25 - 0.85 * p
+            }
+        case .row:
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles.x = -0.48 - 0.10 * p
+                joints["elbow\(side)"]?.eulerAngles.x = -0.20 - 0.75 * p
+            }
+        case .lunge:
+            joints["hipL"]?.eulerAngles.x = -1.05 - 0.35 * p
+            joints["kneeL"]?.eulerAngles.x = 1.00 + 0.55 * p
+            joints["hipR"]?.eulerAngles.x = 0.42 - 0.06 * p
+            joints["kneeR"]?.eulerAngles.x = 0.25 + 0.04 * p
+        case .calf:
+            root.position.y = 0.04 + 0.06 * p
+            for side in ["L", "R"] {
+                joints["knee\(side)"]?.eulerAngles.x = 0.02 - 0.02 * p
+            }
+        case .hipThrust:
+            joints["hips"]?.position.y = 0.50 + 0.12 * p
+            joints["spine"]?.eulerAngles.x = -0.10 - 0.24 * p
+            for side in ["L", "R"] {
+                joints["hip\(side)"]?.eulerAngles.x = -1.35 - 0.10 * p
+                joints["knee\(side)"]?.eulerAngles.x = 1.40 + 0.13 * p
+            }
+        case .lateral:
+            for side in ["L", "R"] {
+                let sign: Float = side == "L" ? -1 : 1
+                joints["shoulder\(side)"]?.eulerAngles.z = sign * (0.32 + 0.88 * p)
+                joints["elbow\(side)"]?.eulerAngles.x = -0.18
+            }
+        case .frontRaise:
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles.x = -0.30 - 1.18 * p
+                joints["elbow\(side)"]?.eulerAngles.x = -0.22
+            }
+        case .shrug:
+            joints["shoulderL"]?.position.y = 0.20 + 0.07 * p
+            joints["shoulderR"]?.position.y = 0.20 + 0.07 * p
+        case .curl:
+            for side in ["L", "R"] {
+                joints["elbow\(side)"]?.eulerAngles.x = -0.30 - 1.12 * p
+            }
+        case .extension:
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles.x = -2.30 - 0.15 * p
+                joints["elbow\(side)"]?.eulerAngles.x = -0.85 - 0.35 * p
+            }
+        case .crunch:
+            joints["spine"]?.eulerAngles.x = 0.42 + 0.30 * p
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles.x = -0.72 - 0.33 * p
+            }
+        case .chest:
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles.x = -1.25 - 0.10 * p
+                joints["elbow\(side)"]?.eulerAngles.x = -0.55 - 0.18 * p
+            }
+        case .back:
+            joints["spine"]?.eulerAngles.x = 0.60 + 0.08 * p
+            for side in ["L", "R"] {
+                joints["elbow\(side)"]?.eulerAngles.x = -0.25 - 0.50 * p
+            }
+        case .legs:
+            for side in ["L", "R"] {
+                joints["hip\(side)"]?.eulerAngles.x = -0.55 - 0.50 * p
+                joints["knee\(side)"]?.eulerAngles.x = 0.85 + 0.70 * p
+            }
+        case .shoulders:
+            for side in ["L", "R"] {
+                joints["shoulder\(side)"]?.eulerAngles.x = -2.35 - 0.30 * p
+            }
+        case .arms:
+            for side in ["L", "R"] {
+                joints["elbow\(side)"]?.eulerAngles.x = -0.35 - 1.00 * p
+            }
+        case .core:
+            joints["spine"]?.eulerAngles.x = 0.55 + 0.40 * p
+        case .plank, .standing:
+            break
+        }
+    }
+
     private func buildEquipment() {
         let eq = equipment
         if eq.contains("杠铃") {
@@ -546,7 +735,7 @@ private final class MannequinRig {
                 node.position = SCNVector3(0, -0.28, 0.02)
                 elbow.addChildNode(node)
                 for x in [-0.14, 0.14] {
-                    let ball = sphere(0.065, UIColor(white: 0.12, alpha: 1))
+                    let ball = sphere(0.065, accent)
                     ball.position = SCNVector3(Float(x), 0, 0)
                     node.addChildNode(ball)
                 }
@@ -554,7 +743,7 @@ private final class MannequinRig {
             }
         } else if eq.contains("壶铃") {
             if let elbow = joints["elbowR"] {
-                let bell = sphere(0.11, UIColor(white: 0.12, alpha: 1))
+                let bell = sphere(0.11, accent)
                 bell.position = SCNVector3(0, -0.31, 0.04)
                 elbow.addChildNode(bell)
                 equipmentNode = bell
@@ -573,7 +762,7 @@ private final class MannequinRig {
     private func addPlate(to bar: SCNNode, x: CGFloat) {
         for (i, r) in [0.15, 0.12].enumerated() {
             let plate = SCNCylinder(radius: r, height: 0.035)
-            plate.firstMaterial = material(UIColor(white: i == 0 ? 0.10 : 0.18, alpha: 1), rough: 0.5)
+            plate.firstMaterial = material(i == 0 ? accent : suit, rough: 0.45)
             let node = SCNNode(geometry: plate)
             node.position = SCNVector3(Float(x + CGFloat(i) * 0.04), 0, 0)
             bar.addChildNode(node)

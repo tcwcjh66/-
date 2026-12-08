@@ -1,24 +1,20 @@
 import SwiftUI
 
-/// 动作缩略图：优先用真实动作照片（统一双色调），没有素材时退回系统人形符号。
+/// 动作缩略图：每个动作都用程序化 3D 人偶现场渲染，肌群颜色 + 肤色 + 器械都有颜色。
 /// 只负责“一眼认出是哪个动作”，细节仍交给动作要点文字。
 struct MoveFigure: View {
     let name: String
     var size: CGFloat = 42
     var active: Bool = false
 
-    private var media: MoveMedia? { MoveMediaLibrary.media(for: name) }
-
     var body: some View {
         Group {
-            if let media {
-                Image(media.startAsset)
-                    .resizable()
-                    .scaledToFill()
+            if let move = MoveRepository.named(name) {
+                Move3DImage(move: move, phase: 0, renderSize: 512)
                     .frame(width: size, height: size)
                     .overlay {
                         LinearGradient(
-                            colors: [.clear, TWColor.purple.opacity(0.28)],
+                            colors: [.clear, .black.opacity(0.10)],
                             startPoint: .top,
                             endPoint: .bottom
                         )

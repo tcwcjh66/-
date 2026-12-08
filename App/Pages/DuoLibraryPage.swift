@@ -114,15 +114,7 @@ struct DuoLibraryPage: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
                         .fill(TWColor.glass(active ? 0.7 : 0.4))
-                    if let m = MoveRepository.media(for: move) {
-                        Image(m.startAsset)
-                            .resizable()
-                            .scaledToFill()
-                    } else {
-                        Image(systemName: "figure.strengthtraining.traditional")
-                            .font(.tw(16, .semibold))
-                            .foregroundStyle(TWColor.ink3)
-                    }
+                    Move3DImage(move: move, phase: 0, renderSize: 512)
                 }
                 .frame(width: 38, height: 38)
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))

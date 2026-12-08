@@ -13,17 +13,14 @@ struct MoveHero: View {
 
     private let timer = Timer.publish(every: 1.9, on: .main, in: .common).autoconnect()
     private var media: MoveMedia? { MoveMediaLibrary.media(for: name) }
+    private var moveItem: MoveItem? { MoveRepository.named(name) }
 
     var body: some View {
         ZStack {
-            if let media {
-                Image(media.startAsset)
-                    .resizable()
-                    .scaledToFill()
+            if let moveItem {
+                Move3DImage(move: moveItem, phase: 0, renderSize: 900)
                     .opacity(showEnd ? 0 : 1)
-                Image(media.endAsset)
-                    .resizable()
-                    .scaledToFill()
+                Move3DImage(move: moveItem, phase: 1, renderSize: 900)
                     .opacity(showEnd ? 1 : 0)
             } else {
                 LinearGradient(

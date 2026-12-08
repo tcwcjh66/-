@@ -10,7 +10,12 @@ struct MoveFilter {
 
 enum MoveRepository {
     static let all: [MoveItem] = allMoves
+    private static let byName: [String: MoveItem] = Dictionary(all.map { ($0.name, $0) },
+                                                                uniquingKeysWith: { first, _ in first })
     static let groups = ["全部", "收藏", "胸", "背", "腿", "肩", "手臂", "核心"]
+
+    /// 3D 缩略图只拿得到名字，这里做一次 O(1) 回查。
+    static func named(_ name: String) -> MoveItem? { byName[name] }
     static let equipmentOptions = ["全部", "哑铃", "杠铃", "器械", "自重", "弹力带"]
 
     static func search(_ filter: MoveFilter) -> [MoveItem] {

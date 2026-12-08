@@ -183,7 +183,7 @@ struct SystemStatusSheet: View {
                     }
 
                     card("内容覆盖") {
-                        row("动作库", "\(MoveRepository.all.count) 条 · 全部双帧实拍", TWColor.mint)
+                        row("动作库", "\(MoveRepository.all.count) 条 · 全部 3D 彩色双帧", TWColor.mint)
                         row("核心动作视频", "\(videoCount) / \(baseMoves.count) 条 App 内直链", videoCount >= baseMoves.count ? TWColor.mint : TWColor.amber)
                         row("变式动作", "详情里按名称搜抖音兜底", TWColor.ink2)
                     }
