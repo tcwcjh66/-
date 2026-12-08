@@ -69,7 +69,7 @@ snap() {
   xcrun simctl terminate "$dev" com.tiancaiwei.app 2>/dev/null || true
   sleep 1
   limit 45 xcrun simctl launch "$dev" com.tiancaiwei.app -twSkipOnboarding -twSkipNotifyPrompt "$@" >/dev/null || true
-  sleep 14
+  sleep "${SNAP_SLEEP:-14}"
   for _ in 1 2 3; do
     limit 30 xcrun simctl io "$dev" screenshot "$out" 2>/dev/null || true
     local size
@@ -93,7 +93,7 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
     # 3D 姿态审计专用：只拍 69 个姿态族的代表图 + 四个重点动作详情。
     # 12 张/页，69 族共 6 页；每页 220px，渲染压力远低于整套 21 张主题矩阵。
     for page in 0 1 2 3 4 5; do
-      snap "$IPHONE" "screenshots/40-pose-audit-$page.png" -twTab lib -twPoseAudit -twPoseAuditPage "$page"
+      SNAP_SLEEP=30 snap "$IPHONE" "screenshots/40-pose-audit-$page.png" -twTab lib -twPoseAudit -twPoseAuditPage "$page"
     done
     snap "$IPHONE" screenshots/41-bench-detail.png -twMoveCode mv_01
     snap "$IPHONE" screenshots/42-bulgarian-detail.png -twMoveCode mv_30

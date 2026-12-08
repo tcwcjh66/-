@@ -271,7 +271,7 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.spine = SCNVector3(1.34, 0, 0)
                 p.chest = SCNVector3(0.10, 0, 0)
                 p.setArms(shoulderX: -1.30, shoulderZ: 0.20, elbowX: -0.12)
-                p.setLegs(hipX: 0.05, hipZ: 0.08, kneeX: 0.05)
+                p.setLegs(hipX: 1.45, hipZ: 0.08, kneeX: 0.04)
             }
             b.setArms(shoulderX: -1.20, shoulderZ: 0.20, elbowX: -0.42)
 
@@ -300,7 +300,7 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.spine = SCNVector3(1.42, 0, 0)
                 p.chest = SCNVector3(0.08, 0, 0)
                 p.setArms(shoulderX: -1.42, shoulderZ: 0.16, elbowX: -0.18)
-                p.setLegs(hipX: 0.03, hipZ: 0.08, kneeX: 0.04)
+                p.setLegs(hipX: 1.45, hipZ: 0.08, kneeX: 0.04)
             }
 
         case .sidePlank:
@@ -313,7 +313,7 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.shoulderR = SCNVector3(-2.80, 0, 0.20)
                 p.elbowL = SCNVector3(-0.12, 0, 0)
                 p.elbowR = SCNVector3(-0.25, 0, 0)
-                p.setLegs(hipX: 0.03, hipZ: 0.06, kneeX: 0.04)
+                p.setLegs(hipX: 1.40, hipZ: 0.06, kneeX: 0.04)
             }
 
         case .dragonFlag:
@@ -447,8 +447,8 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.setArms(shoulderX: -0.10, shoulderZ: 0.10, elbowX: -0.20)
                 p.hipL = SCNVector3(0.02, 0, -0.06)
                 p.kneeL = SCNVector3(0.02, 0, 0)
-                p.hipR = SCNVector3(-0.85, 0, 0.06)
-                p.kneeR = SCNVector3(1.25, 0, 0)
+                p.hipR = SCNVector3(-1.15, 0, 0.06)
+                p.kneeR = SCNVector3(1.55, 0, 0)
             }
             b.rootLift = 0.06
 
@@ -819,17 +819,17 @@ enum MovePoseKind: String, CaseIterable, Hashable {
         case .birdDog:
             a.hipY = 0.58; b.hipY = 0.58
             configureBoth(&a, &b) { p in
-                p.spine = SCNVector3(1.18, 0, 0)
+                p.spine = SCNVector3(1.42, 0, 0)
                 p.chest = SCNVector3(0.08, 0, 0)
-                p.setArms(shoulderX: -0.95, shoulderZ: 0.16, elbowX: -0.15)
-                p.hipL = SCNVector3(-1.50, 0, -0.10)
+                p.setArms(shoulderX: 0.00, shoulderZ: 0.16, elbowX: 0.00)
+                p.hipL = SCNVector3(0.00, 0, -0.10)
                 p.kneeL = SCNVector3(1.50, 0, 0)
-                p.hipR = SCNVector3(0.20, 0, 0.10)
-                p.kneeR = SCNVector3(0.20, 0, 0)
+                p.hipR = SCNVector3(0.00, 0, 0.10)
+                p.kneeR = SCNVector3(1.50, 0, 0)
             }
             b.shoulderL = SCNVector3(-1.90, 0, -0.20)
-            b.hipR = SCNVector3(0.65, 0, 0.10)
-            b.kneeR = SCNVector3(0.10, 0, 0)
+            b.hipR = SCNVector3(1.45, 0, 0.10)
+            b.kneeR = SCNVector3(0.04, 0, 0)
 
         case .abWheel:
             a.hipY = 0.55; b.hipY = 0.55
@@ -859,10 +859,10 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.setArms(shoulderX: -1.25, shoulderZ: 0.18, elbowX: -0.20)
                 p.hipL = SCNVector3(-1.50, 0, -0.10)
                 p.kneeL = SCNVector3(1.30, 0, 0)
-                p.hipR = SCNVector3(0.05, 0, 0.10)
-                p.kneeR = SCNVector3(0.05, 0, 0)
+                p.hipR = SCNVector3(1.45, 0, 0.10)
+                p.kneeR = SCNVector3(0.04, 0, 0)
             }
-            b.hipL = SCNVector3(0.05, 0, -0.10); b.kneeL = SCNVector3(0.05, 0, 0)
+            b.hipL = SCNVector3(1.45, 0, -0.10); b.kneeL = SCNVector3(0.04, 0, 0)
             b.hipR = SCNVector3(-1.50, 0, 0.10); b.kneeR = SCNVector3(1.30, 0, 0)
 
         case .hangingKnee:
