@@ -114,7 +114,7 @@ struct DuoLibraryPage: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
                         .fill(TWColor.glass(active ? 0.7 : 0.4))
-                    Move3DImage(move: move, phase: 0, renderSize: 512)
+                    Move3DImage(move: move, phase: 0, renderSize: 448)
                 }
                 .frame(width: 38, height: 38)
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))

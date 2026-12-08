@@ -14,7 +14,7 @@ private func configureBoth(_ a: inout MovePoseSpec,
 /// 关键词只负责「这是哪一类动作」，具体角度交给 MovePoseSpec。
 enum MovePoseKind: String, CaseIterable, Hashable {
     case bench, benchIncline, chestPress, pushup, dip, pullover
-    case plank, sidePlank, crunch, situp, legRaise, hipThrust, lunge, calf
+    case plank, sidePlank, crunch, situp, legRaise, hipThrust, lunge, calf, calfSingle, calfSeated
     case squat, hinge, legPress, legCurl, legExtension, hipAbduct, stepUp
     case pull, row, rearDelt, lateral, frontRaise, shrug, curl, extensionMove
     case overheadPress, handstand, yRaise
@@ -40,7 +40,11 @@ enum MovePoseKind: String, CaseIterable, Hashable {
         else if n.contains("平板") || n.contains("支撑") || n.contains("龙旗") { self = .plank }
         else if n.contains("山羊挺身") { self = .backExtension }
         else if n.contains("臀推") || n.contains("臀桥") { self = .hipThrust }
-        else if n.contains("提踵") || n.contains("小腿") { self = .calf }
+        else if n.contains("提踵") || n.contains("小腿") {
+            if n.contains("坐姿") { self = .calfSeated }
+            else if n.contains("单腿") { self = .calfSingle }
+            else { self = .calf }
+        }
         else if n.contains("腿弯举") { self = .legCurl }
         else if n.contains("腿屈伸") { self = .legExtension }
         else if n.contains("腿举") { self = .legPress }
@@ -255,6 +259,26 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.setLegs(hipX: 0.02, hipZ: 0.06, kneeX: 0.02)
             }
             b.rootLift = 0.06
+
+        case .calfSingle:
+            a.hipY = 0.92; b.hipY = 0.92
+            configureBoth(&a, &b) { p in
+                p.setArms(shoulderX: -0.10, shoulderZ: 0.10, elbowX: -0.20)
+                p.hipL = SCNVector3(0.02, 0, -0.06)
+                p.kneeL = SCNVector3(0.02, 0, 0)
+                p.hipR = SCNVector3(-0.85, 0, 0.06)
+                p.kneeR = SCNVector3(1.25, 0, 0)
+            }
+            b.rootLift = 0.06
+
+        case .calfSeated:
+            a.hipY = 0.58; b.hipY = 0.58
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(0.08, 0, 0)
+                p.setArms(shoulderX: -0.35, shoulderZ: 0.12, elbowX: -0.60)
+                p.setLegs(hipX: -1.30, hipZ: 0.10, kneeX: 1.40)
+            }
+            b.rootLift = 0.05
 
         case .squat:
             a.hipY = 0.68; b.hipY = 0.68

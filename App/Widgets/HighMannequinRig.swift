@@ -3,6 +3,11 @@ import SceneKit
 
 /// 高模程序化人偶：不是低模球棍，而是分段人体 + 肌肉体块 + 手指/鞋/面部。
 /// 仍然完全由代码生成，所以 200 个动作都能在同一套骨架上摆姿，不需要 200 套扫描模型。
+enum MannequinQuality {
+    case thumbnail
+    case full
+}
+
 final class MannequinRig {
     let root = SCNNode()
     private var joints: [String: SCNNode] = [:]
@@ -26,12 +31,16 @@ final class MannequinRig {
     private let group: String
     private let equipment: String
     private let kind: MovePoseKind
+    private let quality: MannequinQuality
+    private var sphereSegments: Int { quality == .full ? 48 : 24 }
+    private var profileSegments: Int { quality == .full ? 64 : 28 }
 
-    init(name: String, group: String, equipment: String, seed: Int) {
+    init(name: String, group: String, equipment: String, seed: Int, quality: MannequinQuality = .full) {
         self.name = name
         self.group = group
         self.equipment = equipment
         self.kind = MovePoseKind(name: name, group: group)
+        self.quality = quality
         build()
         apply(kind.pose(phase: 0.28))
         buildEquipment()
@@ -41,10 +50,13 @@ final class MannequinRig {
 
     private func material(_ color: UIColor, rough: CGFloat = 0.55, metalness: CGFloat = 0.0) -> SCNMaterial {
         let m = SCNMaterial()
-        m.lightingModel = .physicallyBased
+        // 这个场景的光很强，PBR 很容易把肤色和训练服冲成白色；用 Blinn 保留饱和色。
+        m.lightingModel = .blinn
         m.diffuse.contents = color
-        m.roughness.contents = rough
-        m.metalness.contents = metalness
+        m.specular.contents = metalness > 0.2
+            ? UIColor(white: 0.55, alpha: 1)
+            : UIColor(white: 0.16, alpha: 1)
+        m.shininess = metalness > 0.2 ? 0.75 : 0.18
         m.isDoubleSided = false
         return m
     }
@@ -52,7 +64,7 @@ final class MannequinRig {
     private func ellipsoid(_ rx: CGFloat, _ ry: CGFloat, _ rz: CGFloat, _ color: UIColor,
                            rough: CGFloat = 0.55) -> SCNNode {
         let g = SCNSphere(radius: 1)
-        g.segmentCount = 48
+        g.segmentCount = sphereSegments
         g.firstMaterial = material(color, rough: rough)
         let n = SCNNode(geometry: g)
         n.scale = SCNVector3(Float(rx), Float(ry), Float(rz))
@@ -80,17 +92,18 @@ final class MannequinRig {
 
     /// 椭圆截面放样：躯干、大腿、小腿、上臂都用它，避免一截一截的胶囊接缝。
     private func profileMesh(_ rings: [(y: CGFloat, rx: CGFloat, rz: CGFloat)],
-                             segments: Int = 64,
+                             segments: Int? = nil,
                              color: UIColor,
                              rough: CGFloat = 0.55) -> SCNNode {
         guard rings.count > 1 else { return SCNNode() }
+        let segmentCount = segments ?? profileSegments
         var verts: [SCNVector3] = []
         var norms: [SCNVector3] = []
         var indices: [Int32] = []
 
         for ring in rings {
-            for i in 0..<segments {
-                let a = CGFloat(i) / CGFloat(segments) * .pi * 2
+            for i in 0..<segmentCount {
+                let a = CGFloat(i) / CGFloat(segmentCount) * .pi * 2
                 let x = ring.rx * cos(a)
                 let z = ring.rz * sin(a)
                 verts.append(SCNVector3(Float(x), Float(ring.y), Float(z)))
@@ -106,11 +119,11 @@ final class MannequinRig {
         // 放样环可能从下往上（躯干）或从上往下（四肢），两种绕序都要保证法线朝外。
         let ascending = (rings.last?.y ?? 0) > (rings.first?.y ?? 0)
         for r in 0..<(rings.count - 1) {
-            for i in 0..<segments {
-                let a = Int32(r * segments + i)
-                let b = Int32(r * segments + (i + 1) % segments)
-                let c = Int32((r + 1) * segments + i)
-                let d = Int32((r + 1) * segments + (i + 1) % segments)
+            for i in 0..<segmentCount {
+                let a = Int32(r * segmentCount + i)
+                let b = Int32(r * segmentCount + (i + 1) % segmentCount)
+                let c = Int32((r + 1) * segmentCount + i)
+                let d = Int32((r + 1) * segmentCount + (i + 1) % segmentCount)
                 if ascending {
                     indices += [a, c, b, b, c, d]
                 } else {
@@ -361,7 +374,8 @@ final class MannequinRig {
         palm.position = SCNVector3(0, -0.035, 0.004)
         hand.addChildNode(palm)
 
-        // 四指 + 拇指：够小但能看出是手，不是一根棍
+        // 四指 + 拇指：缩略图用 38pt 时看不见手指，只在全尺寸模型里生成。
+        guard quality == .full else { return }
         for i in 0..<4 {
             let finger = capsule(0.0075, 0.050 - CGFloat(abs(i - 1)) * 0.004, skin, rough: 0.5)
             finger.position = SCNVector3(Float(-0.022 + CGFloat(i) * 0.0147), -0.086, 0.008)

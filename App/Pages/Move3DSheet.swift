@@ -151,7 +151,8 @@ struct Move3DView: UIViewRepresentable {
     /// studio = true 时换成奶油纸底、彩色光晕和投影，适合当静态图。
     static func makeScene(move: MoveItem,
                           studio: Bool,
-                          phase: CGFloat?) -> (scene: SCNScene, camera: SCNNode) {
+                          phase: CGFloat?,
+                          quality: MannequinQuality = .full) -> (scene: SCNScene, camera: SCNNode) {
         let scene = SCNScene()
         if studio {
             scene.background.contents = Move3DStudioBackground.image(group: move.group,
@@ -231,7 +232,8 @@ struct Move3DView: UIViewRepresentable {
         scene.rootNode.addChildNode(floorNode)
 
         let seed = stableSeed(move.name)
-        let rig = MannequinRig(name: move.name, group: move.group, equipment: move.equipment, seed: seed)
+        let rig = MannequinRig(name: move.name, group: move.group,
+                               equipment: move.equipment, seed: seed, quality: quality)
         if let phase {
             rig.setPhase(phase)
         } else {

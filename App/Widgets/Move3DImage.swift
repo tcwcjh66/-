@@ -180,7 +180,7 @@ final class Move3DRenderer {
     }
 
     private func key(for move: MoveItem, phase: CGFloat, size: CGFloat) -> String {
-        "move3d-v2-\(move.code)-\(Int((phase * 100).rounded()))-\(Int(size))"
+        "move3d-v3-\(move.code)-\(Int((phase * 100).rounded()))-\(Int(size))"
     }
 
     private func fileURL(for key: String) -> URL {
@@ -231,7 +231,8 @@ final class Move3DRenderer {
     }
 
     private func render(for move: MoveItem, phase: CGFloat, size: CGFloat) -> UIImage? {
-        let built = Move3DView.makeScene(move: move, studio: true, phase: phase)
+        let built = Move3DView.makeScene(move: move, studio: true, phase: phase,
+                                         quality: size >= 700 ? .full : .thumbnail)
         let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
         renderer.scene = built.scene
         renderer.pointOfView = built.camera

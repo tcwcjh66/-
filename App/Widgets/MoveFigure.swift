@@ -10,7 +10,7 @@ struct MoveFigure: View {
     var body: some View {
         Group {
             if let move = MoveRepository.named(name) {
-                Move3DImage(move: move, phase: 0, renderSize: 512)
+                Move3DImage(move: move, phase: 0, renderSize: 448)
                     .frame(width: size, height: size)
                     .overlay {
                         LinearGradient(
