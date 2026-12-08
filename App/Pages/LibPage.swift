@@ -64,7 +64,7 @@ struct LibPage: View {
         VStack(spacing: 14) {
             ZStack(alignment: .topTrailing) {
                 PageHeader(title: "动作库",
-                           subtitle: "\(MoveRepository.all.count) 个动作 · \(videoCount) 个精讲 · 全 3D 彩色")
+                           subtitle: "\(MoveRepository.all.count) 个动作 · \(videoCount) 个精讲 · 高模 3D 彩色")
                 Button {
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                     showPoster = true
