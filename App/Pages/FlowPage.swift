@@ -522,7 +522,8 @@ struct FlowPage: View {
             .padding(.vertical, 2)
         }
         .contentMargins(.trailing, 18, for: .scrollContent)
-        .twTrailingFade(0.14)
+        // 默认三张方案卡正好排满，最后一张不该被渐隐吃掉；第四张起才提示还能滑。
+        .twTrailingFade(store.allPlans.count > 3 ? 0.12 : 0)
     }
 
     // MARK: - 训练日切换

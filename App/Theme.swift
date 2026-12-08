@@ -198,16 +198,18 @@ extension View {
     /// 所以改成在视口右缘用 destinationOut 擦出一段透明渐变。
     func twTrailingFade(_ fraction: CGFloat = 0.07) -> some View {
         overlay(alignment: .trailing) {
-            GeometryReader { geo in
-                LinearGradient(stops: [
-                    .init(color: .black.opacity(0), location: 0),
-                    .init(color: .black, location: 1)
-                ], startPoint: .leading, endPoint: .trailing)
-                .frame(width: max(1, geo.size.width * fraction))
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .blendMode(.destinationOut)
+            if fraction > 0 {
+                GeometryReader { geo in
+                    LinearGradient(stops: [
+                        .init(color: .black.opacity(0), location: 0),
+                        .init(color: .black, location: 1)
+                    ], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: max(1, geo.size.width * fraction))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .blendMode(.destinationOut)
+                }
+                .allowsHitTesting(false)
             }
-            .allowsHitTesting(false)
         }
         .compositingGroup()
     }
