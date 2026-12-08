@@ -187,10 +187,10 @@ final class MannequinRig {
         spine.addChildNode(profileMesh(torsoRings, color: shirt, rough: 0.72))
 
         // 腹直肌：六块小体块，核心日高亮
-        let abColor = group == "核心" ? accentLight : shirt.withAlphaComponent(0.92)
+        let abColor = group == "核心" ? accentLight : shirt
         for row in 0..<3 {
             for col in [-1.0, 1.0] {
-                let ab = ellipsoid(0.036, 0.044, 0.020, abColor, rough: 0.62)
+                let ab = ellipsoid(0.031, 0.038, 0.014, abColor, rough: 0.62)
                 ab.position = SCNVector3(Float(0.046 * col), Float(0.095 + Double(row) * 0.058), 0.100)
                 spine.addChildNode(ab)
             }
@@ -198,7 +198,7 @@ final class MannequinRig {
         // 腹外斜肌
         for x in [-1.0, 1.0] {
             let oblique = ellipsoid(0.030, 0.075, 0.024,
-                                    group == "核心" ? accentLight : shirt.withAlphaComponent(0.95),
+                                    group == "核心" ? accentLight : shirt,
                                     rough: 0.65)
             oblique.position = SCNVector3(Float(0.116 * x), 0.16, 0.060)
             oblique.eulerAngles.z = Float(0.20 * x)
@@ -211,13 +211,13 @@ final class MannequinRig {
         // 胸大肌 / 背阔肌 / 斜方肌：按训练部位上色
         let chestColor = group == "胸" ? accentLight : shirt
         for x in [-1.0, 1.0] {
-            let pec = ellipsoid(0.108, 0.086, 0.052, chestColor, rough: 0.62)
-            pec.position = SCNVector3(Float(0.078 * x), 0.075, 0.100)
+            let pec = ellipsoid(0.112, 0.078, 0.036, chestColor, rough: 0.62)
+            pec.position = SCNVector3(Float(0.076 * x), 0.072, 0.086)
             pec.eulerAngles.z = Float(-0.12 * x)
             chest.addChildNode(pec)
 
             let lat = ellipsoid(0.052, 0.125, 0.070,
-                                group == "背" ? accentLight : shirt.withAlphaComponent(0.96),
+                                group == "背" ? accentLight : shirt,
                                 rough: 0.68)
             lat.position = SCNVector3(Float(0.160 * x), 0.015, -0.042)
             lat.eulerAngles.z = Float(0.16 * x)
@@ -558,16 +558,20 @@ final class MannequinRig {
     private func addDumbbells() {
         for side in ["L", "R"] {
             guard let hand = joints["hand\(side)"] else { continue }
-            let handle = cylinder(0.021, 0.235, metal, rough: 0.25)
+            let handle = cylinder(0.020, 0.230, darkMetal, rough: 0.32)
             let node = SCNNode(geometry: handle.geometry)
-            node.geometry?.firstMaterial = material(metal, rough: 0.25, metalness: 0.6)
+            node.geometry?.firstMaterial = material(darkMetal, rough: 0.32, metalness: 0.5)
             node.eulerAngles.z = .pi / 2
             node.position = SCNVector3(0, -0.045, 0.018)
             hand.addChildNode(node)
-            for x in [-0.135, 0.135] {
-                let ball = ellipsoid(0.062, 0.062, 0.062, accent, rough: 0.45)
-                ball.position = SCNVector3(Float(x), 0, 0)
-                node.addChildNode(ball)
+            // 哑铃片用深色圆盘，避免高亮弹力球一样的观感
+            for x in [-0.112, 0.112] {
+                let plate = cylinder(0.062, 0.026, darkMetal, rough: 0.30)
+                let pn = SCNNode(geometry: plate.geometry)
+                pn.geometry?.firstMaterial = material(darkMetal, rough: 0.30, metalness: 0.45)
+                pn.eulerAngles.z = .pi / 2
+                pn.position = SCNVector3(Float(x), 0, 0)
+                node.addChildNode(pn)
             }
             equipmentNode = node
         }
@@ -669,9 +673,9 @@ final class MannequinRig {
 
     private func addPlate(to bar: SCNNode, x: CGFloat) {
         for (i, r) in [0.145, 0.110].enumerated() {
-            let plate = cylinder(r, 0.032, i == 0 ? accent : accentLight, rough: 0.4)
+            let plate = cylinder(r, 0.032, darkMetal, rough: 0.34)
             let node = SCNNode(geometry: plate.geometry)
-            node.geometry?.firstMaterial = material(i == 0 ? accent : accentLight, rough: 0.4, metalness: 0.15)
+            node.geometry?.firstMaterial = material(darkMetal, rough: 0.34, metalness: 0.35)
             node.position = SCNVector3(Float(x + CGFloat(i) * 0.038), 0, 0)
             bar.addChildNode(node)
         }
