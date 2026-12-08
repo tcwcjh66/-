@@ -521,7 +521,8 @@ struct FlowPage: View {
             }
             .padding(.vertical, 2)
         }
-        .twTrailingFade(0.07)
+        .contentMargins(.trailing, 18, for: .scrollContent)
+        .twTrailingFade(0.14)
     }
 
     // MARK: - 训练日切换
