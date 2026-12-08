@@ -234,7 +234,7 @@ struct Move3DView: UIViewRepresentable {
 
 enum MovePoseKind {
     case bench, pushup, plank, crunch, hipThrust, lunge, calf
-    case pull, row, lateral, frontRaise, shrug, curl, extension
+    case pull, row, lateral, frontRaise, shrug, curl, extensionMove
     case chest, back, legs, shoulders, arms, core, standing
 
     init(name n: String, group: String) {
@@ -266,7 +266,7 @@ enum MovePoseKind {
         } else if n.contains("弯举") || n.contains("锤式") {
             self = .curl
         } else if n.contains("臂屈伸") || (n.contains("下压") && !n.contains("直臂")) {
-            self = .extension
+            self = .extensionMove
         } else if group.contains("胸") {
             self = .chest
         } else if group.contains("背") {
@@ -671,7 +671,7 @@ final class MannequinRig {
             for side in ["L", "R"] {
                 joints["elbow\(side)"]?.eulerAngles.x = -0.30 - 1.12 * p
             }
-        case .extension:
+        case .extensionMove:
             for side in ["L", "R"] {
                 joints["shoulder\(side)"]?.eulerAngles.x = -2.30 - 0.15 * p
                 joints["elbow\(side)"]?.eulerAngles.x = -0.85 - 0.35 * p
