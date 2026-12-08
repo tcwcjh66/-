@@ -101,6 +101,12 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
   snap "$IPHONE" screenshots/25-memory-review.png -twTab memory -twMemoryTab review
   snap "$IPHONE" screenshots/28-memory-faces.png -twTab memory -twOpenMemoryFaces
   snap "$IPHONE" screenshots/08-home-mist.png -twTheme mist -twDemoData
+
+  # 训练页偶发冷启动黑屏（这轮 3.85 就中了一次）；暖机后补拍，别让验收图缺页。
+  if [ "$(stat -f%z screenshots/04-flow.png 2>/dev/null || echo 0)" -le 200000 ]; then
+    echo "retrying 04-flow after warm-up"
+    snap "$IPHONE" screenshots/04-flow.png -twTab train
+  fi
 fi
 
 if [ "${CAPTURE_IPAD:-0}" = "1" ] && [ -n "${IPAD:-}" ] && boot_install "$IPAD"; then

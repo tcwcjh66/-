@@ -47,6 +47,36 @@ struct TrainingHeatmap: View {
         return TWColor.purple.opacity(0.18 + 0.72 * p)
     }
 
+    /// 0 数据时不要铺 8 周 56 个空格：只留最近 7 天的一条，卡片能矮三分之一，
+    /// 也不让「开始第一次训练」被一大片灰格推到屏幕外。
+    private var emptyStrip: some View {
+        let days = dayKeys.last ?? []
+        return VStack(spacing: 5) {
+            HStack(spacing: 6) {
+                ForEach(days, id: \.self) { key in
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(TWColor.ink3.opacity(0.13))
+                        .frame(width: 32, height: 32)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .stroke(Color.black.opacity(0.035), lineWidth: 0.5)
+                        }
+                }
+            }
+            HStack(spacing: 6) {
+                ForEach(days, id: \.self) { key in
+                    Text(String(key.suffix(5)).replacingOccurrences(of: "-", with: "/"))
+                        .font(.tw(7.5, .medium))
+                        .foregroundStyle(TWColor.ink3)
+                        .frame(width: 32)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
@@ -57,27 +87,31 @@ struct TrainingHeatmap: View {
                     .font(.tw(15.5, .bold))
                     .foregroundStyle(TWColor.ink)
                 Spacer(minLength: 0)
-                Text("近 \(weeks) 周 · \(values.count) 天")
+                Text(values.isEmpty ? "最近 7 天 · 0 天" : "近 \(weeks) 周 · \(values.count) 天")
                     .font(.tw(10.5))
                     .foregroundStyle(TWColor.ink3)
             }
 
-            HStack(alignment: .top, spacing: 4) {
-                ForEach(Array(dayKeys.enumerated()), id: \.offset) { col in
-                    VStack(spacing: 4) {
-                        ForEach(Array(col.element.enumerated()), id: \.offset) { row in
-                            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                                .fill(tint(values[row.element] ?? 0))
-                                .frame(width: cell, height: cell)
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                                        .stroke(Color.black.opacity(0.035), lineWidth: 0.5)
-                                }
+            if values.isEmpty {
+                emptyStrip
+            } else {
+                HStack(alignment: .top, spacing: 4) {
+                    ForEach(Array(dayKeys.enumerated()), id: \.offset) { col in
+                        VStack(spacing: 4) {
+                            ForEach(Array(col.element.enumerated()), id: \.offset) { row in
+                                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                                    .fill(tint(values[row.element] ?? 0))
+                                    .frame(width: cell, height: cell)
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                                            .stroke(Color.black.opacity(0.035), lineWidth: 0.5)
+                                    }
+                            }
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .center)
             }
-            .frame(maxWidth: .infinity, alignment: .center)
 
             HStack(spacing: 5) {
                 Text("少").font(.tw(10)).foregroundStyle(TWColor.ink3)
@@ -117,6 +151,6 @@ struct TrainingHeatmap: View {
         .padding(15)
         .twGlass(radius: 18)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("训练热力图，近 \(weeks) 周，\(values.count) 天有记录")
+        .accessibilityLabel(values.isEmpty ? "训练热力图，最近 7 天，0 天有记录" : "训练热力图，近 \(weeks) 周，\(values.count) 天有记录")
     }
 }
