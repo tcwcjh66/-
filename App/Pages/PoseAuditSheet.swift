@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// 3D 姿态审计：把 200 个动作按姿态族折叠成 68 张代表图。
+/// 3D 姿态审计：把 200 个动作按姿态族折叠成 69 张代表图。
 /// 这不是给用户日常用的页面，而是验收/排查时能一眼看出哪一族还是通用站姿。
 struct PoseAuditSheet: View {
     @Environment(\.dismiss) private var dismiss

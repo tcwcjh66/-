@@ -90,8 +90,8 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
   sleep 1
 
   if [ "${AUDIT_ONLY:-0}" = "1" ]; then
-    # 3D 姿态审计专用：只拍 68 个姿态族的代表图 + 四个重点动作详情。
-    # 12 张/页，68 族共 6 页；每页 220px，渲染压力远低于整套 21 张主题矩阵。
+    # 3D 姿态审计专用：只拍 69 个姿态族的代表图 + 四个重点动作详情。
+    # 12 张/页，69 族共 6 页；每页 220px，渲染压力远低于整套 21 张主题矩阵。
     for page in 0 1 2 3 4 5; do
       snap "$IPHONE" "screenshots/40-pose-audit-$page.png" -twPoseAudit -twPoseAuditPage "$page"
     done
