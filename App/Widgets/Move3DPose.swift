@@ -13,62 +13,105 @@ private func configureBoth(_ a: inout MovePoseSpec,
 /// 200 个动作先归到可数的姿态族，再在族内做起始/发力两帧。
 /// 关键词只负责「这是哪一类动作」，具体角度交给 MovePoseSpec。
 enum MovePoseKind: String, CaseIterable, Hashable {
-    case bench, benchIncline, chestPress, pushup, dip, pullover
-    case plank, sidePlank, crunch, situp, legRaise, hipThrust, lunge, calf, calfSingle, calfSeated
-    case squat, hinge, legPress, legCurl, legExtension, hipAbduct, stepUp
-    case pull, row, rearDelt, lateral, frontRaise, shrug, curl, extensionMove
-    case overheadPress, handstand, yRaise
-    case deadBug, birdDog, abWheel, russianTwist, mountainClimber, hangingKnee
+    case bench, benchSingle, benchIncline, benchDecline, floorPress, chestPress, chestPressSeated, pecDeck, pushup, dip, pullover
+    case plank, sidePlank, dragonFlag, crunch, kneelCrunch, situp, legRaise, bicycle, scissor
+    case hipThrust, hipThrustSingle, lunge, calf, calfSingle, calfSeated, calfSeatedSingle
+    case squat, hinge, legPress, legPressSingle, legCurl, legCurlSingle
+    case legExtension, legExtensionSingle, hipAbduct, hipAbductSeated, stepUp
+    case pull, row, rowSingle, seatedRow, straightArmPulldown, rearDelt
+    case lateral, lateralSeated, frontRaise, shrug, uprightRow, curl, curlSingle, curlSeated, skullCrusher, extensionMove
+    case overheadPress, overheadPressSingle, overheadPressSeated, handstand, yRaise
+    case deadBug, birdDog, abWheel, russianTwist, mountainClimber, hangingKnee, hangingLeg
     case sideBend, backExtension, pallof
     case chest, back, legs, shoulders, arms, core, standing
 
     init(name n: String, group: String) {
+        // 先处理会“抢词”的复合动作：平板卧推不能落进平板支撑，
+        // 上斜/下斜卧推不能落进平板卧推，直臂下压不能落进划船。
         if n.contains("倒立") { self = .handstand }
+        else if n.contains("单臂") && n.contains("卧推") { self = .benchSingle }
+        else if n.contains("单臂") && n.contains("划船") { self = .rowSingle }
+        else if n.contains("单臂") && (n.contains("推举") || n.contains("肩推")) { self = .overheadPressSingle }
+        else if n.contains("单臂") && n.contains("弯举") { self = .curlSingle }
+        else if n.contains("单臂") && n.contains("卷腹") { self = .kneelCrunchSingle }
         else if n.contains("双杠臂屈伸") || n.contains("凳上反屈伸") { self = .dip }
+        else if n.contains("仰卧臂屈伸") { self = .skullCrusher }
         else if n.contains("臂屈伸") && (n.contains("仰卧") || n.contains("颈后") || n.contains("哑铃")) { self = .extensionMove }
         else if n.contains("俯卧撑") { self = .pushup }
-        else if n.contains("引体") || n.contains("下拉") { self = .pull }
-        else if n.contains("悬垂抬膝") || n.contains("悬垂举腿") { self = .hangingKnee }
+        else if n.contains("悬垂抬膝") || n.contains("屈膝悬垂") { self = .hangingKnee }
+        else if n.contains("悬垂举腿") { self = .hangingLeg }
         else if n.contains("健腹轮") { self = .abWheel }
         else if n.contains("死虫") { self = .deadBug }
         else if n.contains("鸟狗") { self = .birdDog }
         else if n.contains("登山跑") { self = .mountainClimber }
         else if n.contains("Pallof") { self = .pallof }
         else if n.contains("俄罗斯转体") { self = .russianTwist }
+        else if n.contains("龙旗") { self = .dragonFlag }
         else if n.contains("侧屈") { self = .sideBend }
         else if n.contains("侧平板") || n.contains("侧向平板") { self = .sidePlank }
-        else if n.contains("平板") || n.contains("支撑") || n.contains("龙旗") { self = .plank }
+        else if n.contains("夹胸") {
+            if n.contains("器械") || n.contains("蝴蝶") { self = .pecDeck }
+            else if n.contains("上斜") { self = .benchIncline }
+            else { self = .chestPress }
+        }
+        else if n.contains("卧推") || (n.contains("飞鸟") && group == "胸") {
+            if n.contains("地板") { self = .floorPress }
+            else if n.contains("上斜") { self = .benchIncline }
+            else if n.contains("下斜") { self = .benchDecline }
+            else { self = .bench }
+        }
+        else if n.contains("平板") || n.contains("支撑") { self = .plank }
         else if n.contains("山羊挺身") { self = .backExtension }
-        else if n.contains("臀推") || n.contains("臀桥") { self = .hipThrust }
+        else if n.contains("臀推") || n.contains("臀桥") {
+            self = n.contains("单腿") ? .hipThrustSingle : .hipThrust
+        }
         else if n.contains("提踵") || n.contains("小腿") {
-            if n.contains("坐姿") { self = .calfSeated }
+            if n.contains("腿举") { self = .calfSeated }
+            else if n.contains("坐姿") { self = n.contains("单腿") ? .calfSeatedSingle : .calfSeated }
             else if n.contains("单腿") { self = .calfSingle }
             else { self = .calf }
         }
-        else if n.contains("腿弯举") { self = .legCurl }
-        else if n.contains("腿屈伸") { self = .legExtension }
-        else if n.contains("腿举") { self = .legPress }
-        else if n.contains("髋外展") || n.contains("髋内收") { self = .hipAbduct }
+        else if n.contains("腿弯举") { self = n.contains("单腿") ? .legCurlSingle : .legCurl }
+        else if n.contains("腿屈伸") { self = n.contains("单腿") ? .legExtensionSingle : .legExtension }
+        else if n.contains("腿举") {
+            if n.contains("提踵") { self = .calfSeated }
+            else { self = n.contains("单腿") ? .legPressSingle : .legPress }
+        }
+        else if n.contains("髋外展") || n.contains("髋内收") {
+            self = n.contains("坐姿") ? .hipAbductSeated : .hipAbduct
+        }
         else if n.contains("登台阶") { self = .stepUp }
         else if n.contains("前蹲") || n.contains("深蹲") || n.contains("靠墙静蹲") { self = .squat }
         else if n.contains("硬拉") || n.contains("早安式") || n.contains("体前屈") { self = .hinge }
-        else if n.contains("推胸") { self = .chestPress }
-        else if n.contains("卧推") || n.contains("夹胸") || (n.contains("飞鸟") && group == "胸") { self = .bench }
+        else if n.contains("推胸") { self = (n.contains("坐姿") || n.contains("器械")) ? .chestPressSeated : .chestPress }
+        else if n.contains("直臂下拉") || n.contains("直臂下压") { self = .straightArmPulldown }
+        else if n.contains("澳式引体") { self = .row }
+        else if n.contains("引体") || n.contains("下拉") { self = .pull }
         else if n.contains("上拉") { self = .pullover }
         else if n.contains("反向飞鸟") || n.contains("俯身飞鸟") { self = .rearDelt }
-        else if n.contains("划船") || n.contains("面拉") || (n.contains("下压") && n.contains("直臂")) { self = .row }
+        else if n.contains("直立划船") { self = .uprightRow }
+        else if (n.contains("坐姿") || n.contains("器械")) && n.contains("划船") { self = .seatedRow }
+        else if n.contains("划船") || n.contains("面拉") { self = .row }
         else if n.contains("箭步") || n.contains("分腿") || n.contains("保加利亚") { self = .lunge }
         else if n.contains("单腿") { self = .lunge }
-        else if n.contains("侧平举") || (n.contains("飞鸟") && group == "肩") { self = .lateral }
+        else if n.contains("侧平举") || (n.contains("飞鸟") && group == "肩") {
+            self = n.contains("坐姿") ? .lateralSeated : .lateral
+        }
         else if n.contains("前平举") { self = .frontRaise }
         else if n.contains("耸肩") { self = .shrug }
-        else if n.contains("弯举") || n.contains("锤式") { self = .curl }
+        else if n.contains("弯举") || n.contains("锤式") {
+            self = (n.contains("坐姿") || n.contains("牧师") || n.contains("集中") || n.contains("斜托")) ? .curlSeated : .curl
+        }
         else if n.contains("臂屈伸") || n.contains("下压") { self = .extensionMove }
         else if n.contains("Y 字举") { self = .yRaise }
-        else if n.contains("推举") || n.contains("肩推") { self = .overheadPress }
+        else if n.contains("推举") || n.contains("肩推") { self = (n.contains("坐姿") || n.contains("器械")) ? .overheadPressSeated : .overheadPress }
+        else if n.contains("反向卷腹") { self = .legRaise }
+        else if n.contains("跪姿卷腹") || (n.contains("绳索") && n.contains("卷腹")) { self = .kneelCrunch }
         else if n.contains("卷腹") { self = .crunch }
         else if n.contains("仰卧起坐") || n.contains("两头起") { self = .situp }
-        else if n.contains("举腿") || n.contains("剪刀腿") || n.contains("蹬自行车") { self = .legRaise }
+        else if n.contains("蹬自行车") { self = .bicycle }
+        else if n.contains("剪刀腿") { self = .scissor }
+        else if n.contains("举腿") { self = .legRaise }
         else if group == "胸" { self = .chest }
         else if group == "背" { self = .back }
         else if group == "腿" { self = .legs }
@@ -80,9 +123,10 @@ enum MovePoseKind: String, CaseIterable, Hashable {
 
     var isHorizontal: Bool {
         switch self {
-        case .bench, .benchIncline, .pushup, .plank, .sidePlank, .crunch, .situp,
-             .legRaise, .hipThrust, .legCurl, .legExtension, .legPress,
-             .deadBug, .birdDog, .abWheel:
+        case .bench, .benchSingle, .benchIncline, .benchDecline, .floorPress, .pushup, .plank, .sidePlank, .dragonFlag,
+             .crunch, .situp, .legRaise, .bicycle, .scissor, .hipThrust, .hipThrustSingle,
+             .legCurl, .legCurlSingle, .legExtension, .legExtensionSingle, .legPress, .legPressSingle,
+             .deadBug, .birdDog, .abWheel, .skullCrusher:
             return true
         default:
             return false
@@ -91,12 +135,21 @@ enum MovePoseKind: String, CaseIterable, Hashable {
 
     var studioYaw: Float {
         switch self {
-        case .bench: return 0.72
+        case .bench, .benchSingle, .skullCrusher: return 0.72
+        case .floorPress: return 0.38
         case .benchIncline: return 0.66
-        case .pushup, .plank, .sidePlank, .mountainClimber: return 1.12
-        case .crunch, .situp, .hipThrust: return 0.96
-        case .legRaise, .legCurl, .legExtension, .deadBug: return 1.12
-        case .legPress: return 0.9
+        case .benchDecline: return 0.70
+        case .pushup, .plank, .sidePlank, .mountainClimber, .dragonFlag: return 1.12
+        case .crunch, .situp, .kneelCrunchSingle, .hipThrust, .hipThrustSingle, .bicycle, .scissor: return 0.96
+        case .kneelCrunch: return 0.62
+        case .legRaise, .legCurl, .legCurlSingle, .legExtensionSingle, .deadBug: return 1.12
+        case .legPress, .legPressSingle: return 0.9
+        case .legExtension: return 1.05
+        case .pecDeck, .seatedRow, .chestPressSeated: return 0.55
+        case .straightArmPulldown: return 0.50
+        case .lateralSeated, .hipAbductSeated, .calfSeated, .calfSeatedSingle,
+             .curlSeated, .overheadPressSeated: return 0.40
+        case .hangingKnee, .hangingLeg: return 0.28
         case .birdDog, .abWheel: return 0.82
         case .lunge: return 0.55
         case .row, .rearDelt, .hinge, .squat: return 0.42
@@ -129,6 +182,21 @@ enum MovePoseKind: String, CaseIterable, Hashable {
             }
             b.setArms(shoulderX: -1.18, shoulderZ: 0.18, elbowX: -0.50)
 
+        case .benchSingle:
+            a.hipY = 0.50; b.hipY = 0.50
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(-1.42, 0, 0)
+                p.chest = SCNVector3(-0.12, 0, 0)
+                p.setArms(shoulderX: -1.38, shoulderZ: 0.18, elbowX: -0.28)
+                p.setLegs(hipX: -1.25, hipZ: 0.12, kneeX: 1.45)
+            }
+            configureBoth(&a, &b) { p in
+                p.shoulderR = SCNVector3(0.10, 0, 0.10)
+                p.elbowR = SCNVector3(-0.12, 0, 0)
+            }
+            b.shoulderL = SCNVector3(-1.18, 0, 0.18)
+            b.elbowL = SCNVector3(-0.50, 0, 0)
+
         case .benchIncline:
             a.hipY = 0.56; b.hipY = 0.56
             configureBoth(&a, &b) { p in
@@ -139,6 +207,26 @@ enum MovePoseKind: String, CaseIterable, Hashable {
             }
             b.setArms(shoulderX: -1.12, shoulderZ: 0.18, elbowX: -0.45)
 
+        case .benchDecline:
+            a.hipY = 0.42; b.hipY = 0.42
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(-1.56, 0, 0)
+                p.chest = SCNVector3(-0.10, 0, 0)
+                p.setArms(shoulderX: -1.35, shoulderZ: 0.18, elbowX: -0.30)
+                p.setLegs(hipX: -1.40, hipZ: 0.12, kneeX: 1.55)
+            }
+            b.setArms(shoulderX: -1.15, shoulderZ: 0.18, elbowX: -0.52)
+
+        case .floorPress:
+            a.hipY = 0.22; b.hipY = 0.22
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(-1.42, 0, 0)
+                p.chest = SCNVector3(-0.12, 0, 0)
+                p.setArms(shoulderX: -1.38, shoulderZ: 0.18, elbowX: -0.28)
+                p.setLegs(hipX: -1.25, hipZ: 0.12, kneeX: 1.45)
+            }
+            b.setArms(shoulderX: -1.18, shoulderZ: 0.18, elbowX: -0.50)
+
         case .chestPress:
             a.hipY = 0.80; b.hipY = 0.80
             configureBoth(&a, &b) { p in
@@ -147,6 +235,24 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.setLegs(hipX: -0.25, hipZ: 0.08, kneeX: 0.35)
             }
             b.setArms(shoulderX: -1.55, shoulderZ: 0.18, elbowX: -0.15)
+
+        case .chestPressSeated:
+            a.hipY = 0.62; b.hipY = 0.62
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(0.03, 0, 0)
+                p.setArms(shoulderX: -1.55, shoulderZ: 0.18, elbowX: -0.95)
+                p.setLegs(hipX: -1.45, hipZ: 0.10, kneeX: 1.35)
+            }
+            b.setArms(shoulderX: -1.55, shoulderZ: 0.18, elbowX: -0.15)
+
+        case .pecDeck:
+            a.hipY = 0.62; b.hipY = 0.62
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(0.04, 0, 0)
+                p.setArms(shoulderX: -1.22, shoulderZ: 0.72, elbowX: -1.10)
+                p.setLegs(hipX: -1.45, hipZ: 0.10, kneeX: 1.35)
+            }
+            b.setArms(shoulderX: -1.22, shoulderZ: 0.16, elbowX: -1.50)
 
         case .pushup:
             a.hipY = 0.47; b.hipY = 0.47
@@ -188,6 +294,7 @@ enum MovePoseKind: String, CaseIterable, Hashable {
 
         case .sidePlank:
             a.hipY = 0.47; b.hipY = 0.47
+            a.rootRoll = -1.30; b.rootRoll = -1.30
             configureBoth(&a, &b) { p in
                 p.spine = SCNVector3(1.30, 0, 0)
                 p.chest = SCNVector3(0.08, 0, 0)
@@ -198,26 +305,48 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.setLegs(hipX: 0.03, hipZ: 0.06, kneeX: 0.04)
             }
 
-        case .crunch:
-            a.hipY = 0.56; b.hipY = 0.56
-            configureBoth(&a, &b) { p in
-                p.spine = SCNVector3(0.72, 0, 0)
-                p.chest = SCNVector3(-0.18, 0, 0)
-                p.setArms(shoulderX: -1.05, shoulderZ: 0.16, elbowX: -0.35)
-                p.setLegs(hipX: -1.35, hipZ: 0.10, kneeX: 1.40)
-            }
-            b.spine = SCNVector3(1.00, 0, 0)
-            b.setArms(shoulderX: -1.35, shoulderZ: 0.16, elbowX: -0.40)
-
-        case .situp:
+        case .dragonFlag:
             a.hipY = 0.55; b.hipY = 0.55
             configureBoth(&a, &b) { p in
-                p.spine = SCNVector3(0.95, 0, 0)
-                p.chest = SCNVector3(-0.15, 0, 0)
-                p.setArms(shoulderX: -1.50, shoulderZ: 0.16, elbowX: -0.40)
+                p.spine = SCNVector3(-1.15, 0, 0)
+                p.chest = SCNVector3(-0.05, 0, 0)
+                p.setArms(shoulderX: -2.55, shoulderZ: 0.18, elbowX: -0.20)
+                p.setLegs(hipX: -1.45, hipZ: 0.10, kneeX: 0.05)
+            }
+            b.spine = SCNVector3(-1.34, 0, 0)
+            b.rootLift = 0.04
+
+        case .crunch:
+            a.hipY = 0.52; b.hipY = 0.52
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(-1.40, 0, 0)
+                p.chest = SCNVector3(-0.08, 0, 0)
+                p.setArms(shoulderX: -0.95, shoulderZ: 0.16, elbowX: -0.55)
+                p.setLegs(hipX: -1.35, hipZ: 0.10, kneeX: 1.40)
+            }
+            b.spine = SCNVector3(-0.82, 0, 0)
+            b.setArms(shoulderX: -0.70, shoulderZ: 0.16, elbowX: -0.60)
+
+        case .kneelCrunch:
+            a.hipY = 0.58; b.hipY = 0.58
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(0.08, 0, 0)
+                p.chest = SCNVector3(-0.04, 0, 0)
+                p.setArms(shoulderX: -1.05, shoulderZ: 0.16, elbowX: -1.15)
+                p.setLegs(hipX: -1.52, hipZ: 0.10, kneeX: 1.55)
+            }
+            b.spine = SCNVector3(0.58, 0, 0)
+            b.chest = SCNVector3(0.10, 0, 0)
+
+        case .situp:
+            a.hipY = 0.52; b.hipY = 0.52
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(-1.40, 0, 0)
+                p.chest = SCNVector3(-0.10, 0, 0)
+                p.setArms(shoulderX: -1.35, shoulderZ: 0.16, elbowX: -0.55)
                 p.setLegs(hipX: -1.30, hipZ: 0.10, kneeX: 1.30)
             }
-            b.spine = SCNVector3(1.22, 0, 0)
+            b.spine = SCNVector3(-0.30, 0, 0)
 
         case .legRaise:
             a.hipY = 0.50; b.hipY = 0.50
@@ -229,6 +358,34 @@ enum MovePoseKind: String, CaseIterable, Hashable {
             }
             b.setLegs(hipX: -1.15, hipZ: 0.10, kneeX: 0.55)
 
+        case .bicycle:
+            a.hipY = 0.50; b.hipY = 0.50
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(-1.45, 0, 0)
+                p.chest = SCNVector3(0.05, 0, 0)
+                p.setArms(shoulderX: 0.15, shoulderZ: 0.18, elbowX: -0.18)
+                p.hipL = SCNVector3(-1.55, 0, -0.10)
+                p.kneeL = SCNVector3(1.30, 0, 0)
+                p.hipR = SCNVector3(-0.70, 0, 0.10)
+                p.kneeR = SCNVector3(0.55, 0, 0)
+            }
+            b.hipL = SCNVector3(-0.70, 0, -0.10); b.kneeL = SCNVector3(0.55, 0, 0)
+            b.hipR = SCNVector3(-1.55, 0, 0.10); b.kneeR = SCNVector3(1.30, 0, 0)
+
+        case .scissor:
+            a.hipY = 0.50; b.hipY = 0.50
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(-1.45, 0, 0)
+                p.chest = SCNVector3(0.05, 0, 0)
+                p.setArms(shoulderX: 0.10, shoulderZ: 0.18, elbowX: -0.16)
+                p.hipL = SCNVector3(-1.50, 0, -0.10)
+                p.kneeL = SCNVector3(0.05, 0, 0)
+                p.hipR = SCNVector3(-0.95, 0, 0.10)
+                p.kneeR = SCNVector3(0.05, 0, 0)
+            }
+            b.hipL = SCNVector3(-0.95, 0, -0.10)
+            b.hipR = SCNVector3(-1.50, 0, 0.10)
+
         case .hipThrust:
             a.hipY = 0.50; b.hipY = 0.62
             configureBoth(&a, &b) { p in
@@ -238,6 +395,19 @@ enum MovePoseKind: String, CaseIterable, Hashable {
             }
             b.spine = SCNVector3(-0.34, 0, 0)
             b.setLegs(hipX: -1.45, hipZ: 0.12, kneeX: 1.53)
+
+        case .hipThrustSingle:
+            a.hipY = 0.50; b.hipY = 0.62
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(-0.12, 0, 0)
+                p.setArms(shoulderX: 0.10, shoulderZ: 0.16, elbowX: -0.20)
+                p.hipL = SCNVector3(-1.35, 0, -0.10)
+                p.kneeL = SCNVector3(1.40, 0, 0)
+                p.hipR = SCNVector3(-1.52, 0, 0.10)
+                p.kneeR = SCNVector3(0.06, 0, 0)
+            }
+            b.spine = SCNVector3(-0.34, 0, 0)
+            b.hipL = SCNVector3(-1.45, 0, -0.10); b.kneeL = SCNVector3(1.53, 0, 0)
 
         case .lunge:
             a.hipY = 0.74; b.hipY = 0.74
@@ -280,6 +450,18 @@ enum MovePoseKind: String, CaseIterable, Hashable {
             }
             b.rootLift = 0.05
 
+        case .calfSeatedSingle:
+            a.hipY = 0.58; b.hipY = 0.58
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(0.08, 0, 0)
+                p.setArms(shoulderX: -0.35, shoulderZ: 0.12, elbowX: -0.60)
+                p.hipL = SCNVector3(-1.30, 0, -0.10)
+                p.kneeL = SCNVector3(1.40, 0, 0)
+                p.hipR = SCNVector3(-1.18, 0, 0.10)
+                p.kneeR = SCNVector3(1.55, 0, 0)
+            }
+            b.rootLift = 0.05
+
         case .squat:
             a.hipY = 0.68; b.hipY = 0.68
             configureBoth(&a, &b) { p in
@@ -309,25 +491,65 @@ enum MovePoseKind: String, CaseIterable, Hashable {
             }
             b.setLegs(hipX: -1.50, hipZ: 0.12, kneeX: 1.60)
 
+        case .legPressSingle:
+            a.hipY = 0.48; b.hipY = 0.48
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(-1.15, 0, 0)
+                p.chest = SCNVector3(-0.08, 0, 0)
+                p.setArms(shoulderX: -0.15, shoulderZ: 0.12, elbowX: -0.20)
+                p.hipL = SCNVector3(-1.50, 0, -0.10)
+                p.kneeL = SCNVector3(1.60, 0, 0)
+                p.hipR = SCNVector3(-1.12, 0, 0.10)
+                p.kneeR = SCNVector3(1.95, 0, 0)
+            }
+            b.hipL = SCNVector3(-1.60, 0, -0.10); b.kneeL = SCNVector3(1.70, 0, 0)
+
         case .legCurl:
             a.hipY = 0.48; b.hipY = 0.48
             configureBoth(&a, &b) { p in
-                p.spine = SCNVector3(-1.40, 0, 0)
+                // 俯卧腿弯举：头朝 +z，腿朝 -z，不是仰卧。
+                p.spine = SCNVector3(1.42, 0, 0)
                 p.chest = SCNVector3(0.06, 0, 0)
-                p.setArms(shoulderX: 0.20, shoulderZ: 0.16, elbowX: -0.20)
-                p.setLegs(hipX: -0.05, hipZ: 0.10, kneeX: 1.50)
+                p.setArms(shoulderX: 0.20, shoulderZ: 0.16, elbowX: -0.70)
+                p.setLegs(hipX: 1.40, hipZ: 0.10, kneeX: 1.50)
             }
-            b.setLegs(hipX: -0.05, hipZ: 0.10, kneeX: 0.35)
+            b.setLegs(hipX: 1.40, hipZ: 0.10, kneeX: 0.35)
+
+        case .legCurlSingle:
+            a.hipY = 0.48; b.hipY = 0.48
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(1.42, 0, 0)
+                p.chest = SCNVector3(0.06, 0, 0)
+                p.setArms(shoulderX: 0.20, shoulderZ: 0.16, elbowX: -0.70)
+                p.hipL = SCNVector3(1.40, 0, -0.10)
+                p.kneeL = SCNVector3(1.50, 0, 0)
+                p.hipR = SCNVector3(1.40, 0, 0.10)
+                p.kneeR = SCNVector3(0.15, 0, 0)
+            }
+            b.kneeL = SCNVector3(0.35, 0, 0)
 
         case .legExtension:
             a.hipY = 0.56; b.hipY = 0.56
             configureBoth(&a, &b) { p in
-                p.spine = SCNVector3(-1.30, 0, 0)
+                p.spine = SCNVector3(-0.25, 0, 0)
                 p.chest = SCNVector3(-0.05, 0, 0)
                 p.setArms(shoulderX: 0.20, shoulderZ: 0.16, elbowX: -0.20)
-                p.setLegs(hipX: -1.35, hipZ: 0.10, kneeX: 1.20)
+                p.setLegs(hipX: -1.45, hipZ: 0.10, kneeX: 1.35)
             }
-            b.setLegs(hipX: -1.35, hipZ: 0.10, kneeX: 0.05)
+            b.setLegs(hipX: -1.45, hipZ: 0.10, kneeX: 0.05)
+
+        case .legExtensionSingle:
+            a.hipY = 0.56; b.hipY = 0.56
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(-0.25, 0, 0)
+                p.chest = SCNVector3(-0.05, 0, 0)
+                p.setArms(shoulderX: 0.20, shoulderZ: 0.16, elbowX: -0.20)
+                p.hipL = SCNVector3(-1.45, 0, -0.10)
+                p.kneeL = SCNVector3(0.05, 0, 0)
+                p.hipR = SCNVector3(-1.42, 0, 0.10)
+                p.kneeR = SCNVector3(1.35, 0, 0)
+            }
+            b.kneeL = SCNVector3(0.00, 0, 0)
 
         case .hipAbduct:
             a.hipY = 0.62; b.hipY = 0.62
@@ -337,6 +559,15 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.setLegs(hipX: -0.15, hipZ: 0.25, kneeX: 1.30)
             }
             b.setLegs(hipX: -0.15, hipZ: 0.55, kneeX: 1.30)
+
+        case .hipAbductSeated:
+            a.hipY = 0.60; b.hipY = 0.60
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(0.02, 0, 0)
+                p.setArms(shoulderX: -0.40, shoulderZ: 0.18, elbowX: -0.35)
+                p.setLegs(hipX: -1.45, hipZ: 0.10, kneeX: 1.35)
+            }
+            b.setLegs(hipX: -1.45, hipZ: 0.55, kneeX: 1.35)
 
         case .stepUp:
             a.hipY = 0.82; b.hipY = 0.82
@@ -359,6 +590,37 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.setLegs(hipX: 0.02, hipZ: 0.08, kneeX: 0.10)
             }
             b.setArms(shoulderX: -2.10, shoulderZ: 0.18, elbowX: -1.10)
+
+        case .seatedRow:
+            a.hipY = 0.60; b.hipY = 0.60
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(0.08, 0, 0)
+                p.setArms(shoulderX: -0.22, shoulderZ: 0.16, elbowX: -0.25)
+                p.setLegs(hipX: -1.50, hipZ: 0.10, kneeX: 1.45)
+            }
+            b.setArms(shoulderX: -0.35, shoulderZ: 0.16, elbowX: -1.42)
+
+        case .straightArmPulldown:
+            a.hipY = 0.80; b.hipY = 0.80
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(0.55, 0, 0)
+                p.chest = SCNVector3(-0.08, 0, 0)
+                p.setArms(shoulderX: -2.80, shoulderZ: 0.14, elbowX: -0.05)
+                p.setLegs(hipX: -0.15, hipZ: 0.08, kneeX: 0.30)
+            }
+            b.setArms(shoulderX: -0.45, shoulderZ: 0.14, elbowX: -0.05)
+
+        case .rowSingle:
+            a.hipY = 0.78; b.hipY = 0.78
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(0.68, 0, 0)
+                p.chest = SCNVector3(-0.05, 0, 0)
+                p.setArms(shoulderX: -1.55, shoulderZ: 0.16, elbowX: -0.08)
+                p.setLegs(hipX: -0.22, hipZ: 0.10, kneeX: 0.38)
+                p.shoulderR = SCNVector3(-0.20, 0, 0.12)
+                p.elbowR = SCNVector3(-0.55, 0, 0)
+            }
+            b.elbowL = SCNVector3(-1.55, 0, 0)
 
         case .row:
             a.hipY = 0.88; b.hipY = 0.88
@@ -388,6 +650,15 @@ enum MovePoseKind: String, CaseIterable, Hashable {
             }
             b.setArms(shoulderX: -0.18, shoulderZ: 1.18, elbowX: -0.18)
 
+        case .lateralSeated:
+            a.hipY = 0.60; b.hipY = 0.60
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(0.02, 0, 0)
+                p.setArms(shoulderX: -0.15, shoulderZ: 0.32, elbowX: -0.20)
+                p.setLegs(hipX: -1.45, hipZ: 0.10, kneeX: 1.35)
+            }
+            b.setArms(shoulderX: -0.15, shoulderZ: 1.18, elbowX: -0.20)
+
         case .frontRaise:
             a.hipY = 0.92; b.hipY = 0.92
             configureBoth(&a, &b) { p in
@@ -404,6 +675,23 @@ enum MovePoseKind: String, CaseIterable, Hashable {
             }
             a.shoulderLift = 0.03; b.shoulderLift = 0.10
 
+        case .uprightRow:
+            a.hipY = 0.74; b.hipY = 0.74
+            configureBoth(&a, &b) { p in
+                p.setArms(shoulderX: -1.55, shoulderZ: 0.22, elbowX: -0.08)
+                p.setLegs(hipX: -0.12, hipZ: 0.08, kneeX: 0.20)
+            }
+            b.setArms(shoulderX: -1.20, shoulderZ: 0.30, elbowX: -1.45)
+
+        case .curlSingle:
+            a.hipY = 0.90; b.hipY = 0.90
+            configureBoth(&a, &b) { p in
+                p.setArms(shoulderX: 0.18, shoulderZ: 0.16, elbowX: -0.20)
+                p.shoulderR = SCNVector3(0.02, 0, 0.06)
+                p.elbowR = SCNVector3(-0.15, 0, 0)
+            }
+            b.elbowL = SCNVector3(-1.50, 0, 0)
+
         case .curl:
             a.hipY = 0.92; b.hipY = 0.92
             configureBoth(&a, &b) { p in
@@ -411,6 +699,36 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.setLegs(hipX: 0.02, hipZ: 0.08, kneeX: 0.08)
             }
             b.setArms(shoulderX: -0.10, shoulderZ: 0.08, elbowX: -1.42)
+
+        case .curlSeated:
+            a.hipY = 0.60; b.hipY = 0.60
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(0.02, 0, 0)
+                p.setArms(shoulderX: 0.18, shoulderZ: 0.16, elbowX: -0.20)
+                p.setLegs(hipX: -1.45, hipZ: 0.10, kneeX: 1.35)
+            }
+            b.setArms(shoulderX: 0.18, shoulderZ: 0.16, elbowX: -1.45)
+
+        case .skullCrusher:
+            a.hipY = 0.50; b.hipY = 0.50
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(-1.42, 0, 0)
+                p.chest = SCNVector3(-0.10, 0, 0)
+                p.setArms(shoulderX: -2.65, shoulderZ: 0.16, elbowX: -1.35)
+                p.setLegs(hipX: -1.25, hipZ: 0.12, kneeX: 1.45)
+            }
+            b.setArms(shoulderX: -2.55, shoulderZ: 0.16, elbowX: -0.55)
+
+        case .kneelCrunchSingle:
+            a.hipY = 0.58; b.hipY = 0.58
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(0.08, 0, 0)
+                p.setArms(shoulderX: -1.05, shoulderZ: 0.16, elbowX: -1.15)
+                p.setLegs(hipX: -1.52, hipZ: 0.10, kneeX: 1.55)
+                p.shoulderR = SCNVector3(0.10, 0, 0.20)
+                p.elbowR = SCNVector3(-0.70, 0, 0)
+            }
+            b.spine = SCNVector3(0.58, 0, 0)
 
         case .extensionMove:
             a.hipY = 0.92; b.hipY = 0.92
@@ -428,6 +746,26 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.setLegs(hipX: 0.02, hipZ: 0.08, kneeX: 0.10)
             }
             b.setArms(shoulderX: -2.90, shoulderZ: 0.16, elbowX: -0.15)
+
+        case .overheadPressSeated:
+            a.hipY = 0.60; b.hipY = 0.60
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(0.02, 0, 0)
+                p.setArms(shoulderX: -0.85, shoulderZ: 0.18, elbowX: -1.05)
+                p.setLegs(hipX: -1.45, hipZ: 0.10, kneeX: 1.35)
+            }
+            b.setArms(shoulderX: -0.85, shoulderZ: 0.18, elbowX: -0.08)
+
+        case .overheadPressSingle:
+            a.hipY = 0.88; b.hipY = 0.88
+            configureBoth(&a, &b) { p in
+                p.setArms(shoulderX: -0.85, shoulderZ: 0.18, elbowX: -1.05)
+                p.shoulderR = SCNVector3(0.05, 0, 0.10)
+                p.elbowR = SCNVector3(-0.20, 0, 0)
+                p.setLegs(hipX: -0.08, hipZ: 0.08, kneeX: 0.16)
+            }
+            b.shoulderL = SCNVector3(-0.85, 0, 0.18)
+            b.elbowL = SCNVector3(-0.08, 0, 0)
 
         case .handstand:
             a.hipY = 0.93; b.hipY = 0.93
@@ -495,8 +833,8 @@ enum MovePoseKind: String, CaseIterable, Hashable {
         case .russianTwist:
             a.hipY = 0.55; b.hipY = 0.55
             configureBoth(&a, &b) { p in
-                p.spine = SCNVector3(0.55, 0, 0)
-                p.setArms(shoulderX: -1.45, shoulderZ: 0.20, elbowX: -0.35)
+                p.spine = SCNVector3(-0.62, 0, 0)
+                p.setArms(shoulderX: -1.15, shoulderZ: 0.20, elbowX: -0.55)
                 p.setLegs(hipX: -1.25, hipZ: 0.10, kneeX: 1.40)
             }
             a.chest = SCNVector3(0, 0.30, 0)
@@ -524,6 +862,15 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.setLegs(hipX: -1.20, hipZ: 0.10, kneeX: 1.50)
             }
             b.setLegs(hipX: -1.55, hipZ: 0.10, kneeX: 1.20)
+
+        case .hangingLeg:
+            a.hipY = 0.92; b.hipY = 0.92
+            configureBoth(&a, &b) { p in
+                p.spine = SCNVector3(-0.05, 0, 0)
+                p.setArms(shoulderX: -2.85, shoulderZ: 0.16, elbowX: -0.10)
+                p.setLegs(hipX: -0.15, hipZ: 0.10, kneeX: 0.05)
+            }
+            b.setLegs(hipX: -1.45, hipZ: 0.10, kneeX: 0.05)
 
         case .sideBend:
             a.hipY = 0.90; b.hipY = 0.90
@@ -637,7 +984,7 @@ enum Move3DCoverage {
     static var all: [MoveItem] { MoveRepository.all }
     static var total: Int { all.count }
     static var mapped: Int { all.filter { !$0.poseKind.isGenericFallback }.count }
-    static var kinds: Int { Set(all.map(\.poseKind)).count }
+    static var kinds: Int { Set(all.map(\.poseKind).filter { !$0.isGenericFallback }).count }
     static var fallbackNames: [String] {
         all.filter { $0.poseKind.isGenericFallback }.map(\.name)
     }
@@ -651,6 +998,7 @@ struct MovePoseSpec {
     var hipY: Float = 0.90
     var rootLift: Float = 0
     var rootPitch: Float = 0
+    var rootRoll: Float = 0
     var spine = SCNVector3(0.02, 0, 0)
     var chest = SCNVector3(0, 0, 0)
     var head = SCNVector3(0, 0, 0)
@@ -686,6 +1034,7 @@ struct MovePoseSpec {
         r.hipY = a.hipY + (b.hipY - a.hipY) * t
         r.rootLift = a.rootLift + (b.rootLift - a.rootLift) * t
         r.rootPitch = a.rootPitch + (b.rootPitch - a.rootPitch) * t
+        r.rootRoll = a.rootRoll + (b.rootRoll - a.rootRoll) * t
         r.spine = lerp(a.spine, b.spine, t)
         r.chest = lerp(a.chest, b.chest, t)
         r.head = lerp(a.head, b.head, t)

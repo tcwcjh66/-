@@ -16,6 +16,8 @@ struct LibPage: View {
     @State private var detail: MoveItem?
     @State private var pickOffset: Int = 0
     @State private var showPoster: Bool = false
+    @State private var showPoseAudit: Bool = false
+    @State private var poseAuditPage: Int = 0
 
     private var filtered: [MoveItem] {
         let base = MoveRepository.search(MoveFilter(group: group,
@@ -169,6 +171,23 @@ struct LibPage: View {
                 .environmentObject(store)
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
+        }
+        .sheet(isPresented: $showPoseAudit) {
+            PoseAuditSheet(page: poseAuditPage)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
+        }
+        .onAppear {
+            // 验收专用：-twPoseAudit / -twPoseAuditPage 直接打开姿态审计页。
+            let args = ProcessInfo.processInfo.arguments
+            guard args.contains("-twPoseAudit") else { return }
+            if let i = args.firstIndex(of: "-twPoseAuditPage"), args.count > i + 1,
+               let n = Int(args[i + 1]) {
+                poseAuditPage = n
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                showPoseAudit = true
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .twDeepLink)) { note in
             guard let command = note.object as? String else { return }

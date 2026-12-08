@@ -482,7 +482,7 @@ final class MannequinRig {
 
     private func apply(_ pose: MovePoseSpec) {
         root.position = SCNVector3(0, 0.02 + pose.rootLift, 0)
-        root.eulerAngles = SCNVector3(pose.rootPitch, pose.yaw, 0)
+        root.eulerAngles = SCNVector3(pose.rootPitch, pose.yaw, pose.rootRoll)
 
         joints["hips"]?.position = SCNVector3(0, pose.hipY, 0)
         joints["spine"]?.eulerAngles = pose.spine
@@ -514,13 +514,24 @@ final class MannequinRig {
 
     private func buildEquipment() {
         let eq = equipment
-        if (name.contains("卧推") || name.contains("飞鸟") || name.contains("夹胸") || name.contains("上拉")) && group != "肩" && !name.contains("地板") {
-            addBench()
+        let benchAction = (name.contains("卧推") || name.contains("飞鸟") || name.contains("夹胸") || name.contains("上拉"))
+            && group != "肩" && !name.contains("地板")
+            && !name.contains("绳索夹胸") && !name.contains("器械夹胸")
+            && !name.contains("弹力带夹胸") && !name.contains("站姿夹胸")
+        if benchAction || name.contains("仰卧臂屈伸") || name.contains("龙旗") {
+            let tilt: CGFloat
+            if name.contains("上斜") { tilt = 0.42 }
+            else if name.contains("下斜") { tilt = -0.30 }
+            else { tilt = 0 }
+            addBench(tilt: tilt)
         }
-        if name.contains("双杠臂屈伸") || name.contains("凳上反屈伸") {
+        if name.contains("双杠臂屈伸") {
             addDipBars()
         }
-        if name.contains("引体") || name.contains("下拉") || name.contains("悬垂") {
+        if name.contains("凳上反屈伸") {
+            addBench(tilt: 0)
+        }
+        if name.contains("引体") || name.contains("悬垂") {
             addPullupBar()
         }
         if name.contains("健腹轮") {
@@ -529,6 +540,19 @@ final class MannequinRig {
         if (name.contains("绳索") || name.contains("Pallof") || name.contains("下拉")
             || name.contains("夹胸") || name.contains("面拉")) && eq == "器械" {
             addCableColumn()
+        }
+        if name.contains("腿弯举") {
+            addProneBench()
+        }
+        if name.contains("腿屈伸") || name.contains("髋外展") || name.contains("髋内收")
+            || name.contains("坐姿") || (name.contains("夹胸") && name.contains("器械")) {
+            addSeat()
+        }
+        if name.contains("臀推") || name.contains("臀桥") {
+            addHipThrustBench()
+        }
+        if name.contains("腿举") {
+            addLegPressMachine()
         }
 
         if eq.contains("杠铃") {
@@ -603,10 +627,13 @@ final class MannequinRig {
         equipmentNode = node
     }
 
-    private func addBench() {
+    private func addBench(tilt: CGFloat = 0) {
+        let padNode = SCNNode()
         let pad = box(0.56, 0.095, 1.22, 0.045, UIColor(red: 0.14, green: 0.16, blue: 0.20, alpha: 1))
-        pad.position = SCNVector3(0, 0.43, 0.32)
-        root.addChildNode(pad)
+        padNode.addChildNode(pad)
+        padNode.position = SCNVector3(0, tilt == 0 ? 0.43 : 0.47, 0.32)
+        padNode.eulerAngles.x = Float(tilt)
+        root.addChildNode(padNode)
         for z in [0.02, 0.62] {
             for x in [-0.22, 0.22] {
                 let leg = cylinder(0.024, 0.40, darkMetal, rough: 0.35)
@@ -615,6 +642,70 @@ final class MannequinRig {
                 node.position = SCNVector3(Float(x), 0.21, Float(z))
                 root.addChildNode(node)
             }
+        }
+    }
+
+    /// 坐姿器械的共用座椅：坐垫 + 靠背，避免坐姿动作悬空。
+    private func addSeat() {
+        let seat = box(0.50, 0.085, 0.44, 0.035, UIColor(red: 0.14, green: 0.16, blue: 0.20, alpha: 1))
+        seat.position = SCNVector3(0, 0.50, -0.04)
+        root.addChildNode(seat)
+        let back = box(0.50, 0.56, 0.085, 0.035, UIColor(red: 0.14, green: 0.16, blue: 0.20, alpha: 1))
+        back.position = SCNVector3(0, 0.76, -0.27)
+        back.eulerAngles.x = -0.12
+        root.addChildNode(back)
+        for x in [-0.20, 0.20] {
+            let leg = cylinder(0.022, 0.48, darkMetal, rough: 0.35)
+            let node = SCNNode(geometry: leg.geometry)
+            node.position = SCNVector3(Float(x), 0.24, -0.02)
+            root.addChildNode(node)
+        }
+    }
+
+    private func addProneBench() {
+        let pad = box(0.48, 0.075, 1.20, 0.035, UIColor(red: 0.14, green: 0.16, blue: 0.20, alpha: 1))
+        pad.position = SCNVector3(0, 0.40, 0.18)
+        root.addChildNode(pad)
+        for z in [-0.12, 0.50] {
+            for x in [-0.20, 0.20] {
+                let leg = cylinder(0.022, 0.38, darkMetal, rough: 0.35)
+                let node = SCNNode(geometry: leg.geometry)
+                node.position = SCNVector3(Float(x), 0.19, Float(z))
+                root.addChildNode(node)
+            }
+        }
+    }
+
+    private func addHipThrustBench() {
+        let pad = box(0.52, 0.10, 0.34, 0.035, UIColor(red: 0.14, green: 0.16, blue: 0.20, alpha: 1))
+        pad.position = SCNVector3(0, 0.45, -0.40)
+        root.addChildNode(pad)
+        for x in [-0.20, 0.20] {
+            let leg = cylinder(0.022, 0.43, darkMetal, rough: 0.35)
+            let node = SCNNode(geometry: leg.geometry)
+            node.position = SCNVector3(Float(x), 0.215, -0.40)
+            root.addChildNode(node)
+        }
+    }
+
+    private func addLegPressMachine() {
+        let seat = box(0.48, 0.09, 0.42, 0.03, UIColor(red: 0.14, green: 0.16, blue: 0.20, alpha: 1))
+        seat.position = SCNVector3(0, 0.42, -0.14)
+        root.addChildNode(seat)
+        let back = box(0.50, 0.62, 0.09, 0.03, UIColor(red: 0.14, green: 0.16, blue: 0.20, alpha: 1))
+        back.position = SCNVector3(0, 0.66, -0.42)
+        back.eulerAngles.x = -0.55
+        root.addChildNode(back)
+        let sled = box(0.68, 0.55, 0.06, 0.03, darkMetal)
+        sled.position = SCNVector3(0, 0.76, 0.78)
+        sled.eulerAngles.x = -0.45
+        root.addChildNode(sled)
+        for x in [-0.32, 0.32] {
+            let rail = cylinder(0.018, 1.10, metal, rough: 0.30)
+            let node = SCNNode(geometry: rail.geometry)
+            node.position = SCNVector3(Float(x), 0.55, 0.34)
+            node.eulerAngles.x = 0.55
+            root.addChildNode(node)
         }
     }
 

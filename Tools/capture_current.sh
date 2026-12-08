@@ -89,6 +89,20 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
   xcrun simctl terminate "$IPHONE" com.tiancaiwei.app 2>/dev/null || true
   sleep 1
 
+  if [ "${AUDIT_ONLY:-0}" = "1" ]; then
+    # 3D 姿态审计专用：只拍 68 个姿态族的代表图 + 四个重点动作详情。
+    # 12 张/页，68 族共 6 页；每页 220px，渲染压力远低于整套 21 张主题矩阵。
+    for page in 0 1 2 3 4 5; do
+      snap "$IPHONE" "screenshots/40-pose-audit-$page.png" -twPoseAudit -twPoseAuditPage "$page"
+    done
+    snap "$IPHONE" screenshots/41-bench-detail.png -twMoveCode mv_01
+    snap "$IPHONE" screenshots/42-bulgarian-detail.png -twMoveCode mv_30
+    snap "$IPHONE" screenshots/43-cable-fly-detail.png -twMoveCode mv_06
+    snap "$IPHONE" screenshots/44-dragonflag-detail.png -twMoveCode mv_88
+    ls -lh screenshots
+    exit 0
+  fi
+
   snap "$IPHONE" screenshots/01-home.png -twTheme rockdaily -twDemoData
   snap "$IPHONE" screenshots/02-library.png -twTheme rockdaily -twTab lib
   snap "$IPHONE" screenshots/03-move-detail.png -twTheme rockdaily -twMoveCode mv_30
