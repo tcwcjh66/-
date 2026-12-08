@@ -1256,6 +1256,9 @@ private struct TWThemeMiniPreview: View {
 
     private var bg: [UIColor] { scheme == .dark ? theme.darkBG : theme.lightBG }
     private var weekNames: [String] { ["一", "二", "三", "四", "五", "六", "日"] }
+    private var cardFill: Color { scheme == .dark ? Color.white.opacity(0.09) : Color.white.opacity(0.94) }
+    private var trace: Color { scheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.06) }
+    private var selectedInk: Color { scheme == .dark ? Color.black.opacity(0.82) : .white }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -1285,7 +1288,7 @@ private struct TWThemeMiniPreview: View {
             }
             .padding(.horizontal, 6)
             .frame(height: 20)
-            .background { Capsule().fill(Color.white.opacity(0.92)) }
+            .background { Capsule().fill(cardFill) }
 
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { i in
@@ -1295,7 +1298,7 @@ private struct TWThemeMiniPreview: View {
                             .foregroundStyle(TWColor.ink3)
                         Text("\(7 + i)")
                             .font(.system(size: 7, weight: .bold, design: .rounded))
-                            .foregroundStyle(i == 1 ? .white : TWColor.ink)
+                            .foregroundStyle(i == 1 ? selectedInk : TWColor.ink)
                             .frame(width: 14, height: 14)
                             .background { Circle().fill(i == 1 ? TWColor.ink : .clear) }
                         Circle()
@@ -1308,11 +1311,11 @@ private struct TWThemeMiniPreview: View {
 
             ZStack {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.white.opacity(0.94))
+                    .fill(cardFill)
                 VStack(spacing: 3) {
                     ZStack {
                         Circle()
-                            .stroke(Color.black.opacity(0.06), lineWidth: 4)
+                            .stroke(trace, lineWidth: 4)
                             .frame(width: 64, height: 64)
                         Circle()
                             .trim(from: 0, to: 0.72)
@@ -1353,7 +1356,7 @@ private struct TWThemeMiniPreview: View {
             }
             .padding(.horizontal, 5)
             .padding(.vertical, 4)
-            .background { Capsule().fill(Color.white.opacity(0.94)) }
+            .background { Capsule().fill(cardFill) }
         }
         .padding(8)
         .frame(width: 150, height: 250)
