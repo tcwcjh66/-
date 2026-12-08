@@ -89,23 +89,27 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
   xcrun simctl terminate "$IPHONE" com.tiancaiwei.app 2>/dev/null || true
   sleep 1
 
-  snap "$IPHONE" screenshots/01-home.png -twDemoData
-  snap "$IPHONE" screenshots/02-library.png -twTab lib
-  snap "$IPHONE" screenshots/03-move-detail.png -twMoveCode mv_30
-  snap "$IPHONE" screenshots/04-flow.png -twTab train
-  snap "$IPHONE" screenshots/05-diet.png -twTab meal
-  snap "$IPHONE" screenshots/06-bio.png -twTab weight
-  snap "$IPHONE" screenshots/07-settings-theme.png -twOpenSettings
-  snap "$IPHONE" screenshots/23-memory-today.png -twTab memory
-  snap "$IPHONE" screenshots/24-memory-record.png -twTab memory -twMemoryTab record
-  snap "$IPHONE" screenshots/25-memory-review.png -twTab memory -twMemoryTab review
-  snap "$IPHONE" screenshots/28-memory-faces.png -twTab memory -twOpenMemoryFaces
+  snap "$IPHONE" screenshots/01-home.png -twTheme rockdaily -twDemoData
+  snap "$IPHONE" screenshots/02-library.png -twTheme rockdaily -twTab lib
+  snap "$IPHONE" screenshots/03-move-detail.png -twTheme rockdaily -twMoveCode mv_30
+  snap "$IPHONE" screenshots/04-flow.png -twTheme rockdaily -twTab train
+  snap "$IPHONE" screenshots/05-diet.png -twTheme rockdaily -twTab meal
+  snap "$IPHONE" screenshots/06-bio.png -twTheme rockdaily -twTab weight
+  snap "$IPHONE" screenshots/07-settings-theme.png -twTheme rockdaily -twOpenSettings
+  snap "$IPHONE" screenshots/23-memory-today.png -twTheme rockdaily -twTab memory
+  snap "$IPHONE" screenshots/24-memory-record.png -twTheme rockdaily -twTab memory -twMemoryTab record
+  snap "$IPHONE" screenshots/25-memory-review.png -twTheme rockdaily -twTab memory -twMemoryTab review
+  snap "$IPHONE" screenshots/28-memory-faces.png -twTheme rockdaily -twTab memory -twOpenMemoryFaces
   snap "$IPHONE" screenshots/08-home-mist.png -twTheme mist -twDemoData
 
-  # 训练页偶发冷启动黑屏（这轮 3.85 就中了一次）；暖机后补拍，别让验收图缺页。
+  # 训练页 / 饮食页偶发冷启动黑屏；暖机后各补拍一次，别让验收图缺页。
   if [ "$(stat -f%z screenshots/04-flow.png 2>/dev/null || echo 0)" -le 200000 ]; then
     echo "retrying 04-flow after warm-up"
-    snap "$IPHONE" screenshots/04-flow.png -twTab train
+    snap "$IPHONE" screenshots/04-flow.png -twTheme rockdaily -twTab train
+  fi
+  if [ "$(stat -f%z screenshots/05-diet.png 2>/dev/null || echo 0)" -le 200000 ]; then
+    echo "retrying 05-diet after warm-up"
+    snap "$IPHONE" screenshots/05-diet.png -twTheme rockdaily -twTab meal
   fi
 fi
 
