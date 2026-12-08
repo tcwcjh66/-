@@ -624,25 +624,12 @@ extension RootView {
 
 struct GlassTabBar: View {
     @Binding var selected: TWTab
-    /// 选中胶囊在 tab 之间滑动，而不是每格各画一个
-    @Namespace private var pill
-    @ObservedObject private var theme = TWThemeManager.shared
-
-    private var isRock: Bool { theme.current.id == "rockdaily" }
 
     var body: some View {
         bar
-            .background {
-                if isRock {
-                    // 目标应用是白底黑线 tab，不用漂浮的彩色胶囊
-                    RoundedRectangle(cornerRadius: 29, style: .continuous)
-                        .fill(Color(red: 1.0, green: 0.996, blue: 0.988).opacity(0.96))
-                } else {
-                    RoundedRectangle(cornerRadius: 29, style: .continuous)
-                        .fill(.regularMaterial)
-                }
-            }
-            .twGlass(radius: 29, tintAmount: isRock ? 0 : 0.04)
+            // 所有主题共用岩团的白底黑线 tab：不再出现彩色漂浮胶囊。
+            // 颜色差异交给全局背景与内容卡片，tab 本身结构完全一致。
+            .twGlass(radius: 29, tintAmount: 0)
     }
 
     private var bar: some View {
@@ -666,19 +653,10 @@ struct GlassTabBar: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
-                    .foregroundStyle(isRock
-                        ? (t == selected ? TWColor.ink : TWColor.ink3)
-                        : (t == selected ? TWColor.purple : TWColor.ink3))
+                    .foregroundStyle(t == selected ? TWColor.ink : TWColor.ink3)
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 42)
                     .padding(.vertical, 5)
-                    .background {
-                        if t == selected && !isRock {
-                            Capsule(style: .continuous)
-                                .fill(TWColor.purple.opacity(0.16))
-                                .matchedGeometryEffect(id: "tabPill", in: pill)
-                        }
-                    }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.twQuiet)

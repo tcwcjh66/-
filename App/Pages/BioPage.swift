@@ -2113,6 +2113,11 @@ struct PageHeader: View {
     var trailing: AnyView? = nil
     @ObservedObject private var theme = TWThemeManager.shared
 
+    /// 岩团保留薄荷点，其余主题用各自的强调色；位置和大小完全一致。
+    private var headerDot: Color {
+        theme.current.id == "rockdaily" ? TWColor.mint : theme.current.accent
+    }
+
     var body: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 3) {
@@ -2122,20 +2127,16 @@ struct PageHeader: View {
                         .tracking(1.0)
                         .foregroundStyle(TWColor.ink3)
                 }
-                if theme.current.id == "rockdaily" {
-                    // 和「记忆」页同一套页头：34pt 近黑粗圆体 + 薄荷小圆点。
-                    // 四个主页面不再各拖一条紫蓝渐变，岩团只靠圆点提气。
-                    HStack(spacing: 7) {
-                        Text(title)
-                            .font(.tw(34, .heavy, .rounded))
-                            .foregroundStyle(TWColor.ink)
-                        Circle()
-                            .fill(TWColor.mint)
-                            .frame(width: 7, height: 7)
-                            .shadow(color: TWColor.mint.opacity(0.5), radius: 4)
-                    }
-                } else {
-                    TwGradientText(text: title, size: 28)
+                // 所有主题共用同一套页头：34pt 近黑粗圆体 + 一颗主题色小圆点。
+                // 不再按主题切换渐变标题，主题只负责换色。
+                HStack(spacing: 7) {
+                    Text(title)
+                        .font(.tw(34, .heavy, .rounded))
+                        .foregroundStyle(TWColor.ink)
+                    Circle()
+                        .fill(headerDot)
+                        .frame(width: 7, height: 7)
+                        .shadow(color: headerDot.opacity(0.5), radius: 4)
                 }
             }
             Spacer()

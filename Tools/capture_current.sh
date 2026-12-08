@@ -100,7 +100,17 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
   snap "$IPHONE" screenshots/24-memory-record.png -twTheme rockdaily -twTab memory -twMemoryTab record
   snap "$IPHONE" screenshots/25-memory-review.png -twTheme rockdaily -twTab memory -twMemoryTab review
   snap "$IPHONE" screenshots/28-memory-faces.png -twTheme rockdaily -twTab memory -twOpenMemoryFaces
+  # 3.89 主题矩阵：七套非默认主题各拍一张首页，验证版式完全一致、只换颜色。
   snap "$IPHONE" screenshots/08-home-mist.png -twTheme mist -twDemoData
+  snap "$IPHONE" screenshots/09-home-ocean.png -twTheme ocean -twDemoData
+  snap "$IPHONE" screenshots/10-home-sunset.png -twTheme sunset -twDemoData
+  snap "$IPHONE" screenshots/11-home-forest.png -twTheme forest -twDemoData
+  snap "$IPHONE" screenshots/12-home-sakura.png -twTheme sakura -twDemoData
+  snap "$IPHONE" screenshots/13-home-graphite.png -twTheme graphite -twDemoData
+  snap "$IPHONE" screenshots/14-home-cream.png -twTheme cream -twDemoData
+  # 再取训练 / 身体两页的非默认主题，确认页头、卡片和底部 Tab 也走同一套。
+  snap "$IPHONE" screenshots/15-flow-ocean.png -twTheme ocean -twTab train
+  snap "$IPHONE" screenshots/16-bio-ocean.png -twTheme ocean -twTab weight
 
   # 训练页 / 饮食页偶发冷启动黑屏；暖机后各补拍一次，别让验收图缺页。
   if [ "$(stat -f%z screenshots/04-flow.png 2>/dev/null || echo 0)" -le 200000 ]; then

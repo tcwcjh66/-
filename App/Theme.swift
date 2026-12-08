@@ -87,8 +87,8 @@ struct AuroraBG: View {
     var body: some View {
         let t = theme.current
         let bg = scheme == .dark ? t.darkBG : t.lightBG
-        // 岩团要的是干净的奶油纸底，四角光晕只留一丝色相，不能抢首页的彩环
-        let rock = t.id == "rockdaily"
+        // 八套主题共用同一层很干净的纸底：四角光晕只留一丝色相，不能抢首页的彩环。
+        // 主题只改变色相，光晕强度、纹理和层次完全一致。
         ZStack {
             // 底色不再是一块均匀的奶油，让每个主题从左上到右下先有色相偏移
             LinearGradient(
@@ -101,8 +101,8 @@ struct AuroraBG: View {
             LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0),
-                    .init(color: t.brand.opacity(scheme == .dark ? 0.18 : (rock ? 0.035 : 0.10)), location: 0.34),
-                    .init(color: t.accent.opacity(scheme == .dark ? 0.15 : (rock ? 0.030 : 0.08)), location: 0.62),
+                    .init(color: t.brand.opacity(scheme == .dark ? 0.18 : 0.035), location: 0.34),
+                    .init(color: t.accent.opacity(scheme == .dark ? 0.15 : 0.030), location: 0.62),
                     .init(color: .clear, location: 1)
                 ],
                 startPoint: .topLeading,
@@ -112,37 +112,35 @@ struct AuroraBG: View {
             // 四角光晕：品牌色、强调色、第二品牌色、冷高光各守一角，
             // 比原来三团同位置的紫雾更有层次，石墨也不会再是一块灰。
             RadialGradient(
-                colors: [t.brand.opacity(scheme == .dark ? 0.64 : (rock ? 0.085 : 0.38)), .clear],
+                colors: [t.brand.opacity(scheme == .dark ? 0.64 : 0.085), .clear],
                 center: UnitPoint(x: 0.10, y: 0.08),
                 startRadius: 0, endRadius: 380
             )
 
             RadialGradient(
-                colors: [t.accent.opacity(scheme == .dark ? 0.50 : (rock ? 0.065 : 0.30)), .clear],
+                colors: [t.accent.opacity(scheme == .dark ? 0.50 : 0.065), .clear],
                 center: UnitPoint(x: 0.92, y: 0.13),
                 startRadius: 0, endRadius: 360
             )
 
             RadialGradient(
-                colors: [t.brand2.opacity(scheme == .dark ? 0.46 : (rock ? 0.060 : 0.26)), .clear],
+                colors: [t.brand2.opacity(scheme == .dark ? 0.46 : 0.060), .clear],
                 center: UnitPoint(x: 0.82, y: 0.92),
                 startRadius: 0, endRadius: 390
             )
 
             RadialGradient(
-                colors: [t.highlight.opacity(scheme == .dark ? 0.34 : (rock ? 0.045 : 0.18)), .clear],
+                colors: [t.highlight.opacity(scheme == .dark ? 0.34 : 0.045), .clear],
                 center: UnitPoint(x: 0.12, y: 0.78),
                 startRadius: 0, endRadius: 330
             )
 
-            // 岩团在浅色下再压一层奶油纸底：四角光晕只留一丝色相，
-            // 否则截图会偏成淡紫，和目标应用的暖白差一截。
-            if rock && scheme == .light {
+            // 浅色下再压一层主题自己的纸底：只留一丝色相，避免背景偏成高饱和色块。
+            if scheme == .light {
                 Color(uiColor: bg[0]).opacity(0.78)
             }
 
-            // 第二层主题：极光带、水波、叶脉、花瓣、电路网格、纸纹。
-            // 放在光晕之后，近看才有材质，远看仍由大色块主导。
+            // 第二层纹理：所有主题统一用岩团的同心彩弧，只换弧线颜色。
             TWThemeTexture(theme: t, strength: scheme == .dark ? 1.05 : 0.9)
         }
         // 渐变是静态的，栅格成一张位图，滚动时不再逐帧重画

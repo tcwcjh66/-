@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 第二层主题：不只换色，再给每套主题一层很淡的材质/几何。
+/// 第二层纹理：所有主题共用同一套很淡的几何材质，只换颜色。
 /// 图案都是静态 Canvas，不逐帧重绘；开「减弱动态效果」也不会动。
 enum TWTextureKind: Hashable {
     case aurora   // 紫雾：极光带
@@ -14,18 +14,8 @@ enum TWTextureKind: Hashable {
 }
 
 extension TWTheme {
-    var textureKind: TWTextureKind {
-        switch id {
-        case "rockdaily": return .rings
-        case "ocean": return .waves
-        case "sunset": return .sun
-        case "forest": return .leaves
-        case "sakura": return .petals
-        case "graphite": return .circuit
-        case "cream": return .paper
-        default: return .aurora
-        }
-    }
+    /// 八套主题共用岩团的同心彩弧；纹理函数保留给以后做实验，但当前不按主题分叉。
+    var textureKind: TWTextureKind { .rings }
 }
 
 struct TWThemeTexture: View {

@@ -28,50 +28,37 @@ struct TodayPage: View {
         TrainingEcosystem.todayPicks(store: store, offset: homePickOffset)
     }
 
-    private var dateText: String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "M月d日 · EEEE"
-        return f.string(from: Date())
+    /// 只换色的小圆点：岩团沿用薄荷，其余主题用各自的强调色。
+    private var themeDot: Color {
+        theme.current.id == "rockdaily" ? TWColor.mint : theme.current.accent
     }
 
     var body: some View {
         VStack(spacing: 0) {
             header
                 .padding(.bottom, 10)
-            if theme.current.id == "rockdaily" {
-                rockAIPill
-                    .padding(.bottom, 8)
-                rockDateStrip
-                    .padding(.bottom, 10)
-            }
+            rockAIPill
+                .padding(.bottom, 8)
+            rockDateStrip
+                .padding(.bottom, 10)
             if let issue = store.saveIssue {
                 saveBanner(issue)
                     .padding(.bottom, 10)
             }
             VStack(spacing: 12) {
-                // 岩团主题：中央粗环 + 角色 + 百分比，信息顺序和目标应用一致
-                if theme.current.id == "rockdaily" {
-                    VStack(spacing: 0) {
-                        RockDailyHero()
-                        recoveryBar
-                    }
-                    .twGlass(radius: 28)
-                } else {
-                    // 其它主题：立绘 + 四环并排，压成一张紧凑的「今天状态」卡
-                    VStack(spacing: 0) {
-                        HStack(alignment: .center, spacing: 8) {
-                            heroDial
-                            ringsCard
-                            heroMetrics
+                // 所有主题共用岩团的「中央粗环 + 角色 + 百分比」主卡；
+                // 主题只负责换色，不再各自排一套首页。
+                VStack(spacing: 0) {
+                    RockDailyHero()
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                            showRingInfo = true
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-
-                        recoveryBar
-                    }
-                    .twGlass(radius: 24)
+                        .accessibilityHint("轻点查看每一项怎么算出来的")
+                    recoveryBar
                 }
+                .twGlass(radius: 28)
 
                 // 备份提醒放在主卡之后：不挡住 1:1 的日期条和能量环，
                 // 但仍然在首屏第二屏可见，不会把「该备份了」藏掉。
@@ -348,61 +335,21 @@ struct TodayPage: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                if theme.current.id == "rockdaily" {
-                    // 目标应用只有近黑大标题；日期交给下面的七日条，不再重复一行
-                    Text("今天")
-                        .font(.tw(34, .heavy))
-                        .foregroundStyle(TWColor.ink)
-                } else {
-                    Text(dateText)
-                        .font(.tw(13, .semibold))
-                        .tracking(1.2)
-                        .foregroundStyle(TWColor.ink2)
-                        .shadow(color: .white.opacity(0.55), radius: 6, y: 1)
-                    TwGradientText(text: "今天", size: 31)
-                        // 主题底色现在更有颜色，给渐变大标题留一圈很淡的纸白，
-                        // 石墨/日落这种高饱和角上也不会糊成一片
-                        .shadow(color: .white.opacity(0.42), radius: 9, y: 1)
-                }
+                // 所有主题共用同一个近黑大标题；日期交给下面的七日条，不再重复一行
+                Text("今天")
+                    .font(.tw(34, .heavy))
+                    .foregroundStyle(TWColor.ink)
             }
             Spacer()
-            if theme.current.id == "rockdaily" {
-                HStack(spacing: 8) {
-                    rockHeaderButton("sparkles", tint: theme.current.brand) {
-                        showSearch = true
-                    }
-                    rockHeaderButton("waveform", tint: theme.current.accent) {
-                        showMemoryRecorder = true
-                    }
-                    rockHeaderButton("gearshape.fill", tint: TWColor.mint) {
-                        showSettings = true
-                    }
+            HStack(spacing: 8) {
+                rockHeaderButton("sparkles", tint: theme.current.brand) {
+                    showSearch = true
                 }
-            } else {
-                HStack(spacing: 8) {
-                    Button {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        showSearch = true
-                    } label: {
-                        Image(systemName: "magnifyingglass")
-                            .font(.tw(15, .semibold))
-                            .foregroundStyle(TWColor.ink2)
-                            .frame(width: 38, height: 38)
-                            .twGlass(radius: 19)
-                    }
-                    .buttonStyle(.twQuiet)
-
-                    Button {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        showSettings = true
-                    } label: {
-                        Image(systemName: "gearshape.fill")
-                        .font(.tw(16, .semibold))
-                        .foregroundStyle(TWColor.ink2)
-                        .frame(width: 38, height: 38)
-                        .twGlass(radius: 19)
-                    }
-                    .buttonStyle(.twQuiet)
+                rockHeaderButton("waveform", tint: theme.current.accent) {
+                    showMemoryRecorder = true
+                }
+                rockHeaderButton("gearshape.fill", tint: TWColor.mint) {
+                    showSettings = true
                 }
             }
         }
@@ -425,7 +372,7 @@ struct TodayPage: View {
         .buttonStyle(.twQuiet)
     }
 
-    /// 岩团顶部的「让 AI 帮你记」入口，对应目标应用日期条上方的搜索/记忆胶囊。
+    /// 顶部的「让 AI 帮你记」入口，对应日期条上方的搜索/记忆胶囊。
     private var rockAIPill: some View {
         Button {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -461,7 +408,7 @@ struct TodayPage: View {
         .accessibilityLabel("让 AI 帮你记，打开随身记忆录音")
     }
 
-    /// 岩团的日期条：一周七天，今天黑底白字，练过的日子下面点一颗薄荷点。
+    /// 一周七天的日期条：今天黑底白字，练过的日子下面点一颗主题色小点。
     private var rockDateStrip: some View {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
@@ -490,7 +437,7 @@ struct TodayPage: View {
                                 .fill(isToday ? TWColor.ink : .clear)
                         }
                     Circle()
-                        .fill(trained.contains(key) ? TWColor.mint : .clear)
+                        .fill(trained.contains(key) ? themeDot : .clear)
                         .frame(width: 4, height: 4)
                 }
                 .frame(maxWidth: .infinity)
@@ -506,34 +453,6 @@ struct TodayPage: View {
             .fill(TWColor.ink3.opacity(0.10))
             .frame(height: 0.6)
             .padding(.horizontal, 14)
-    }
-
-    private var heroDial: some View {
-        // 五态已经统一成竖版半身像，睡眠不再单独压矮
-        let h: CGFloat = 168
-        return GeometryReader { geo in
-            let w = max(96, geo.size.width - 4)
-            ZStack {
-                // 一层很淡的紫粉光晕，把立绘从玻璃卡里托起来，避免白底上发飘
-                Ellipse()
-                    .fill(LinearGradient(colors: [TWColor.purple.opacity(0.13),
-                                                  TWColor.pink.opacity(0.07)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(width: w * 0.92, height: h * 0.72)
-                    .blur(radius: 16)
-                    .offset(y: h * 0.06)
-                LivingAvatar(asset: store.avatarAsset, mood: store.mood,
-                             hour: Calendar.current.component(.hour, from: Date()),
-                             boxWidth: w,
-                             boxHeight: h,
-                             artHeight: h - 16)
-                    .id(store.avatarAsset)
-                    .transition(.opacity)
-            }
-            .frame(width: geo.size.width, height: h)
-        }
-        .frame(width: 108, height: h)
-        .animation(.easeInOut(duration: 0.42), value: store.avatarAsset)
     }
 
     /// 只有 HRV / 睡眠 / 训练记录里至少有一项时才出现，不编分数
@@ -565,65 +484,6 @@ struct TodayPage: View {
                 .padding(.bottom, 10)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("恢复度 \(r.value)，\(r.advice)")
-            }
-        }
-    }
-
-    private var ringsCard: some View {
-        FourRings(
-            move: store.ringMove,
-            exercise: store.ringExercise,
-            stand: store.ringStand,
-            hrv: store.ringHrv,
-            size: 116
-        )
-        .frame(width: 116, height: 116)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-            showRingInfo = true
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("四环：活动 \(Int(store.moveKcal)) 千卡，目标 \(Int(store.moveTarget)) 千卡；锻炼 \(Int(store.exerciseMin)) 分钟，目标 \(Int(store.exerciseTarget)) 分钟；站立 \(Int(store.standHours)) 小时，目标 \(Int(store.standTarget)) 小时；HRV \(store.hrv) 毫秒")
-        .accessibilityHint("轻点查看每一项怎么算出来的")
-    }
-
-    /// 四项指标与四环同高：每行左标签、右数值，整体和立绘、圆环对齐到一条中轴。
-    private var heroMetrics: some View {
-        VStack(spacing: 7) {
-            heroMetric(color: TWColor.purple, label: "活动",
-                       value: "\(Int(store.moveKcal))", unit: "/\(Int(store.moveTarget)) kcal")
-            heroMetric(color: TWColor.pink, label: "锻炼",
-                       value: "\(Int(store.exerciseMin))", unit: "/\(Int(store.exerciseTarget)) 分")
-            heroMetric(color: TWColor.mint, label: "站立",
-                       value: "\(Int(store.standHours))", unit: "/\(Int(store.standTarget)) 时")
-            heroMetric(color: TWColor.amber, label: "HRV",
-                       value: "\(store.hrv)", unit: "ms")
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func heroMetric(color: Color, label: String, value: String, unit: String) -> some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(color)
-                .frame(width: 5.5, height: 5.5)
-                .shadow(color: color.opacity(0.40), radius: 2)
-            Text(label)
-                .font(.tw(10.5, .semibold))
-                .foregroundStyle(TWColor.ink2)
-                .lineLimit(1)
-            Spacer(minLength: 2)
-            HStack(alignment: .firstTextBaseline, spacing: 1) {
-                Text(value)
-                    .font(TWFont.body.weight(.heavy))
-                    .foregroundStyle(TWColor.ink)
-                    .monospacedDigit()
-                Text(unit)
-                    .font(.tw(8.5, .medium))
-                    .foregroundStyle(TWColor.ink3)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
             }
         }
     }
