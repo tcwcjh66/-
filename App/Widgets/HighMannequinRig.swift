@@ -384,7 +384,7 @@ final class MannequinRig {
             let height = 0.050 - CGFloat(abs(i - 1)) * 0.004
             let finger = capsule(0.0075, height, skin, rough: 0.5)
             // 指根当转轴，握铃时整根手指从掌缘向前包住手柄。
-            finger.pivot = SCNVector3(0, Float(height / 2), 0)
+            finger.pivot = SCNMatrix4MakeTranslation(0, Float(height / 2), 0)
             finger.position = SCNVector3(Float(-0.022 + CGFloat(i) * 0.0147), -0.061, 0.008)
             finger.eulerAngles.x = 0.10
             hand.addChildNode(finger)
@@ -393,7 +393,7 @@ final class MannequinRig {
         fingerNodes[suffix] = fingers
 
         let thumb = capsule(0.009, 0.045, skin, rough: 0.5)
-        thumb.pivot = SCNVector3(0, 0.0225, 0)
+        thumb.pivot = SCNMatrix4MakeTranslation(0, 0.0225, 0)
         thumb.position = SCNVector3(Float(0.037 * side), -0.0225, 0.016)
         thumb.eulerAngles.z = Float(0.55 * side)
         hand.addChildNode(thumb)
