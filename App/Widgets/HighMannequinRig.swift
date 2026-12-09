@@ -625,6 +625,8 @@ final class MannequinRig {
             hand.addChildNode(node)
             equipmentNode = node
             setGrip(side)
+            // 仰卧上拉 / 臂屈伸是双手共握同一只铃，另一只手也要握紧，不能摊开。
+            if shared { setGrip("R") }
         }
     }
 
