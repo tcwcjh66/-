@@ -631,12 +631,16 @@ final class MannequinRig {
         let shared = name.contains("仰卧上拉") || name.contains("仰卧臂屈伸") || name.contains("颈后臂屈伸") || name.contains("过顶臂屈伸")
         let oneHand = shared || name.contains("单臂")
         let hands = oneHand ? ["L"] : ["L", "R"]
+        // 站立/俯身类动作把持铃手臂稍微外展，让配重头从大腿和髋外侧过去。
+        // 双手共握一只铃的动作不能动肩，否则两只手会分开；卧推则改为握外半段手柄。
+        let needsClearance = !shared && (name.contains("弯举") || name.contains("划船") || name.contains("硬拉") || name.contains("深蹲") || name.contains("分腿蹲") || name.contains("弓步") || name.contains("耸肩") || name.contains("农夫") || name.contains("行走"))
+        let bench = name.contains("卧推")
         for side in hands {
             guard let hand = joints["hand\(side)"] else { continue }
             let node = makeDumbbell()
-            node.position = SCNVector3(0, -0.058, 0.026)
+            node.position = SCNVector3(bench ? (side == "L" ? 0.020 : -0.020) : 0, -0.058, 0.026)
             hand.addChildNode(node)
-            if let shoulder = joints["shoulder\(side)"] {
+            if needsClearance, let shoulder = joints["shoulder\(side)"] {
                 var e = shoulder.eulerAngles
                 e.z += (side == "L" ? -0.09 : 0.09)
                 shoulder.eulerAngles = e
