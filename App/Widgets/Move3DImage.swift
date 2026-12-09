@@ -180,7 +180,7 @@ final class Move3DRenderer {
     }
 
     private func key(for move: MoveItem, phase: CGFloat, size: CGFloat) -> String {
-        "move3d-v9-\(move.code)-\(Int((phase * 100).rounded()))-\(Int(size))"
+        "move3d-v10-\(move.code)-\(Int((phase * 100).rounded()))-\(Int(size))"
     }
 
     private func fileURL(for key: String) -> URL {
