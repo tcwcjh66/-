@@ -709,7 +709,7 @@ enum MovePoseKind: String, CaseIterable, Hashable {
                 p.setArms(shoulderX: -0.10, shoulderZ: 0.08, elbowX: -0.30)
                 p.setLegs(hipX: 0.02, hipZ: 0.08, kneeX: 0.08)
             }
-            b.setArms(shoulderX: -0.10, shoulderZ: 0.08, elbowX: -1.42)
+            b.setArms(shoulderX: -0.28, shoulderZ: 0.12, elbowX: -1.42)
 
         case .curlSeated:
             a.hipY = 0.60; b.hipY = 0.60
