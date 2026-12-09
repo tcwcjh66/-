@@ -12,7 +12,7 @@ final class MannequinRig {
     let root = SCNNode()
     private var joints: [String: SCNNode] = [:]
     private var equipmentNode: SCNNode?
-    private var fingerNodes: [String: [SCNNode]] = [:]
+    private var fingerNodes: [String: [(proximal: SCNNode, distal: SCNNode)]] = [:]
     private var thumbNodes: [String: SCNNode] = [:]
 
     private let skin = UIColor(red: 0.86, green: 0.66, blue: 0.51, alpha: 1)
@@ -379,16 +379,27 @@ final class MannequinRig {
         // 四指 + 拇指：缩略图用 38pt 时看不见手指，只在全尺寸模型里生成。
         guard quality == .full else { return }
         let suffix = side > 0 ? "R" : "L"
-        var fingers: [SCNNode] = []
+        var fingers: [(proximal: SCNNode, distal: SCNNode)] = []
         for i in 0..<4 {
-            let height = 0.050 - CGFloat(abs(i - 1)) * 0.004
-            let finger = capsule(0.0075, height, skin, rough: 0.5)
-            // 指根当转轴，握铃时整根手指从掌缘向前包住手柄。
-            finger.pivot = SCNMatrix4MakeTranslation(0, Float(height / 2), 0)
-            finger.position = SCNVector3(Float(-0.022 + CGFloat(i) * 0.0147), -0.061, 0.008)
-            finger.eulerAngles.x = 0.10
-            hand.addChildNode(finger)
-            fingers.append(finger)
+            let total = 0.050 - CGFloat(abs(i - 1)) * 0.004
+            let proximalLength = total * 0.56
+            let distalLength = total * 0.44
+            let x = Float(-0.022 + CGFloat(i) * 0.0147)
+
+            let proximal = capsule(0.0075, proximalLength, skin, rough: 0.5)
+            proximal.pivot = SCNMatrix4MakeTranslation(0, Float(proximalLength / 2), 0)
+            proximal.position = SCNVector3(x, -0.061, 0.008)
+            proximal.eulerAngles.x = 0.08
+            hand.addChildNode(proximal)
+
+            // 两节指骨：握铃时近节先压向手柄，远节再向内包住，避免一整根手指直接穿进握把。
+            let distal = capsule(0.0071, distalLength, skin, rough: 0.5)
+            distal.pivot = SCNMatrix4MakeTranslation(0, Float(distalLength / 2), 0)
+            distal.position = SCNVector3(0, Float(-proximalLength), 0)
+            distal.eulerAngles.x = 0.12
+            proximal.addChildNode(distal)
+
+            fingers.append((proximal, distal))
         }
         fingerNodes[suffix] = fingers
 
@@ -403,17 +414,19 @@ final class MannequinRig {
     /// 手握器械时把张开的手指收成握拳，避免哑铃/杠铃像粘在手掌外面。
     private func setGrip(_ suffix: String, amount: CGFloat = 1) {
         guard let fingers = fingerNodes[suffix] else { return }
-        let curl = Float(0.10 + 1.12 * amount)
+        let proximalCurl = Float(0.28 + 0.46 * amount)
+        let distalCurl = Float(0.38 + 0.56 * amount)
         for finger in fingers {
-            finger.eulerAngles.x = curl
-            finger.position.z = Float(0.008 + 0.004 * amount)
+            finger.proximal.eulerAngles.x = proximalCurl
+            finger.distal.eulerAngles.x = distalCurl
+            finger.proximal.position.z = Float(0.008 + 0.003 * amount)
         }
         guard let thumb = thumbNodes[suffix] else { return }
         let side: Float = suffix == "R" ? 1 : -1
-        thumb.eulerAngles.z = (0.55 + 0.48 * Float(amount)) * side
-        thumb.eulerAngles.x = 0.35 * Float(amount)
-        thumb.position.x = 0.037 * side - 0.006 * Float(amount) * side
-        thumb.position.z = Float(0.016 + 0.004 * amount)
+        thumb.eulerAngles.z = (0.55 + 0.34 * Float(amount)) * side
+        thumb.eulerAngles.x = 0.28 * Float(amount)
+        thumb.position.x = 0.037 * side - 0.005 * Float(amount) * side
+        thumb.position.z = Float(0.016 + 0.003 * amount)
     }
 
     private func buildLeg(_ hips: SCNNode, side: CGFloat) {
@@ -621,7 +634,7 @@ final class MannequinRig {
         for side in hands {
             guard let hand = joints["hand\(side)"] else { continue }
             let node = makeDumbbell()
-            node.position = SCNVector3(0, -0.055, 0.026)
+            node.position = SCNVector3(0, -0.053, 0.032)
             hand.addChildNode(node)
             equipmentNode = node
             setGrip(side)
@@ -638,12 +651,12 @@ final class MannequinRig {
         let rubberFace = UIColor(red: 0.155, green: 0.165, blue: 0.190, alpha: 1)
         let steel = UIColor(red: 0.58, green: 0.60, blue: 0.64, alpha: 1)
 
-        let handle = cylinder(0.019, 0.190, steel, rough: 0.26)
+        let handle = cylinder(0.019, 0.216, steel, rough: 0.26)
         handle.eulerAngles.z = .pi / 2
         node.addChildNode(handle)
 
         // 中间橡胶握套比金属杆粗，手掌能真正压进握把里。
-        let grip = cylinder(0.0245, 0.118, rubber, rough: 0.80)
+        let grip = cylinder(0.0245, 0.132, rubber, rough: 0.80)
         grip.eulerAngles.z = .pi / 2
         node.addChildNode(grip)
         for x in stride(from: -0.048, through: 0.048, by: 0.016) {
@@ -661,28 +674,28 @@ final class MannequinRig {
             // 手柄末端卡箍，压住橡胶握套。
             let collar = cylinder(0.030, 0.014, steel, rough: 0.24)
             collar.eulerAngles.z = .pi / 2
-            collar.position = SCNVector3(Float(side * 0.094), 0, 0)
+            collar.position = SCNVector3(Float(side * 0.102), 0, 0)
             node.addChildNode(collar)
 
-            // 六角包胶配重头，短柄比例更像健身房里真正的哑铃，而不是迷你杠铃。
-            let head = hexPlate(radius: 0.084, thickness: 0.052, color: rubber)
-            head.position = SCNVector3(Float(side * 0.126), 0, 0)
+            // 六角包胶配重头。配重头与手之间留出一段裸露手柄，避免侧视角下压进手腕。
+            let head = hexPlate(radius: 0.079, thickness: 0.046, color: rubber)
+            head.position = SCNVector3(Float(side * 0.138), 0, 0)
             node.addChildNode(head)
 
             // 外侧面做一层深一号的内凹面，侧面看有橡胶模具的层次。
-            let face = hexPlate(radius: 0.064, thickness: 0.006, color: rubberFace)
-            face.position = SCNVector3(Float(side * 0.154), 0, 0)
+            let face = hexPlate(radius: 0.059, thickness: 0.006, color: rubberFace)
+            face.position = SCNVector3(Float(side * 0.163), 0, 0)
             node.addChildNode(face)
 
             // 最外侧金属轮毂与内六角孔。
-            let hub = cylinder(0.0175, 0.012, steel, rough: 0.22)
+            let hub = cylinder(0.0170, 0.012, steel, rough: 0.22)
             hub.eulerAngles.z = .pi / 2
-            hub.position = SCNVector3(Float(side * 0.162), 0, 0)
+            hub.position = SCNVector3(Float(side * 0.170), 0, 0)
             node.addChildNode(hub)
 
             let socket = cylinder(0.0085, 0.003, UIColor(red: 0.17, green: 0.18, blue: 0.20, alpha: 1), rough: 0.5)
             socket.eulerAngles.z = .pi / 2
-            socket.position = SCNVector3(Float(side * 0.169), 0, 0)
+            socket.position = SCNVector3(Float(side * 0.177), 0, 0)
             node.addChildNode(socket)
         }
         return node
