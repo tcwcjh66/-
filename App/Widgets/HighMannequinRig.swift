@@ -634,8 +634,13 @@ final class MannequinRig {
         for side in hands {
             guard let hand = joints["hand\(side)"] else { continue }
             let node = makeDumbbell()
-            node.position = SCNVector3(0, -0.062, 0.028)
+            node.position = SCNVector3(0, -0.058, 0.026)
             hand.addChildNode(node)
+            if let shoulder = joints["shoulder\(side)"] {
+                var e = shoulder.eulerAngles
+                e.z += (side == "L" ? -0.09 : 0.09)
+                shoulder.eulerAngles = e
+            }
             equipmentNode = node
             setGrip(side)
             // 仰卧上拉 / 臂屈伸是双手共握同一只铃，另一只手也要握紧，不能摊开。
@@ -651,15 +656,15 @@ final class MannequinRig {
         let rubberFace = UIColor(red: 0.155, green: 0.165, blue: 0.190, alpha: 1)
         let steel = UIColor(red: 0.58, green: 0.60, blue: 0.64, alpha: 1)
 
-        let handle = cylinder(0.019, 0.216, steel, rough: 0.26)
+        let handle = cylinder(0.018, 0.200, steel, rough: 0.26)
         handle.eulerAngles.z = .pi / 2
         node.addChildNode(handle)
 
         // 中间橡胶握套比金属杆粗，手掌能真正压进握把里。
-        let grip = cylinder(0.0245, 0.132, rubber, rough: 0.80)
+        let grip = cylinder(0.0235, 0.120, rubber, rough: 0.80)
         grip.eulerAngles.z = .pi / 2
         node.addChildNode(grip)
-        for x in stride(from: -0.048, through: 0.048, by: 0.016) {
+        for x in stride(from: -0.042, through: 0.042, by: 0.014) {
             let ring = SCNTorus(ringRadius: 0.0248, pipeRadius: 0.0021)
             ring.ringSegmentCount = 28
             ring.pipeSegmentCount = 8
@@ -672,30 +677,30 @@ final class MannequinRig {
 
         for side in [-1.0, 1.0] {
             // 手柄末端卡箍，压住橡胶握套。
-            let collar = cylinder(0.030, 0.014, steel, rough: 0.24)
+            let collar = cylinder(0.029, 0.014, steel, rough: 0.24)
             collar.eulerAngles.z = .pi / 2
-            collar.position = SCNVector3(Float(side * 0.102), 0, 0)
+            collar.position = SCNVector3(Float(side * 0.094), 0, 0)
             node.addChildNode(collar)
 
             // 六角包胶配重头。配重头与手之间留出一段裸露手柄，避免侧视角下压进手腕。
-            let head = hexPlate(radius: 0.068, thickness: 0.042, color: rubber)
-            head.position = SCNVector3(Float(side * 0.142), 0, 0)
+            let head = hexPlate(radius: 0.062, thickness: 0.040, color: rubber)
+            head.position = SCNVector3(Float(side * 0.130), 0, 0)
             node.addChildNode(head)
 
             // 外侧面做一层深一号的内凹面，侧面看有橡胶模具的层次。
-            let face = hexPlate(radius: 0.052, thickness: 0.006, color: rubberFace)
-            face.position = SCNVector3(Float(side * 0.165), 0, 0)
+            let face = hexPlate(radius: 0.048, thickness: 0.006, color: rubberFace)
+            face.position = SCNVector3(Float(side * 0.152), 0, 0)
             node.addChildNode(face)
 
             // 最外侧金属轮毂与内六角孔。
-            let hub = cylinder(0.0160, 0.012, steel, rough: 0.22)
+            let hub = cylinder(0.0150, 0.012, steel, rough: 0.22)
             hub.eulerAngles.z = .pi / 2
-            hub.position = SCNVector3(Float(side * 0.171), 0, 0)
+            hub.position = SCNVector3(Float(side * 0.158), 0, 0)
             node.addChildNode(hub)
 
             let socket = cylinder(0.0085, 0.003, UIColor(red: 0.17, green: 0.18, blue: 0.20, alpha: 1), rough: 0.5)
             socket.eulerAngles.z = .pi / 2
-            socket.position = SCNVector3(Float(side * 0.178), 0, 0)
+            socket.position = SCNVector3(Float(side * 0.165), 0, 0)
             node.addChildNode(socket)
         }
         return node

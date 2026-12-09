@@ -214,7 +214,7 @@ jobs:
           AUDIT_ONLY: ${{ inputs.pose_audit && '1' || '0' }}
         run: |
           if [ "${{ inputs.screenshots }}" = "true" ]; then
-            timeout 600 bash Tools/capture_current.sh
+            timeout 1200 bash Tools/capture_current.sh
           else
             bash Tools/capture_screenshots.sh
           fi
