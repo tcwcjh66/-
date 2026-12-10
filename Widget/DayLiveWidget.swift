@@ -1,5 +1,6 @@
 import ActivityKit
 import SwiftUI
+import WidgetKit
 
 /// 锁屏「息屏岛」：暗紫琉璃底 + 角色 + 今日完成度 + 饮水/训练/热量。
 /// 点整张卡回今天，右下角 +300 ml 直接进水记录。
