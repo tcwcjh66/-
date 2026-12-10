@@ -13,7 +13,9 @@ struct TrainingSetsSheet: View {
     @State private var editing: TrainingSetTarget?
 
     private var records: [SetRecord] {
-        live ? store.sessionRecords : (session?.records ?? [])
+        if live { return store.sessionRecords }
+        if let s = session, let r = s.records { return r }
+        return []
     }
 
     private var totalSets: Int {
@@ -23,12 +25,13 @@ struct TrainingSetsSheet: View {
 
     private var warmupSets: Int {
         if live { return store.sessionWarmupSets }
-        return session?.warmupSets ?? records.filter { $0.warmup == true }.count
+        if let s = session, let w = s.warmupSets { return w }
+        return records.filter { $0.warmup == true }.count
     }
 
     private var tonnage: Double {
         if live { return store.sessionTonnage }
-        if let t = session?.tonnage { return t }
+        if let s = session, let t = s.tonnage { return t }
         return records.filter { $0.warmup != true }
             .reduce(0) { $0 + $1.weight * Double($1.reps) }
     }
@@ -577,6 +580,12 @@ private struct TrainingSetTarget: Identifiable {
     let index: Int?
     let move: String
     let record: SetRecord?
+
+    init(index: Int?, move: String, record: SetRecord?) {
+        self.index = index
+        self.move = move
+        self.record = record
+    }
 }
 
 private struct TrainingSetRow: Identifiable {
