@@ -4,6 +4,8 @@ import UIKit
 struct SessionDetailSheet: View {
     let session: SessionLog
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var store: TWStore
+    @State private var showSets = false
 
     private var dateText: String {
         let p = session.date.split(separator: "-")
@@ -42,6 +44,44 @@ struct SessionDetailSheet: View {
 
                     if let w = session.warmupSets, w > 0 {
                         Text("这次还有 \(w) 组热身，已经剔出去了，不算在上面的总组数里。")
+                            .font(.tw(11.5))
+                            .foregroundStyle(TWColor.ink3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    if let records = session.records, !records.isEmpty {
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            showSets = true
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "list.bullet.rectangle")
+                                    .font(.tw(14, .bold))
+                                    .foregroundStyle(TWColor.purple)
+                                    .frame(width: 32, height: 32)
+                                    .background { Circle().fill(TWColor.purple.opacity(0.10)) }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("逐组明细")
+                                        .font(.tw(13.5, .semibold))
+                                        .foregroundStyle(TWColor.ink)
+                                    Text("\(records.count) 组 · 点开看每组重量与次数")
+                                        .font(.tw(10.5))
+                                        .foregroundStyle(TWColor.ink3)
+                                }
+                                Spacer(minLength: 4)
+                                Image(systemName: "chevron.right")
+                                    .font(.tw(10, .bold))
+                                    .foregroundStyle(TWColor.ink3.opacity(0.6))
+                            }
+                            .padding(13)
+                            .background {
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .fill(TWColor.glass(0.42))
+                            }
+                        }
+                        .buttonStyle(.twQuiet)
+                    } else {
+                        Text("这次训练来自旧版本，只保存了总组数，没有逐组明细。")
                             .font(.tw(11.5))
                             .foregroundStyle(TWColor.ink3)
                             .fixedSize(horizontal: false, vertical: true)
@@ -113,6 +153,12 @@ struct SessionDetailSheet: View {
                 }
                 .padding(.horizontal, 18)
             }
+        }
+        .sheet(isPresented: $showSets) {
+            TrainingSetsSheet(session: session)
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
         }
     }
 

@@ -1059,7 +1059,13 @@ final class TWStore: ObservableObject {
 
     /// 组记录只活在内存里，App 被杀就全丢了；每记一组落一份快照
     func writePendingSession() {
-        guard let start = sessionStart, sessionSets > 0 else { return }
+        guard let start = sessionStart else { return }
+        // 把最后一组删掉后不要留一份旧快照，否则下次启动会把删掉的组又带回来
+        if sessionSets == 0 && sessionRecords.isEmpty {
+            pendingSession = nil
+            d.removeObject(forKey: "tw.pendingSession.v1")
+            return
+        }
         let snap = TWPendingSession(start: start, sets: sessionSets,
                                     tonnage: sessionTonnage, records: sessionRecords)
         pendingSession = snap
@@ -2346,6 +2352,56 @@ final class TWStore: ObservableObject {
         persistSoon()
         // 热身组不涨组数，手表上的数字没变，就不必推
         if !warmup { PhoneLink.shared.pushToWatch() }
+    }
+
+    /// 修正本次训练里已经记下的一组。只改这一组的重量/次数/RIR/热身标记，
+    /// 组数与吨位按差值调整；已经产生的 PR 不回退（避免误删历史最好成绩）。
+    func updateSessionRecord(at index: Int, weight: Double, reps: Int, rir: Int?, warmup: Bool) {
+        guard sessionRecords.indices.contains(index) else { return }
+        let old = sessionRecords[index]
+        let wasWarm = old.warmup == true
+        if wasWarm != warmup {
+            if warmup {
+                sessionWarmupSets += 1
+                sessionSets = max(0, sessionSets - 1)
+            } else {
+                sessionWarmupSets = max(0, sessionWarmupSets - 1)
+                sessionSets += 1
+            }
+        }
+        if !wasWarm {
+            sessionTonnage = max(0, sessionTonnage - old.weight * Double(old.reps))
+        }
+        if !warmup {
+            sessionTonnage += weight * Double(reps)
+        }
+        sessionRecords[index] = SetRecord(move: old.move,
+                                          weight: weight,
+                                          reps: reps,
+                                          date: old.date,
+                                          rir: rir,
+                                          warmup: warmup ? true : nil,
+                                          moveCode: old.moveCode ?? MoveMediaLibrary.code(for: old.move))
+        if !warmup { notePR(move: old.move, weight: weight, reps: reps) }
+        writePendingSession()
+        persistSoon()
+        PhoneLink.shared.pushToWatch()
+    }
+
+    /// 删掉本次训练里记错的一组。热身组只减热身计数，正式组同时减组数和吨位。
+    func deleteSessionRecord(at index: Int) {
+        guard sessionRecords.indices.contains(index) else { return }
+        let old = sessionRecords[index]
+        if old.warmup == true {
+            sessionWarmupSets = max(0, sessionWarmupSets - 1)
+        } else {
+            sessionSets = max(0, sessionSets - 1)
+            sessionTonnage = max(0, sessionTonnage - old.weight * Double(old.reps))
+        }
+        sessionRecords.remove(at: index)
+        writePendingSession()
+        persistSoon()
+        PhoneLink.shared.pushToWatch()
     }
 
     @discardableResult

@@ -34,6 +34,7 @@ struct FlowPage: View {
     @State private var editPlanIndex: Int?
     @State private var showSmartPlan = false
     @State private var showRestSet = false
+    @State private var showSessionSets = false
     /// 本次训练替换过的动作：key 是计划里的原名，value 是实际练的动作。
     /// 只影响这次训练，不动计划模板。
     @State private var swapped: [String: String] = [:]
@@ -266,6 +267,7 @@ struct FlowPage: View {
         }
         .sheet(item: $detailSession) { s in
             SessionDetailSheet(session: s)
+                .environmentObject(store)
                 .presentationDetents([.medium, .large])
                 .presentationCornerRadius(28)
         }
@@ -282,6 +284,12 @@ struct FlowPage: View {
                 .environmentObject(store)
                 .presentationDetents([.height(420)])
                 .presentationCornerRadius(26)
+        }
+        .sheet(isPresented: $showSessionSets) {
+            TrainingSetsSheet(live: true, defaultMove: activeMove)
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
         }
         .sheet(item: $swapTarget) { item in
             SwapMoveSheet(current: swapped[item.name] ?? item.name) { picked in
@@ -732,6 +740,38 @@ struct FlowPage: View {
                             }
                     }
                     .buttonStyle(TWPress(scale: 0.95, weight: .soft))
+                }
+
+                if store.sessionSets > 0 || !store.sessionRecords.isEmpty {
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        showSessionSets = true
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: "list.bullet.rectangle")
+                                .font(.tw(11, .bold))
+                            Text("本次明细")
+                                .font(.tw(11.5, .semibold))
+                            Text("\(store.sessionSets) 组")
+                                .font(.tw(10.5, .medium))
+                                .foregroundStyle(TWColor.ink3)
+                            Spacer(minLength: 4)
+                            Text("修正")
+                                .font(.tw(10.5, .bold))
+                                .foregroundStyle(TWColor.purple)
+                            Image(systemName: "chevron.right")
+                                .font(.tw(8.5, .bold))
+                                .foregroundStyle(TWColor.ink3.opacity(0.6))
+                        }
+                        .foregroundStyle(TWColor.ink2)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background {
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .fill(TWColor.glass(0.40))
+                        }
+                    }
+                    .buttonStyle(.twQuiet)
                 }
 
                 loadRow
