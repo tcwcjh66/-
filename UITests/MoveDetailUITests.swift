@@ -42,8 +42,8 @@ final class MoveDetailUITests: XCTestCase {
                       "动作库页没有打开")
         XCTAssertTrue(app.staticTexts["今天练什么"].waitForExistence(timeout: 10),
                       "动作库缺少今日推荐")
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "200 个动作")).firstMatch.exists,
-                      "动作库没有显示 200 条")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "245 个动作")).firstMatch.exists,
+                      "动作库没有显示 245 条")
     }
 
     func testNewMoveHasDedicatedImage() {

@@ -26,6 +26,7 @@ struct MemoryPage: View {
     @State private var showRecorder = false
     @State private var showSettings = false
     @State private var showFaces = false
+    @State private var showCapsules = false
     @State private var pulling = false
     @State private var transcribing = false
     @State private var toast: String?
@@ -84,6 +85,12 @@ struct MemoryPage: View {
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
         }
+        .sheet(isPresented: $showCapsules) {
+            CapsuleShelfSheet(todayDone: goalDone)
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
+        }
         .overlay(alignment: .top) {
             if let toast {
                 Text(toast)
@@ -125,7 +132,7 @@ struct MemoryPage: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 7) {
-                    Text("记忆")
+                    Text("洞悉")
                         .font(.tw(34, .heavy, .rounded))
                         .foregroundStyle(TWColor.ink)
                         .accessibilityIdentifier("memoryPageTitle")
@@ -134,7 +141,7 @@ struct MemoryPage: View {
                         .frame(width: 7, height: 7)
                         .shadow(color: (recorder.recording ? TWColor.coral : TWColor.mint).opacity(0.5), radius: 4)
                 }
-                Text(DateFormatter.twDay.string(from: Date()) == day.date ? "今天 · 留一点给以后的自己" : "把一天收进一条时间线")
+                Text(DateFormatter.twDay.string(from: Date()) == day.date ? "今天 · 留一点给以后的自己" : "把一天收进一条时间线 · 胶囊收藏")
                     .font(.tw(12.5))
                     .foregroundStyle(TWColor.ink3)
             }
@@ -173,12 +180,65 @@ struct MemoryPage: View {
 
     private var todayView: some View {
         VStack(spacing: 12) {
+            capsuleStrip
             dailyHero
             goalGrid
             quickRecorder
             todayTimeline
             aiCard
         }
+    }
+
+    /// 参考片「洞悉」那一栏：不抢每日目标的位置，只留一条能点开的胶囊架。
+    private var capsuleStrip: some View {
+        Button {
+            TWHaptic.tap(.soft)
+            showCapsules = true
+        } label: {
+            HStack(spacing: 11) {
+                ZStack {
+                    Capsule()
+                        .fill(LinearGradient(colors: [TWColor.purple.opacity(0.22), TWColor.mint.opacity(0.30)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: 42, height: 54)
+                        .overlay { Capsule().stroke(.white.opacity(0.8), lineWidth: 1.5) }
+                    Image("avatar")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 30, height: 30)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("洞悉 · 本月胶囊")
+                        .font(.tw(13, .bold))
+                        .foregroundStyle(TWColor.ink)
+                    Text(goalDone >= 4 ? "今天 4 件都收进来了" : "今天 \(goalDone)/4 件，还能再收 \(4 - goalDone) 颗")
+                        .font(.tw(10.5))
+                        .foregroundStyle(TWColor.ink3)
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: -4) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Circle()
+                            .fill(i < goalDone
+                                  ? [TWColor.mint, TWColor.purple, TWColor.amber][i]
+                                  : TWColor.ink3.opacity(0.13))
+                            .frame(width: 18, height: 18)
+                            .overlay {
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 7, weight: .bold))
+                                    .foregroundStyle(i < goalDone ? .white : TWColor.ink3.opacity(0.6))
+                            }
+                            .overlay { Circle().stroke(.white.opacity(0.8), lineWidth: 1) }
+                    }
+                }
+                Image(systemName: "chevron.right")
+                    .font(.tw(9, .bold))
+                    .foregroundStyle(TWColor.ink3)
+            }
+            .padding(12)
+            .twGlass(radius: 18)
+        }
+        .buttonStyle(.twQuiet)
     }
 
     private var dailyHero: some View {

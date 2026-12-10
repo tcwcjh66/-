@@ -31,18 +31,30 @@ struct TWDayLiveWidget: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Link(destination: URL(string: "twfit://water?ml=300")!) {
-                        VStack(spacing: 1) {
-                            Image(systemName: "drop.fill")
-                                .font(.system(size: 12, weight: .bold))
-                            Text("+300")
-                                .font(.system(size: 9, weight: .heavy, design: .rounded))
+                    VStack(spacing: 3) {
+                        Link(destination: URL(string: "twfit://water?ml=250")!) {
+                            Text("+250")
+                                .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                                .foregroundStyle(.white)
+                                .frame(width: 44, height: 17)
+                                .background {
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(.white.opacity(0.12))
+                                }
                         }
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 36)
-                        .background {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(Color(red: 0.30, green: 0.52, blue: 1.0).opacity(0.42))
+                        Link(destination: URL(string: "twfit://water?ml=300")!) {
+                            HStack(spacing: 3) {
+                                Image(systemName: "drop.fill")
+                                    .font(.system(size: 9, weight: .bold))
+                                Text("+300")
+                                    .font(.system(size: 9, weight: .heavy, design: .rounded))
+                            }
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 21)
+                            .background {
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(Color(red: 0.30, green: 0.52, blue: 1.0).opacity(0.48))
+                            }
                         }
                     }
                 }
@@ -141,19 +153,9 @@ private struct TWDayLiveLockView: View {
                 chip("\(state.kcal) kcal", "fork.knife", Color(red: 1.0, green: 0.70, blue: 0.45))
                 chip("目标 \(state.goals)/4", "circle.grid.2x2.fill", Color(red: 0.62, green: 0.66, blue: 1.0))
                 Spacer(minLength: 0)
-                Link(destination: URL(string: "twfit://water?ml=300")!) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "drop.fill")
-                            .font(.system(size: 8, weight: .bold))
-                        Text("+300")
-                            .font(.system(size: 9, weight: .heavy, design: .rounded))
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background {
-                        Capsule().fill(Color(red: 0.27, green: 0.46, blue: 1.0).opacity(0.55))
-                    }
+                HStack(spacing: 4) {
+                    waterLink(250, strong: false)
+                    waterLink(300, strong: true)
                 }
             }
 
@@ -164,6 +166,19 @@ private struct TWDayLiveLockView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
+    }
+
+    private func waterLink(_ ml: Int, strong: Bool) -> some View {
+        Link(destination: URL(string: "twfit://water?ml=\(ml)")!) {
+            Text("+\(ml)")
+                .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+                .padding(.horizontal, strong ? 7 : 6)
+                .padding(.vertical, 5)
+                .background {
+                    Capsule().fill(Color(red: 0.27, green: 0.46, blue: 1.0).opacity(strong ? 0.55 : 0.24))
+                }
+        }
     }
 
     private func chip(_ text: String, _ icon: String, _ tint: Color) -> some View {

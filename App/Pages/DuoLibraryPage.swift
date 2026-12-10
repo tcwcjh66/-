@@ -229,7 +229,7 @@ struct DuoLibraryPage: View {
                 .padding(12)
                 .twGlass(radius: 16)
 
-                Text("高模 3D 预览；200 个动作全部有专属姿态，不是原版扫描模型。")
+                Text("高模 3D 预览；245 个动作里 200 条有实拍双帧，新增 45 条用程序化姿态补位。")
                     .font(.tw(9.5))
                     .foregroundStyle(TWColor.ink3)
             }

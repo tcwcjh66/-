@@ -423,6 +423,19 @@ struct FlowPage: View {
 
             Button {
                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                NotificationCenter.default.post(name: .twShortcut, object: "lib")
+            } label: {
+                Image(systemName: "books.vertical.fill")
+                    .font(.tw(14, .semibold))
+                    .foregroundStyle(TWColor.ink2)
+                    .frame(width: 30, height: 30)
+                    .background { Circle().fill(TWColor.glass(0.58)) }
+            }
+            .buttonStyle(.twQuiet)
+            .accessibilityLabel("动作库")
+
+            Button {
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                 showRestSet = true
             } label: {
                 toolChip(restChipText,

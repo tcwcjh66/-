@@ -26,10 +26,11 @@ struct LibPage: View {
                                                     favorites: Set(store.favoriteMoves)))
         var result = base
         if onlyNewMedia {
-            // 新增的 112 条是后补的独立动作；按编号筛出新增段，方便回看动作库扩到 200 条的变化。
+            // 新增的 157 条：112 条有独立实拍，第三批 45 条只有程序化 3D。
+            // 没有 media 的也归进新增，否则筛出来只有 112 条，和文案对不上。
             result = result.filter { item in
-                guard let code = MoveRepository.media(for: item)?.code,
-                      let n = Int(code.dropFirst(3)) else { return true }
+                guard let code = MoveRepository.media(for: item)?.code else { return true }
+                guard let n = Int(code.dropFirst(3)) else { return false }
                 return n >= 89
             }
         }
@@ -41,7 +42,7 @@ struct LibPage: View {
 
     private var filterAccessibilityLabel: String {
         var parts: [String] = []
-        if onlyNewMedia { parts.append("新增 112 条") }
+        if onlyNewMedia { parts.append("新增 157 条") }
         if videoOnly { parts.append("只看精讲视频") }
         return parts.isEmpty ? "筛选动作库" : "当前筛选：" + parts.joined(separator: "、")
     }
@@ -338,7 +339,7 @@ struct LibPage: View {
                 Button {
                     onlyNewMedia = true
                 } label: {
-                    Label("新增 112 条", systemImage: onlyNewMedia ? "checkmark.circle.fill" : "circle")
+                    Label("新增 157 条", systemImage: onlyNewMedia ? "checkmark.circle.fill" : "circle")
                 }
                 Divider()
                 Button {

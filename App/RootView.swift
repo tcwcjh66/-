@@ -640,7 +640,7 @@ struct GlassTabBar: View {
 
     private var bar: some View {
         HStack(spacing: 0) {
-            ForEach(TWTab.allCases) { t in
+            ForEach(TWTab.barCases) { t in
                 Button {
                     TWHaptic.tap(.light)
                     withAnimation(.snappy(duration: 0.26, extraBounce: 0.08)) {

@@ -8,10 +8,13 @@ enum TWTab: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// 底栏只放 5 个：动作库并进训练页，记忆改名洞悉，和参考片一致。
+    static var barCases: [TWTab] { [.today, .bio, .diet, .flow, .memory] }
+
     var title: String {
         switch self {
         case .today: return "今天"
-        case .memory: return "记忆"
+        case .memory: return "洞悉"
         case .flow:  return "训练"
         case .diet:  return "饮食"
         case .bio:   return "身体"
@@ -23,7 +26,7 @@ enum TWTab: String, CaseIterable, Identifiable {
     var emoji: String {
         switch self {
         case .today: return "🏠"
-        case .memory: return "🎙️"
+        case .memory: return "🔮"
         case .flow:  return "🏋️"
         case .diet:  return "🥗"
         case .bio:   return "❤️"
@@ -34,7 +37,7 @@ enum TWTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .today: return "house"
-        case .memory: return "waveform"
+        case .memory: return "eye"
         case .flow:  return "dumbbell"
         case .diet:  return "fork.knife"
         case .bio:   return "heart"

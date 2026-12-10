@@ -119,5 +119,5 @@ let extraMoves: [MoveItem] = [
 
 private let moveGroupOrder = ["胸", "背", "腿", "肩", "手臂", "核心"]
 let allMoves: [MoveItem] = moveGroupOrder.flatMap { group in
-    (baseMoves + extraMoves).filter { $0.group == group }
+    (baseMoves + extraMoves + extraMoves245).filter { $0.group == group }
 }
