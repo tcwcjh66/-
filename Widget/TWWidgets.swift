@@ -7,6 +7,7 @@ struct TWWidgetBundle: WidgetBundle {
     var body: some Widget {
         TWEntryWidget()
         TWTodayWidget()
+        TWDayLiveWidget()
         TWRestLiveWidget()
         TWWaterWidget()
         TWTrainWidget()

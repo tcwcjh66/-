@@ -29,6 +29,7 @@ struct SettingsSheet: View {
     @AppStorage("tw.home.hideWeek") private var hideWeek = false
     @AppStorage("tw.home.hideTrend") private var hideTrend = false
     @AppStorage("tw.home.hideTip") private var hideTip = false
+    @AppStorage("tw.dayLive.on") private var dayLiveOn = true
     @StateObject private var themeMgr = TWThemeManager.shared
     @State private var themeDraft = TWThemeManager.shared.current.id
 
@@ -70,6 +71,7 @@ struct SettingsSheet: View {
 
                     overviewCard
                     themeCard
+                    dayLiveCard
                     notifyCard
                     homeCard
                     healthCard
@@ -174,6 +176,72 @@ struct SettingsSheet: View {
         }
         .padding(16)
         .twGlass()
+    }
+
+    /// 锁屏息屏岛：参考片里最有辨识度的一处，做成可关的常驻实况卡。
+    private var dayLiveCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "rectangle.inset.filled.and.person.filled")
+                    .font(TWFont.body.weight(.semibold))
+                    .foregroundStyle(TWColor.violet)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("锁屏息屏岛")
+                        .font(.tw(15, .bold))
+                        .foregroundStyle(TWColor.ink)
+                    Text("1Hz · 暗夜紫琉璃")
+                        .font(TWFont.micro)
+                        .foregroundStyle(TWColor.ink3)
+                }
+                Spacer()
+                Toggle("", isOn: $dayLiveOn)
+                    .labelsHidden()
+                    .tint(TWColor.purple)
+            }
+
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(LinearGradient(colors: [Color(red: 0.05, green: 0.03, blue: 0.11),
+                                                      Color(red: 0.16, green: 0.08, blue: 0.26)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: 104, height: 92)
+                    VStack(spacing: 2) {
+                        Image("avatar")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 42)
+                        Text("37%")
+                            .font(.tw(23, .heavy, .rounded))
+                            .foregroundStyle(.white)
+                        Text("水 1250 ml")
+                            .font(.tw(8.5, .semibold))
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("锁屏 / 灵动岛常驻：今日完成度、饮水、训练组数。")
+                        .font(.tw(11.5))
+                        .foregroundStyle(TWColor.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("点卡上的 +300 ml 直接记水；关掉立即收卡。")
+                        .font(.tw(10.5))
+                        .foregroundStyle(TWColor.ink3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Text(dayLiveOn
+                 ? "已开启。锁屏看不到时，去系统设置 → Persist → 实时活动，确认允许。"
+                 : "已关闭，不会占用锁屏。")
+                .font(TWFont.micro)
+                .foregroundStyle(dayLiveOn ? TWColor.mint : TWColor.ink3)
+        }
+        .padding(16)
+        .twGlass()
+        .onChange(of: dayLiveOn) { _, on in
+            TWDayLive.setEnabled(on, store: store)
+        }
     }
 
     private var homeCard: some View {

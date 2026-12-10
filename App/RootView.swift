@@ -47,6 +47,7 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             // 系统挂起 Timer 后，回前台按真实时间一次补齐，避免休息条停在旧秒数
             restClock.scenePhase(active: phase == .active)
+            if phase == .active { TWDayLive.start(store: store) }
             if phase == .background, store.lockEnabled { locked = true }
         }
         .onChange(of: theme.current.id) { _, _ in
@@ -55,6 +56,7 @@ struct RootView: View {
         .onAppear {
             if store.lockEnabled { locked = true; askUnlock() }
             applyLaunchDestination()
+            TWDayLive.start(store: store)
         }
     }
 
@@ -470,8 +472,12 @@ struct RootView: View {
             return true
         }
         if host == "water" {
-            // 小组件「+1 杯」带 ?add=1；从深链进来默认加一杯
-            if dict["add"] != "0" { store.addWater(1) }
+            // 小组件「+1 杯」带 ?add=1；息屏岛带 ?ml=300，按毫升精确记
+            if let ml = Int(dict["ml"] ?? ""), ml != 0 {
+                store.addWaterML(ml)
+            } else if dict["add"] != "0" {
+                store.addWater(1)
+            }
             withAnimation(TWMotion.standard) { tab = .diet }
             return true
         }

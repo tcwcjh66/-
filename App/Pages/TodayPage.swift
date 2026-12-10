@@ -86,6 +86,9 @@ struct TodayPage: View {
                 waterQuick
                     .twGlass(radius: 18)
 
+                todayRecordCard
+                    .twGlass(radius: 20)
+
                 memoryQuick
                     .twGlass(radius: 18)
 
@@ -566,6 +569,132 @@ struct TodayPage: View {
             statCard(icon: "waveform.path.ecg", title: "HRV",
                      value: store.hrv > 0 ? "\(store.hrv)" : "—", tint: TWColor.mint)
         }
+    }
+
+    /// 参考片里的「今天的记录」：一屏把吃、喝、练、睡串起来，
+    /// 不用来回翻四个页签才知道今天到底做过什么。
+    private var todayRecordCard: some View {
+        let key = DateFormatter.twDay.string(from: Date())
+        let todaySets = store.sessionStart != nil
+            ? store.sessionSets
+            : (store.sessions.first(where: { $0.date == key })?.sets ?? 0)
+        let sleepMin = store.watchSleepMin + store.manualSleepMin
+        let latest = store.meals.last
+
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 6) {
+                Image(systemName: "text.book.closed.fill")
+                    .font(.tw(13, .semibold))
+                    .foregroundStyle(TWColor.purple)
+                Text("今天的记录")
+                    .font(.tw(15, .bold))
+                    .foregroundStyle(TWColor.ink)
+                Spacer()
+                Text(dayTitle)
+                    .font(.tw(10.5, .semibold))
+                    .foregroundStyle(TWColor.ink3)
+            }
+
+            HStack(spacing: 0) {
+                recordStat("\(store.meals.count)", "餐", TWColor.amber)
+                recordStat("\(store.waterML)", "ml 水", TWColor.blue)
+                recordStat("\(todaySets)", "组", TWColor.purple)
+                recordStat(sleepMin > 0 ? String(format: "%.1f", Double(sleepMin) / 60) : "—",
+                           "小时睡", TWColor.violet)
+            }
+
+            if let m = latest {
+                HStack(spacing: 8) {
+                    Image(systemName: "fork.knife")
+                        .font(.tw(11, .bold))
+                        .foregroundStyle(TWColor.amber)
+                        .frame(width: 24, height: 24)
+                        .background { Circle().fill(TWColor.amber.opacity(0.12)) }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(m.name)
+                            .font(.tw(12.5, .semibold))
+                            .foregroundStyle(TWColor.ink)
+                            .lineLimit(1)
+                        Text("\(Int(m.kcal)) kcal · 蛋白 \(String(format: "%.0f", m.protein))g")
+                            .font(.tw(9.5))
+                            .foregroundStyle(TWColor.ink3)
+                    }
+                    Spacer(minLength: 0)
+                }
+            } else {
+                Text("今天还没记吃的。拍一张，或从最近吃过的里点一份。")
+                    .font(.tw(11))
+                    .foregroundStyle(TWColor.ink3)
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    withAnimation(.snappy(duration: 0.18)) { store.addWater() }
+                } label: {
+                    Label("+1 杯水", systemImage: "drop.fill")
+                        .font(.tw(11, .bold))
+                        .foregroundStyle(TWColor.blue)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background { Capsule().fill(TWColor.blue.opacity(0.12)) }
+                }
+                .buttonStyle(.twQuiet)
+
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    NotificationCenter.default.post(name: .twShortcut, object: "tw.shortcut.photo")
+                } label: {
+                    Label("拍餐", systemImage: "camera.fill")
+                        .font(.tw(11, .bold))
+                        .foregroundStyle(TWColor.amber)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background { Capsule().fill(TWColor.amber.opacity(0.12)) }
+                }
+                .buttonStyle(.twQuiet)
+
+                Spacer(minLength: 0)
+
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    NotificationCenter.default.post(name: .twShortcut, object: "memory")
+                } label: {
+                    HStack(spacing: 3) {
+                        Text("看复盘")
+                        Image(systemName: "chevron.right")
+                            .font(.tw(8, .bold))
+                    }
+                    .font(.tw(11, .semibold))
+                    .foregroundStyle(TWColor.ink3)
+                }
+                .buttonStyle(.twQuiet)
+            }
+        }
+        .padding(14)
+    }
+
+    private var dayTitle: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "M月d日 EEEE"
+        return f.string(from: Date())
+    }
+
+    private func recordStat(_ value: String, _ label: String, _ tint: Color) -> some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.tw(16, .heavy, .rounded))
+                .foregroundStyle(tint)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(label)
+                .font(.tw(8.5, .semibold))
+                .foregroundStyle(TWColor.ink3)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var recentLogs: [DayLog] {

@@ -14,6 +14,7 @@ struct TianCaiWeiWatchApp: App {
 
 struct WatchHome: View {
     @StateObject private var link = WatchLink.shared
+    @Environment(\.scenePhase) private var scenePhase
     @State private var now = Date()
     @State private var steps = 0
     @State private var showMemory = false
@@ -127,7 +128,13 @@ struct WatchHome: View {
             }
         }
         .onReceive(tick) { now = $0 }
-        .onAppear { loadSteps() }
+        .onAppear {
+            loadSteps()
+            autoStartMemory()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { autoStartMemory() }
+        }
         .sheet(isPresented: $showMemory) {
             WatchMemoryView()
         }
@@ -284,6 +291,12 @@ struct WatchHome: View {
         }
     }
 
+    private func autoStartMemory() {
+        let auto = UserDefaults.standard.object(forKey: "tw.watch.autoRecord") as? Bool ?? true
+        guard auto else { return }
+        link.autoStartMemory()
+    }
+
     private func loadSteps() {
         guard CMPedometer.isStepCountingAvailable() else { return }
         let start = Calendar.current.startOfDay(for: Date())
@@ -304,6 +317,7 @@ struct WatchMemoryView: View {
     @ObservedObject private var link = WatchLink.shared
     @Environment(\.dismiss) private var dismiss
     @State private var pulse = false
+    @AppStorage("tw.watch.autoRecord") private var autoRecord = true
 
     private var style: WatchFaceStyle { link.faceStyle }
 
@@ -396,6 +410,14 @@ struct WatchMemoryView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 8)
+
+                Toggle("抬腕自动录", isOn: $autoRecord)
+                    .font(.system(size: 10, weight: .semibold))
+                    .tint(style.accent)
+                    .padding(.horizontal, 8)
+                    .onChange(of: autoRecord) { _, on in
+                        if on { link.autoStartMemory(prompt: true) }
+                    }
 
                 HStack(spacing: 8) {
                     Text(link.reachable ? "手机已连接" : "手机不在附近")

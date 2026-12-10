@@ -58,6 +58,16 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
         if memoryRecording { stopMemory() } else { startMemory() }
     }
 
+    /// 抬腕/打开 App 时自动续录：已经授权就直接开，没授权不偷偷弹窗。
+    /// 用户在「随身记忆」里手动打开开关时才允许弹一次权限。
+    func autoStartMemory(prompt: Bool = false) {
+        guard !memoryRecording else { return }
+        let permission = AVAudioSession.sharedInstance().recordPermission
+        if permission == .denied { return }
+        if permission == .undetermined && !prompt { return }
+        startMemory()
+    }
+
     func startMemory() {
         guard !memoryRecording else { return }
         AVAudioSession.sharedInstance().requestRecordPermission { [weak self] ok in
