@@ -191,6 +191,7 @@ targets:
       - path: App/Data/VideoFeedback.swift
       - path: App/ThemeCatalog.swift
       - path: App/ThemeTexture.swift
+      - path: Shared/WatchFace.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tiancaiwei.app.tests

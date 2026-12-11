@@ -89,6 +89,15 @@ jobs:
             -destination "platform=iOS Simulator,name=$DEVICE" \
             2>&1 | tee test.log | tail -50
 
+      - name: Fail on logic test errors
+        if: ${{ inputs.tests_only }}
+        run: |
+          if grep -qE "\*\* TEST FAILED \*\*|Testing failed:" test.log; then
+            echo "逻辑测试失败："
+            tail -100 test.log
+            exit 1
+          fi
+
       - name: Run UI test
         if: ${{ (github.event_name == 'push' || vars.RUN_TESTS == '1' || inputs.tests_only) && !inputs.logic_only }}
         continue-on-error: true
