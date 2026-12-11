@@ -32,6 +32,9 @@ struct RootView: View {
                 }
             }
         }
+        // 夜琉璃是「暗夜紫黑」主题，不能因为系统是浅色就退成浅紫。
+        // 只强制这一套；其余八套仍跟随系统深浅。
+        .preferredColorScheme(theme.current.id == "nightglass" ? .dark : nil)
         // 组件格子、长按图标、系统深链都从这里进来
         .onReceive(NotificationCenter.default.publisher(for: .twShortcut)) { note in
             go(to: (note.object as? String) ?? "")
