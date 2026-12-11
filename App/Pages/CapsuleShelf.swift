@@ -160,7 +160,7 @@ struct CapsuleShelfSheet: View {
     private var drawBar: some View {
         Button {
             guard !shaking else { return }
-            TWHaptic.tap(.medium)
+            TWHaptic.tap(.soft)
             withAnimation(.spring(response: 0.24, dampingFraction: 0.62)) { shaking = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.58) {
                 let pool = items.filter { $0.done }
