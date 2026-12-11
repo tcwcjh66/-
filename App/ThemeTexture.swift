@@ -14,7 +14,7 @@ enum TWTextureKind: Hashable {
 }
 
 extension TWTheme {
-    /// 八套主题共用岩团的同心彩弧；纹理函数保留给以后做实验，但当前不按主题分叉。
+    /// 九套主题共用岩团的同心彩弧；纹理函数保留给以后做实验，但当前不按主题分叉。
     var textureKind: TWTextureKind { .rings }
 }
 

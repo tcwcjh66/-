@@ -442,7 +442,7 @@ struct SettingsSheet: View {
                 .buttonStyle(.twQuiet)
             }
 
-            Text("八套主题共用同一套首页、页头、卡片和底部标签栏，只换品牌色与背景色；蛋白、碳水、心率这些语义色不变。")
+            Text("九套主题共用同一套首页、页头、卡片和底部标签栏，只换品牌色与背景色；蛋白、碳水、心率这些语义色不变。")
                 .font(.tw(10))
                 .foregroundStyle(TWColor.ink3)
         }

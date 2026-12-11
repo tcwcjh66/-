@@ -87,7 +87,7 @@ struct AuroraBG: View {
     var body: some View {
         let t = theme.current
         let bg = scheme == .dark ? t.darkBG : t.lightBG
-        // 八套主题共用同一层很干净的纸底：四角光晕只留一丝色相，不能抢首页的彩环。
+        // 九套主题共用同一层很干净的纸底：四角光晕只留一丝色相，不能抢首页的彩环。
         // 主题只改变色相，光晕强度、纹理和层次完全一致。
         ZStack {
             // 底色不再是一块均匀的奶油，让每个主题从左上到右下先有色相偏移

@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import Combine
 
-/// 八套界面主题：共用岩团同一套排版、卡片材质、纹理和动效，只换品牌色与背景色。
+/// 九套界面主题：共用岩团同一套排版、卡片材质、纹理和动效，只换品牌色与背景色。
 /// 营养/心率/完成这几类语义色保持固定，不然换个主题「蛋白」就从珊瑚变蓝，
 /// 数据读起来会乱。主题不再接管任何页面结构。
 struct TWTheme: Identifiable {
@@ -51,6 +51,15 @@ struct TWTheme: Identifiable {
             highlightLight: ui(0.761, 0.918, 0.361), highlightDark: ui(0.812, 0.953, 0.451),
             lightBG: [ui(0.996, 0.984, 0.961), ui(1.0, 0.992, 0.973), ui(0.976, 0.973, 1.0)],
             darkBG: [ui(0.039, 0.035, 0.067), ui(0.071, 0.047, 0.102), ui(0.031, 0.063, 0.086)]
+        ),
+        TWTheme(
+            id: "nightglass", name: "夜琉璃", tagline: "暗夜紫黑底，紫粉青三色玻璃",
+            brandLight: ui(0.455, 0.333, 0.965), brandDark: ui(0.635, 0.520, 1.0),
+            brand2Light: ui(0.925, 0.290, 0.749), brand2Dark: ui(1.0, 0.478, 0.831),
+            accentLight: ui(0.263, 0.855, 0.816), accentDark: ui(0.400, 0.949, 0.902),
+            highlightLight: ui(0.553, 0.761, 1.0), highlightDark: ui(0.647, 0.855, 1.0),
+            lightBG: [ui(0.953, 0.941, 1.0), ui(1.0, 0.933, 0.980), ui(0.906, 0.988, 0.980)],
+            darkBG: [ui(0.020, 0.016, 0.055), ui(0.055, 0.027, 0.094), ui(0.012, 0.055, 0.078)]
         ),
         TWTheme(
             id: "mist", name: "紫雾", tagline: "紫粉里透一点薄荷",

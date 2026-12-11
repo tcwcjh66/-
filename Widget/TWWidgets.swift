@@ -315,24 +315,61 @@ struct TWQuickProvider: TimelineProvider {
 struct TWWaterWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "TWWaterQuick", provider: TWQuickProvider()) { _ in
-            Link(destination: URL(string: "twfit://water?add=1")!) {
-                VStack(spacing: 3) {
-                    Image(systemName: "drop.fill")
-                        .font(.system(size: 20, weight: .bold))
-                    Text("+1 杯")
-                        .font(.system(size: 10, weight: .semibold))
+            TWWaterQuickView()
+                .containerBackground(for: .widget) {
+                    LinearGradient(colors: [Color(red: 0.24, green: 0.55, blue: 0.98),
+                                            Color(red: 0.20, green: 0.75, blue: 0.72)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
                 }
+        }
+        .configurationDisplayName("记水 +250 / +300")
+        .description("锁屏或桌面一点，直接补 250 或 300 ml。")
+        .supportedFamilies([.accessoryCircular, .accessoryRectangular, .systemSmall])
+    }
+}
+
+private struct TWWaterQuickView: View {
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        if family == .accessoryCircular {
+            Link(destination: URL(string: "twfit://water?ml=300")!) {
+                VStack(spacing: 1) {
+                    Image(systemName: "drop.fill")
+                        .font(.system(size: 14, weight: .bold))
+                    Text("+300")
+                        .font(.system(size: 10, weight: .heavy, design: .rounded))
+                }
+                .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .containerBackground(for: .widget) {
-                LinearGradient(colors: [Color(red: 0.24, green: 0.55, blue: 0.98),
-                                        Color(red: 0.20, green: 0.75, blue: 0.72)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
+        } else {
+            HStack(spacing: 7) {
+                waterLink(250)
+                waterLink(300)
+            }
+            .padding(8)
+        }
+    }
+
+    private func waterLink(_ ml: Int) -> some View {
+        Link(destination: URL(string: "twfit://water?ml=\(ml)")!) {
+            VStack(spacing: 3) {
+                Image(systemName: "drop.fill")
+                    .font(.system(size: 17, weight: .bold))
+                Text("+\(ml)")
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                Text("ml")
+                    .font(.system(size: 8, weight: .semibold))
+                    .opacity(0.7)
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(.white.opacity(0.16))
             }
         }
-        .configurationDisplayName("记一杯水")
-        .description("锁屏上一点，直接加一杯。")
-        .supportedFamilies([.accessoryCircular, .systemSmall])
     }
 }
 

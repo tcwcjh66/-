@@ -7,6 +7,8 @@ struct CapsuleShelfSheet: View {
     @Environment(\.dismiss) private var dismiss
     let todayDone: Int
     @State private var pop = false
+    @State private var shaking = false
+    @State private var drawn: CapsuleItem?
 
     private struct CapsuleItem: Identifiable {
         var id: String { name }
@@ -79,8 +81,13 @@ struct CapsuleShelfSheet: View {
                     }
 
                     hero
+                        .rotationEffect(.degrees(shaking ? 2.4 : 0))
+                        .offset(x: shaking ? 2 : 0)
+                        .animation(.easeInOut(duration: 0.10).repeatCount(4, autoreverses: true), value: shaking)
+                    drawBar
+                    if let drawn { drawnCard(drawn) }
                     grid
-                    Text("胶囊只认本机记录，不会因为换主题或重装前功尽弃；已经解锁的角色会一直留着。")
+                    Text("胶囊只认本机记录，换主题不会丢；卸载重装会清空，已解锁角色只留在本机。")
                         .font(.tw(11.5))
                         .foregroundStyle(TWColor.ink3)
                         .lineSpacing(2.4)
@@ -147,6 +154,74 @@ struct CapsuleShelfSheet: View {
         }
         .padding(15)
         .twGlass(radius: 24)
+    }
+
+    /// 不凭空造概率：只从已经解锁的角色里摇一颗，摇到的还是本机记录换来的。
+    private var drawBar: some View {
+        Button {
+            guard !shaking else { return }
+            TWHaptic.tap(.medium)
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.62)) { shaking = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.58) {
+                let pool = items.filter { $0.done }
+                let pick = pool.randomElement() ?? items[0]
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.74)) {
+                    drawn = pick
+                    shaking = false
+                }
+            }
+        } label: {
+            HStack(spacing: 9) {
+                Image(systemName: shaking ? "arrow.triangle.2.circlepath" : "sparkles")
+                    .font(.tw(14, .bold))
+                    .foregroundStyle(TWColor.purple)
+                    .rotationEffect(.degrees(shaking ? 180 : 0))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(shaking ? "胶囊在转…" : "摇一颗胶囊")
+                        .font(.tw(13, .bold))
+                        .foregroundStyle(TWColor.ink)
+                    Text(drawn == nil ? "从已解锁的角色里摇一颗，不抽假卡" : "再摇一次，看看今天是谁")
+                        .font(.tw(10))
+                        .foregroundStyle(TWColor.ink3)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "hand.tap.fill")
+                    .font(.tw(12, .semibold))
+                    .foregroundStyle(TWColor.ink3)
+            }
+            .padding(12)
+            .twGlass(radius: 18)
+        }
+        .buttonStyle(.twQuiet)
+    }
+
+    private func drawnCard(_ item: CapsuleItem) -> some View {
+        HStack(spacing: 11) {
+            Image(item.asset)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 48, height: 48)
+                .padding(5)
+                .background { Capsule().fill(item.tint.opacity(0.12)) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("摇到了 · \(item.name)")
+                    .font(.tw(13, .bold))
+                    .foregroundStyle(TWColor.ink)
+                Text(item.note)
+                    .font(.tw(10.5))
+                    .foregroundStyle(TWColor.ink3)
+            }
+            Spacer(minLength: 0)
+            Text("已收")
+                .font(.tw(9.5, .bold))
+                .foregroundStyle(TWColor.mint)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .background { Capsule().fill(TWColor.mint.opacity(0.12)) }
+        }
+        .padding(11)
+        .twGlass(radius: 16)
+        .transition(.scale(scale: 0.94).combined(with: .opacity))
     }
 
     private var grid: some View {
