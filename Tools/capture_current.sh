@@ -89,6 +89,19 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
   xcrun simctl terminate "$IPHONE" com.tiancaiwei.app 2>/dev/null || true
   sleep 1
 
+  if [ "${NIGHTGLASS_ONLY:-0}" = "1" ]; then
+    # 夜琉璃专用：深色主题只验这七页，别跟 21 张全量矩阵抢 20 分钟上限。
+    snap "$IPHONE" screenshots/08b-home-nightglass.png -twTheme nightglass -twDemoData
+    snap "$IPHONE" screenshots/08c-train-nightglass.png -twTheme nightglass -twTab train
+    snap "$IPHONE" screenshots/08d-diet-nightglass.png -twTheme nightglass -twTab meal
+    snap "$IPHONE" screenshots/08e-bio-nightglass.png -twTheme nightglass -twTab weight
+    snap "$IPHONE" screenshots/08f-memory-nightglass.png -twTheme nightglass -twTab memory
+    snap "$IPHONE" screenshots/08g-settings-nightglass.png -twTheme nightglass -twOpenSettings
+    snap "$IPHONE" screenshots/08h-library-nightglass.png -twTheme nightglass -twTab lib
+    ls -lh screenshots
+    exit 0
+  fi
+
   if [ "${AUDIT_ONLY:-0}" = "1" ]; then
     # 3D 姿态审计专用：只拍 69 个姿态族的代表图 + 四个重点动作详情。
     # 12 张/页，69 族共 6 页；每页 220px，渲染压力远低于整套 21 张主题矩阵。

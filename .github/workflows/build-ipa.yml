@@ -29,6 +29,10 @@ on:
         description: "只拍 3D 姿态审计页与重点动作详情（不跑 21 张主题矩阵）"
         type: boolean
         default: false
+      nightglass_only:
+        description: "只拍夜琉璃七页，检查深色主题二级页"
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -207,13 +211,16 @@ jobs:
 
       - name: Capture simulator screenshots
         # push 跑完整主题矩阵；手动构建只拍当前主要页面，避免 40 分钟全量截图。
-        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots) }}
+        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots || inputs.nightglass_only) }}
         continue-on-error: true
         env:
           DUO_ONLY: ${{ inputs.duo_only && '1' || '0' }}
           AUDIT_ONLY: ${{ inputs.pose_audit && '1' || '0' }}
+          NIGHTGLASS_ONLY: ${{ inputs.nightglass_only && '1' || '0' }}
         run: |
-          if [ "${{ inputs.screenshots }}" = "true" ]; then
+          if [ "${{ inputs.nightglass_only }}" = "true" ]; then
+            perl -e 'alarm 900; exec @ARGV' bash Tools/capture_current.sh
+          elif [ "${{ inputs.screenshots }}" = "true" ]; then
             perl -e 'alarm 1200; exec @ARGV' bash Tools/capture_current.sh
           else
             bash Tools/capture_screenshots.sh
