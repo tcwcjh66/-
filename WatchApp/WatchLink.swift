@@ -249,6 +249,23 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
         try? s.updateApplicationContext(["openMove": name, "at": Date().timeIntervalSince1970])
     }
 
+    /// 手表上直接补 250 / 300 ml；带事件 ID，手机两个通道都收到也只记一次。
+    func sendAddWater(_ ml: Int) {
+        guard ml > 0 else { return }
+        let id = UUID().uuidString
+        let p: [String: Any] = [
+            "addWaterML": ml,
+            "waterEvent": id,
+            "at": Date().timeIntervalSince1970
+        ]
+        let s = WCSession.default
+        guard s.activationState == .activated else { return }
+        if s.isReachable {
+            s.sendMessage(p, replyHandler: nil) { _ in }
+        }
+        try? s.updateApplicationContext(p)
+    }
+
     func sendSteps(_ steps: Int) {
         let s = WCSession.default
         guard s.activationState == .activated else { return }

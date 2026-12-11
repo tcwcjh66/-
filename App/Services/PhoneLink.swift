@@ -18,6 +18,8 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     var watchConnected: Bool { activated && paired && installed }
 
     weak var store: TWStore?
+    /// 手表补水的 message / applicationContext 双通道去重
+    private var lastWaterEvent: String?
 
     override init() {
         super.init()
@@ -127,6 +129,13 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
             }
             if let add = d["addSet"] as? Int, add > 0 {
                 self.addSetFromWatch()
+            }
+            if let ml = d["addWaterML"] as? Int, ml > 0 {
+                let event = d["waterEvent"] as? String ?? ""
+                if event.isEmpty || event != self.lastWaterEvent {
+                    self.lastWaterEvent = event
+                    self.store?.addWaterML(ml)
+                }
             }
             if let move = d["openMove"] as? String, !move.isEmpty {
                 NotificationCenter.default.post(name: .twDeepLink, object: "lib:move:\(move)")

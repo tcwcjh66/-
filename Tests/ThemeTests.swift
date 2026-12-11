@@ -13,6 +13,14 @@ final class ThemeTests: XCTestCase {
                        "新装默认落到岩团，才能直接看到 1:1 首页")
     }
 
+    func testWatchFacesIncludeNightglass() {
+        XCTAssertEqual(WatchFaceStyle.all.count, 9)
+        XCTAssertEqual(Set(WatchFaceStyle.all.map(\.id)).count, 9)
+        let night = WatchFaceStyle.style(id: "nightglass")
+        XCTAssertEqual(night.name, "夜琉璃")
+        XCTAssertEqual(night.symbol, "moon.stars.fill")
+    }
+
     func testEveryThemeHasFourAccents() {
         for t in TWTheme.all {
             XCTAssertFalse(t.brandLight.isEqual(t.accentLight), "\(t.id) 品牌色和强调色相同")

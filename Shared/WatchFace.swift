@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 手表端 8 套表盘主题。
+/// 手表端 9 套表盘主题。
 ///
 /// 注意：第三方 App 不能直接替换系统表盘，这里做的是「App 内表盘 + 复杂功能」：
 /// 抬腕打开 Persist 看到的表盘，以及同步到表盘 complication 的颜色/文案。
@@ -22,6 +22,12 @@ struct WatchFaceStyle: Identifiable {
               accent: Color(red: 0.62, green: 0.46, blue: 0.98),
               accent2: Color(red: 1.00, green: 0.55, blue: 0.72),
               symbol: "sparkles"),
+        .init(id: "nightglass", name: "夜琉璃", subtitle: "暗夜 · 紫青玻璃",
+              top: Color(red: 0.020, green: 0.016, blue: 0.055),
+              bottom: Color(red: 0.012, green: 0.055, blue: 0.078),
+              accent: Color(red: 0.635, green: 0.520, blue: 1.00),
+              accent2: Color(red: 0.400, green: 0.949, blue: 0.902),
+              symbol: "moon.stars.fill"),
         .init(id: "ocean", name: "海盐", subtitle: "冷色 · 专注",
               top: Color(red: 0.04, green: 0.10, blue: 0.17),
               bottom: Color(red: 0.03, green: 0.20, blue: 0.26),
@@ -76,7 +82,7 @@ struct WatchFaceStyle: Identifiable {
 }
 
 /// App 内的动态表盘背景。不是系统表盘替换，只是让抬腕看到的 Persist 表盘真的会动。
-/// 8 套主题各有自己的粒子/光带语言，30fps 渲染，静止时 TimelineView 会降频。
+/// 9 套主题各有自己的粒子/光带语言，30fps 渲染，静止时 TimelineView 会降频。
 struct WatchFaceLiveBackground: View {
     let style: WatchFaceStyle
     var speed: Double = 1
@@ -175,6 +181,22 @@ struct WatchFaceLiveBackground: View {
             scan.move(to: CGPoint(x: 0, y: scanY))
             scan.addLine(to: CGPoint(x: w, y: scanY))
             ctx.stroke(scan, with: .color(style.accent.opacity(0.18)), lineWidth: 1)
+        case "nightglass":
+            // 夜琉璃：三条倾斜的紫青玻璃带，慢速横向漂移。
+            for band in 0..<3 {
+                let y0 = h * (0.18 + CGFloat(band) * 0.22)
+                let shift = w * 0.08 * sn(t * 0.08 + Double(band))
+                var p = Path()
+                p.move(to: CGPoint(x: -w * 0.2 + shift, y: y0))
+                p.addCurve(
+                    to: CGPoint(x: w * 1.2 + shift, y: y0 + h * 0.16),
+                    control1: CGPoint(x: w * 0.32 + shift, y: y0 - h * 0.12),
+                    control2: CGPoint(x: w * 0.68 + shift, y: y0 + h * 0.28)
+                )
+                let color = band == 1 ? style.accent2 : style.accent
+                ctx.stroke(p, with: .color(color.opacity(0.16)),
+                           style: StrokeStyle(lineWidth: max(5, w * 0.045), lineCap: .round))
+            }
         case "aurora":
             for band in 0..<3 {
                 var p = Path()

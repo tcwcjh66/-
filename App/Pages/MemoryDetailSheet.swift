@@ -478,7 +478,7 @@ struct MemorySettingsSheet: View {
                     Text("表盘主题")
                         .font(.tw(13.5, .bold))
                         .foregroundStyle(TWColor.ink)
-                    Text("8 套 · 抬腕看到的是同一套颜色")
+                    Text("9 套 · 抬腕看到的是同一套颜色")
                         .font(.tw(10.5))
                         .foregroundStyle(TWColor.ink3)
                 }
@@ -508,7 +508,7 @@ struct MemorySettingsSheet: View {
     }
 }
 
-// MARK: - 8 套表盘
+// MARK: - 9 套表盘
 
 struct WatchFaceGallerySheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -544,7 +544,7 @@ struct WatchFaceGallerySheet: View {
                 Text("表盘主题")
                     .font(.tw(26, .heavy, .rounded))
                     .foregroundStyle(TWColor.ink)
-                Text("8 套 · 选一套同步到手表")
+                Text("9 套 · 选一套同步到手表")
                     .font(.tw(11))
                     .foregroundStyle(TWColor.ink3)
             }

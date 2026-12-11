@@ -80,9 +80,7 @@ struct WatchHome: View {
                 .padding(.horizontal, 6)
 
                 if link.waterTarget > 0 {
-                    Text("水 \(link.water)/\(link.waterTarget) 杯")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.55))
+                    waterCard
                 }
 
                 memoryCard
@@ -138,6 +136,49 @@ struct WatchHome: View {
         .sheet(isPresented: $showMemory) {
             WatchMemoryView()
         }
+    }
+
+    /// 抬腕直接补水：不用掏手机，和锁屏组件一样是 250 / 300 双档。
+    private var waterCard: some View {
+        VStack(spacing: 3) {
+            HStack(spacing: 4) {
+                Image(systemName: "drop.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Color(red: 0.35, green: 0.66, blue: 1.0))
+                Text("水 \(link.water)/\(link.waterTarget) 杯")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.62))
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 5) {
+                waterButton(250)
+                waterButton(300)
+            }
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 6)
+        .background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.white.opacity(0.075))
+        }
+        .padding(.horizontal, 6)
+    }
+
+    private func waterButton(_ ml: Int) -> some View {
+        Button {
+            WKInterfaceDevice.current().play(.click)
+            link.sendAddWater(ml)
+        } label: {
+            Text("+\(ml) ml")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+                .background {
+                    Capsule().fill(Color(red: 0.30, green: 0.52, blue: 1.0).opacity(0.42))
+                }
+        }
+        .buttonStyle(.plain)
     }
 
     /// 抬腕第一眼：今天录了多久、手表在不在录。
