@@ -119,6 +119,7 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
   snap "$IPHONE" screenshots/25-memory-review.png -twTheme rockdaily -twTab memory -twMemoryTab review
   snap "$IPHONE" screenshots/28-memory-faces.png -twTheme rockdaily -twTab memory -twOpenMemoryFaces
   # 3.89 主题矩阵：七套非默认主题各拍一张首页，验证版式完全一致、只换颜色。
+  snap "$IPHONE" screenshots/08b-home-nightglass.png -twTheme nightglass -twDemoData
   snap "$IPHONE" screenshots/08-home-mist.png -twTheme mist -twDemoData
   snap "$IPHONE" screenshots/09-home-ocean.png -twTheme ocean -twDemoData
   snap "$IPHONE" screenshots/10-home-sunset.png -twTheme sunset -twDemoData

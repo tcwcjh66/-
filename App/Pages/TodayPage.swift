@@ -45,7 +45,7 @@ struct TodayPage: View {
                 saveBanner(issue)
                     .padding(.bottom, 10)
             }
-            VStack(spacing: 12) {
+            VStack(spacing: 10) {
                 // 所有主题共用岩团的「中央粗环 + 角色 + 百分比」主卡；
                 // 主题只负责换色，不再各自排一套首页。
                 VStack(spacing: 0) {
@@ -60,16 +60,28 @@ struct TodayPage: View {
                 }
                 .twGlass(radius: 28)
 
-                // 备份提醒放在主卡之后：不挡住 1:1 的日期条和能量环，
-                // 但仍然在首屏第二屏可见，不会把「该备份了」藏掉。
-                if store.backupStale, Date().timeIntervalSince1970 >= backupSnooze {
-                    backupBanner
-                }
+                // 3.99 把核心数据提到首屏：先看今天做了什么，再看训练和工具。
+                todayRecordCard
+                    .twGlass(radius: 20)
 
-                if firstRun { firstRunCard }
+                // 身体数据紧跟在今日记录后面，不再被周进度和备份提醒挤到第二屏。
+                statsRow
 
                 todayTrainCard
                     .twGlass(radius: 20)
+
+                waterQuick
+                    .twGlass(radius: 18)
+
+                memoryQuick
+                    .twGlass(radius: 18)
+
+                if firstRun { firstRunCard }
+
+                // 备份提醒和低频卡片往后放：不挡首屏的环、记录和身体数据。
+                if store.backupStale, Date().timeIntervalSince1970 >= backupSnooze {
+                    backupBanner
+                }
 
                 if !hidePlateau, let p = store.plateau, !store.isDeloadWeek {
                     plateauCard(p)
@@ -80,17 +92,6 @@ struct TodayPage: View {
                     weekGridCard
                         .twGlass(radius: 20)
                 }
-
-                statsRow
-
-                waterQuick
-                    .twGlass(radius: 18)
-
-                todayRecordCard
-                    .twGlass(radius: 20)
-
-                memoryQuick
-                    .twGlass(radius: 18)
 
                 if !hideTrend {
                     trendCard

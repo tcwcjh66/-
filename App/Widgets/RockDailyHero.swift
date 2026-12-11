@@ -27,11 +27,11 @@ struct RockDailyHero: View {
                 // 之前 24pt 的灰色外圈在 0% 时会像一个空轮胎。
                 Circle()
                     .stroke(Color.black.opacity(0.045), lineWidth: 1)
-                    .frame(width: 238, height: 238)
+                    .frame(width: 208, height: 208)
 
                 ProgressRing(
                     value: (store.ringMove + store.ringExercise + store.ringStand + store.ringHrv) / 4,
-                    lineWidth: 14,
+                    lineWidth: 12,
                     colors: [
                         theme.current.brand,
                         theme.current.accent,
@@ -39,7 +39,7 @@ struct RockDailyHero: View {
                         TWColor.pink,
                         theme.current.brand
                     ],
-                    size: 226
+                    size: 198
                 )
 
                 VStack(spacing: 8) {
@@ -49,15 +49,15 @@ struct RockDailyHero: View {
                         asset: store.avatarAsset,
                         mood: store.mood,
                         hour: Calendar.current.component(.hour, from: Date()),
-                        boxWidth: 150,
-                        boxHeight: 152,
-                        artHeight: 150
+                        boxWidth: 120,
+                        boxHeight: 122,
+                        artHeight: 120
                     )
                     .id(store.avatarAsset)
-                    .frame(width: 150, height: 152)
+                    .frame(width: 120, height: 122)
 
                     Text("\(completion)%")
-                        .font(.system(size: 36, weight: .heavy, design: .rounded))
+                        .font(.system(size: 30, weight: .heavy, design: .rounded))
                         .foregroundStyle(TWColor.ink)
                         .monospacedDigit()
 
@@ -67,8 +67,8 @@ struct RockDailyHero: View {
                 }
                 .offset(y: -4)
             }
-            // 让 238pt 外环完整落在自己的高度里，而不是向下溢出到每日目标行
-            .frame(height: 238)
+            // 让 208pt 外环完整落在自己的高度里，而不是向下溢出到每日目标行
+            .frame(height: 208)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("今日完成 \(completion)%，每日目标 \(goalsMet)/4")
 
@@ -84,7 +84,7 @@ struct RockDailyHero: View {
                     .font(.tw(11, .medium))
                     .foregroundStyle(TWColor.ink3)
             }
-            .padding(.top, 12)
+            .padding(.top, 7)
 
             HStack(spacing: 0) {
                 metric(color: theme.current.brand, label: "活动",
@@ -98,8 +98,8 @@ struct RockDailyHero: View {
             }
             .padding(.horizontal, 2)
         }
-        .padding(.top, 14)
-        .padding(.bottom, 12)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
         .frame(maxWidth: .infinity)
     }
 
