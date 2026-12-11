@@ -11,6 +11,7 @@ struct TodayPage: View {
     @StateObject private var memory = TWMemoryStore.shared
     @ObservedObject private var phone = PhoneLink.shared
     @ObservedObject private var theme = TWThemeManager.shared
+    @Environment(\.colorScheme) private var scheme
     @State private var showMemoryRecorder = false
     @State private var showRingInfo = false
     @State private var homePickOffset = 0
@@ -401,10 +402,15 @@ struct TodayPage: View {
             .frame(height: 44)
             .background {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(Color(red: 1.0, green: 0.996, blue: 0.988).opacity(0.92))
+                    .fill(scheme == .dark
+                          ? Color.white.opacity(0.075)
+                          : Color(red: 1.0, green: 0.996, blue: 0.988).opacity(0.92))
                     .overlay {
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .strokeBorder(Color.black.opacity(0.045), lineWidth: 0.8)
+                            .strokeBorder(scheme == .dark
+                                          ? Color.white.opacity(0.12)
+                                          : Color.black.opacity(0.045),
+                                          lineWidth: 0.8)
                     }
             }
         }
@@ -433,7 +439,9 @@ struct TodayPage: View {
                         .foregroundStyle(TWColor.ink3)
                     Text("\(cal.component(.day, from: day))")
                         .font(.tw(14, .bold, .rounded))
-                        .foregroundStyle(isToday ? .white : TWColor.ink)
+                        .foregroundStyle(isToday
+                                         ? (scheme == .dark ? Color.black.opacity(0.86) : .white)
+                                         : TWColor.ink)
                         .monospacedDigit()
                         .frame(width: 34, height: 34)
                         .background {

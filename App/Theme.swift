@@ -42,7 +42,7 @@ enum TWColor {
     static let coral  = Color(red: 0.984, green: 0.443, blue: 0.522)
     static let mint   = Color(red: 0.204, green: 0.827, blue: 0.600)
     static let mintSoft = Color(red: 0.369, green: 0.918, blue: 0.831)
-    static let blue   = Color(red: 0.184, green: 0.420, blue: 1.0)
+    static let blue   = dyn((0.184, 0.420, 1.0), (0.376, 0.647, 1.0))
     static let amber  = Color(red: 0.984, green: 0.749, blue: 0.141)
 
     static let cardShadow = Color(UIColor { t in

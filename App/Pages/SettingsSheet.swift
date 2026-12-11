@@ -353,6 +353,7 @@ struct SettingsSheet: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 9),
                                 GridItem(.flexible(), spacing: 9)], spacing: 9) {
                 ForEach(TWTheme.all) { t in
+                    let darkCard = scheme == .dark || t.id == "nightglass"
                     Button {
                         withAnimation(.snappy(duration: 0.18)) { themeDraft = t.id }
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -382,7 +383,7 @@ struct SettingsSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background {
                             ZStack {
-                                LinearGradient(colors: (scheme == .dark ? t.darkBG : t.lightBG)
+                                LinearGradient(colors: (darkCard ? t.darkBG : t.lightBG)
                                                     .map { Color(uiColor: $0) },
                                                startPoint: .topLeading,
                                                endPoint: .bottomTrailing)
@@ -390,19 +391,21 @@ struct SettingsSheet: View {
                                 TWThemeTexture(theme: t, strength: 0.9, compact: true)
                                     .opacity(0.9)
                                 Circle()
-                                    .fill((scheme == .dark ? Color(uiColor: t.brandDark)
-                                                           : Color(uiColor: t.brandLight)).opacity(0.30))
+                                    .fill((darkCard ? Color(uiColor: t.brandDark)
+                                                    : Color(uiColor: t.brandLight)).opacity(0.30))
                                     .frame(width: 78, height: 78)
                                     .blur(radius: 24)
                                     .offset(x: -42, y: -34)
                                 Circle()
-                                    .fill((scheme == .dark ? Color(uiColor: t.accentDark)
-                                                           : Color(uiColor: t.accentLight)).opacity(0.24))
+                                    .fill((darkCard ? Color(uiColor: t.accentDark)
+                                                    : Color(uiColor: t.accentLight)).opacity(0.24))
                                     .frame(width: 70, height: 70)
                                     .blur(radius: 24)
                                     .offset(x: 44, y: 30)
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(TWColor.glass(themeDraft == t.id ? 0.16 : 0.38))
+                                    .fill(darkCard
+                                          ? Color.white.opacity(themeDraft == t.id ? 0.10 : 0.075)
+                                          : TWColor.glass(themeDraft == t.id ? 0.16 : 0.38))
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
@@ -412,6 +415,7 @@ struct SettingsSheet: View {
                         }
                     }
                     .buttonStyle(.twQuiet)
+                    .environment(\.colorScheme, darkCard ? .dark : scheme)
                     .accessibilityIdentifier("themeCard-\(t.id)")
                     .accessibilityLabel("\(t.name)，\(t.tagline)")
                     .accessibilityAddTraits(themeDraft == t.id ? .isSelected : [])
@@ -1322,11 +1326,13 @@ private struct TWThemeMiniPreview: View {
     let theme: TWTheme
     @Environment(\.colorScheme) private var scheme
 
-    private var bg: [UIColor] { scheme == .dark ? theme.darkBG : theme.lightBG }
+    /// 夜琉璃是暗色主题，就算系统是浅色，缩略图也必须给暗底。
+    private var looksDark: Bool { theme.id == "nightglass" || scheme == .dark }
+    private var bg: [UIColor] { looksDark ? theme.darkBG : theme.lightBG }
     private var weekNames: [String] { ["一", "二", "三", "四", "五", "六", "日"] }
-    private var cardFill: Color { scheme == .dark ? Color.white.opacity(0.09) : Color.white.opacity(0.94) }
-    private var trace: Color { scheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.06) }
-    private var selectedInk: Color { scheme == .dark ? Color.black.opacity(0.82) : .white }
+    private var cardFill: Color { looksDark ? Color.white.opacity(0.09) : Color.white.opacity(0.94) }
+    private var trace: Color { looksDark ? Color.white.opacity(0.11) : Color.black.opacity(0.06) }
+    private var selectedInk: Color { looksDark ? Color.black.opacity(0.82) : .white }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -1445,6 +1451,7 @@ private struct TWThemeMiniPreview: View {
                 .strokeBorder(Color.black.opacity(0.07), lineWidth: 0.8)
         }
         .shadow(color: Color.black.opacity(0.10), radius: 10, x: 0, y: 6)
+        .environment(\.colorScheme, looksDark ? .dark : .light)
     }
 
     private func miniMetric(_ label: String, _ color: Color) -> some View {
