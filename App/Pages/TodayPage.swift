@@ -36,16 +36,16 @@ struct TodayPage: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-                .padding(.bottom, 10)
-            rockAIPill
                 .padding(.bottom, 8)
+            rockAIPill
+                .padding(.bottom, 6)
             rockDateStrip
-                .padding(.bottom, 10)
+                .padding(.bottom, 8)
             if let issue = store.saveIssue {
                 saveBanner(issue)
                     .padding(.bottom, 10)
             }
-            VStack(spacing: 10) {
+            VStack(spacing: 9) {
                 // 所有主题共用岩团的「中央粗环 + 角色 + 百分比」主卡；
                 // 主题只负责换色，不再各自排一套首页。
                 VStack(spacing: 0) {
@@ -60,7 +60,7 @@ struct TodayPage: View {
                 }
                 .twGlass(radius: 28)
 
-                // 3.99 把核心数据提到首屏：先看今天做了什么，再看训练和工具。
+                // 3.100 把核心数据提到首屏：先看今天做了什么，再看训练和工具。
                 todayRecordCard
                     .twGlass(radius: 20)
 
@@ -582,7 +582,7 @@ struct TodayPage: View {
         let sleepMin = store.watchSleepMin + store.manualSleepMin
         let latest = store.meals.last
 
-        return VStack(alignment: .leading, spacing: 11) {
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "text.book.closed.fill")
                     .font(.tw(13, .semibold))
@@ -637,7 +637,7 @@ struct TodayPage: View {
                         .font(.tw(11, .bold))
                         .foregroundStyle(TWColor.blue)
                         .padding(.horizontal, 11)
-                        .padding(.vertical, 7)
+                        .padding(.vertical, 6)
                         .background { Capsule().fill(TWColor.blue.opacity(0.12)) }
                 }
                 .buttonStyle(.twQuiet)
@@ -650,7 +650,7 @@ struct TodayPage: View {
                         .font(.tw(11, .bold))
                         .foregroundStyle(TWColor.amber)
                         .padding(.horizontal, 11)
-                        .padding(.vertical, 7)
+                        .padding(.vertical, 6)
                         .background { Capsule().fill(TWColor.amber.opacity(0.12)) }
                 }
                 .buttonStyle(.twQuiet)
@@ -672,7 +672,7 @@ struct TodayPage: View {
                 .buttonStyle(.twQuiet)
             }
         }
-        .padding(14)
+        .padding(13)
     }
 
     private var dayTitle: String {

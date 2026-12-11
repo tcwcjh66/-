@@ -21,13 +21,13 @@ struct RockDailyHero: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 11) {
             ZStack {
                 // 只留一条很细的外轮廓，彩色环本身才是主角；
                 // 之前 24pt 的灰色外圈在 0% 时会像一个空轮胎。
                 Circle()
                     .stroke(Color.black.opacity(0.045), lineWidth: 1)
-                    .frame(width: 208, height: 208)
+                    .frame(width: 192, height: 192)
 
                 ProgressRing(
                     value: (store.ringMove + store.ringExercise + store.ringStand + store.ringHrv) / 4,
@@ -39,25 +39,25 @@ struct RockDailyHero: View {
                         TWColor.pink,
                         theme.current.brand
                     ],
-                    size: 198
+                    size: 182
                 )
 
-                VStack(spacing: 8) {
-                    // 角色约占环内径的 2/3，头部约 75pt；
-                    // 留 8pt 呼吸位，百分比完整落在角色下方，不被连帽衫压住。
+                VStack(spacing: 7) {
+                    // 角色约占环内径的 2/3，头部约 70pt；
+                    // 留 7pt 呼吸位，百分比完整落在角色下方，不被连帽衫压住。
                     LivingAvatar(
                         asset: store.avatarAsset,
                         mood: store.mood,
                         hour: Calendar.current.component(.hour, from: Date()),
-                        boxWidth: 120,
-                        boxHeight: 122,
-                        artHeight: 120
+                        boxWidth: 112,
+                        boxHeight: 114,
+                        artHeight: 112
                     )
                     .id(store.avatarAsset)
-                    .frame(width: 120, height: 122)
+                    .frame(width: 112, height: 114)
 
                     Text("\(completion)%")
-                        .font(.system(size: 30, weight: .heavy, design: .rounded))
+                        .font(.system(size: 29, weight: .heavy, design: .rounded))
                         .foregroundStyle(TWColor.ink)
                         .monospacedDigit()
 
@@ -67,8 +67,8 @@ struct RockDailyHero: View {
                 }
                 .offset(y: -4)
             }
-            // 让 208pt 外环完整落在自己的高度里，而不是向下溢出到每日目标行
-            .frame(height: 208)
+            // 让 192pt 外环完整落在自己的高度里，而不是向下溢出到每日目标行
+            .frame(height: 192)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("今日完成 \(completion)%，每日目标 \(goalsMet)/4")
 
@@ -84,7 +84,7 @@ struct RockDailyHero: View {
                     .font(.tw(11, .medium))
                     .foregroundStyle(TWColor.ink3)
             }
-            .padding(.top, 7)
+            .padding(.top, 6)
 
             HStack(spacing: 0) {
                 metric(color: theme.current.brand, label: "活动",
@@ -98,8 +98,8 @@ struct RockDailyHero: View {
             }
             .padding(.horizontal, 2)
         }
-        .padding(.top, 12)
-        .padding(.bottom, 10)
+        .padding(.top, 11)
+        .padding(.bottom, 9)
         .frame(maxWidth: .infinity)
     }
 
