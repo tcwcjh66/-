@@ -117,6 +117,18 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
     exit 0
   fi
 
+  if [ "${FOCUS106:-0}" = "1" ]; then
+    # 3.106 新页面验收：提醒中心浅色 / 夜琉璃、HEIC 动作库与详情、训练逐组卡、首页。
+    snap "$IPHONE" screenshots/09-reminder-center-mist.png -twTheme mist -twOpenSettings -twOpenReminderCenter -twReminderDemo
+    snap "$IPHONE" screenshots/09b-reminder-center-nightglass.png -twTheme nightglass -twOpenSettings -twOpenReminderCenter -twReminderDemo
+    snap "$IPHONE" screenshots/01-home-3106.png -twTheme mist -twDemoData
+    snap "$IPHONE" screenshots/02-library-heic.png -twTheme rockdaily -twTab lib
+    snap "$IPHONE" screenshots/03-move-detail-heic.png -twTheme rockdaily -twMoveCode mv_201
+    snap "$IPHONE" screenshots/04-flow-session-3106.png -twTheme rockdaily -twTab train -twAutoStart -twAutoSets
+    ls -lh screenshots
+    exit 0
+  fi
+
   if [ "${FOCUS105:-0}" = "1" ]; then
     # 3.105 新增页面验收 + 3.104 夜琉璃四屏补验。
     snap "$IPHONE" screenshots/01-home-mood-mist.png -twTheme mist -twDemoData

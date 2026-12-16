@@ -6,13 +6,14 @@ import AudioToolbox
 /// 全部用 UNCalendarNotificationTrigger 每天重复，不联网、不需要任何 entitlement。
 enum TWNotify {
     enum Kind: String, CaseIterable, Identifiable {
-        case water, train, weigh, sleep, weekly
+        case water, sit, train, weigh, sleep, weekly
 
         var id: String { rawValue }
 
         var label: String {
             switch self {
             case .water: return "喝水"
+            case .sit: return "久坐提醒"
             case .train: return "训练"
             case .weigh: return "称体重"
             case .sleep: return "睡前记录"
@@ -23,6 +24,7 @@ enum TWNotify {
         var icon: String {
             switch self {
             case .water: return "drop.fill"
+            case .sit: return "figure.walk"
             case .train: return "figure.strengthtraining.traditional"
             case .weigh: return "scalemass.fill"
             case .sleep: return "moon.zzz.fill"
@@ -32,17 +34,21 @@ enum TWNotify {
 
         var detail: String {
             switch self {
-            case .water: return "每天 10:00 · 14:00 · 16:30 · 20:00"
+            case .water:
+                return "每天 \(TWReminderPlan.hm(TWNotify.waterStart))–\(TWReminderPlan.hm(TWNotify.waterEnd)) · 每 \(TWNotify.waterEvery / 60) 小时"
+            case .sit:
+                return "每天 \(TWReminderPlan.hm(TWNotify.sitStart))–\(TWReminderPlan.hm(TWNotify.sitEnd)) · 每 \(TWNotify.sitEvery) 分钟"
             case .train: return "每天 19:00"
             case .weigh: return "每天 07:30"
-            case .sleep: return "每天 22:30"
-            case .weekly: return "每周一 09:00"
+            case .sleep: return "每天 \(TWReminderPlan.hm(TWNotify.sleepMinute))"
+            case .weekly: return "每\(TWReminderPlan.weekdays[TWNotify.weeklyWeekday]) \(TWReminderPlan.hm(TWNotify.weeklyMinute))"
             }
         }
 
         var body: String {
             switch self {
             case .water: return "端起杯子喝几口。今天的水还差多少？"
+            case .sit: return "起来走两分钟，肩颈和腰都松一下。"
             case .train: return "15 分钟也能补一组，练完记得点结束。"
             case .weigh: return "空腹上秤，记一笔体重，趋势才有意义。"
             case .sleep: return "记下今晚的睡眠，明天能看到恢复情况。"
@@ -51,10 +57,59 @@ enum TWNotify {
         }
     }
 
+    // MARK: - 提醒中心配置（全部存 UserDefaults，本地触发，不联网）
+
+    private static func int(_ key: String, _ def: Int) -> Int {
+        let v = UserDefaults.standard.object(forKey: key) as? NSNumber
+        return v?.intValue ?? def
+    }
+
+    private static func setInt(_ key: String, _ v: Int) {
+        UserDefaults.standard.set(min(1439, max(0, v)), forKey: key)
+    }
+
+    static var waterStart: Int { int("tw.remind.water.start", 8 * 60) }
+    static var waterEnd: Int { int("tw.remind.water.end", 22 * 60) }
+    static var waterEvery: Int { max(60, int("tw.remind.water.every", 120)) }
+    static var sitStart: Int { int("tw.remind.sit.start", 9 * 60) }
+    static var sitEnd: Int { int("tw.remind.sit.end", 18 * 60) }
+    static var sitEvery: Int { max(30, int("tw.remind.sit.every", 90)) }
+    static var sleepMinute: Int { int("tw.remind.sleep.min", 22 * 60 + 30) }
+    static var weeklyWeekday: Int { min(7, max(1, int("tw.remind.weekly.weekday", 2))) }
+    static var weeklyMinute: Int { int("tw.remind.weekly.min", 9 * 60) }
+
+    static func setWaterStart(_ v: Int) { setInt("tw.remind.water.start", v) }
+    static func setWaterEnd(_ v: Int) { setInt("tw.remind.water.end", v) }
+    static func setWaterEvery(_ v: Int) { UserDefaults.standard.set(max(60, v), forKey: "tw.remind.water.every") }
+    static func setSitStart(_ v: Int) { setInt("tw.remind.sit.start", v) }
+    static func setSitEnd(_ v: Int) { setInt("tw.remind.sit.end", v) }
+    static func setSitEvery(_ v: Int) { UserDefaults.standard.set(max(30, v), forKey: "tw.remind.sit.every") }
+    static func setSleepMinute(_ v: Int) { setInt("tw.remind.sleep.min", v) }
+    static func setWeeklyWeekday(_ v: Int) { UserDefaults.standard.set(min(7, max(1, v)), forKey: "tw.remind.weekly.weekday") }
+    static func setWeeklyMinute(_ v: Int) { setInt("tw.remind.weekly.min", v) }
+
+    /// 免费签名到期提醒：第 5 天 09:00。默认开。
+    static var isExpiryOn: Bool {
+        let v = UserDefaults.standard.object(forKey: "tw.remind.expiry.on") as? NSNumber
+        return v?.boolValue ?? true
+    }
+
+    static func setExpiryOn(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: "tw.remind.expiry.on")
+    }
+
+    static var waterSlots: [TWReminderPlan.Slot] {
+        TWReminderPlan.slots(start: waterStart, end: waterEnd, every: waterEvery)
+    }
+
+    static var sitSlots: [TWReminderPlan.Slot] {
+        TWReminderPlan.slots(start: sitStart, end: sitEnd, every: sitEvery)
+    }
+
     private static func key(_ k: Kind) -> String { "tw.notif." + k.rawValue }
 
-    /// 四条喝水提醒的请求 ID，供「已喝一杯」时清掉通知中心里那条
-    static var waterIDs: [String] { (0..<4).map { "tw.notif.req.water-\($0)" } }
+    /// 喝水提醒的请求 ID，供「已喝一杯」时清掉通知中心里那条
+    static var waterIDs: [String] { (0..<16).map { "tw.notif.req.water-\($0)" } }
 
     static func isOn(_ k: Kind) -> Bool {
         UserDefaults.standard.bool(forKey: key(k))
@@ -112,14 +167,24 @@ enum TWNotify {
         guard anyOn() else { return }
 
         if isOn(.water) {
-            for (i, hm) in [(10, 0), (14, 0), (16, 30), (20, 0)].enumerated() {
-                add(id: "water-\(i)", kind: .water, hour: hm.0, minute: hm.1)
+            for (i, slot) in waterSlots.enumerated() {
+                add(id: "water-\(i)", kind: .water, hour: slot.hour, minute: slot.minute)
+            }
+        }
+        if isOn(.sit) {
+            for (i, slot) in sitSlots.enumerated() {
+                add(id: "sit-\(i)", kind: .sit, hour: slot.hour, minute: slot.minute)
             }
         }
         if isOn(.train) { add(id: "train", kind: .train, hour: 19, minute: 0) }
         if isOn(.weigh) { add(id: "weigh", kind: .weigh, hour: 7, minute: 30) }
-        if isOn(.sleep) { add(id: "sleep", kind: .sleep, hour: 22, minute: 30) }
-        if isOn(.weekly) { add(id: "weekly", kind: .weekly, hour: 9, minute: 0, weekday: 2) }
+        if isOn(.sleep) {
+            add(id: "sleep", kind: .sleep, hour: sleepMinute / 60, minute: sleepMinute % 60)
+        }
+        if isOn(.weekly) {
+            add(id: "weekly", kind: .weekly, hour: weeklyMinute / 60,
+                minute: weeklyMinute % 60, weekday: weeklyWeekday)
+        }
     }
 
     // MARK: - 锁屏按钮
@@ -170,7 +235,7 @@ enum TWNotify {
 
     private static func allIDs() -> [String] {
         var ids: [String] = []
-        for i in 0..<4 { ids.append("tw.notif.req.water-\(i)") }
+        for i in 0..<16 { ids.append("tw.notif.req.water-\(i)"); ids.append("tw.notif.req.sit-\(i)") }
         ids += ["tw.notif.req.train", "tw.notif.req.weigh", "tw.notif.req.sleep", "tw.notif.req.weekly"]
         // 下面这些以前只 add 从不 remove，会一直挂在通知中心
         ids += [waterSnoozeID, restAgainID, restID, backupID, expiryID, overtimeID]
@@ -247,6 +312,7 @@ enum TWNotify {
     static func scheduleExpiry(installAt: Date) {
         let c = UNUserNotificationCenter.current()
         c.removePendingNotificationRequests(withIdentifiers: [expiryID])
+        guard isExpiryOn else { return }
         let cal = Calendar.current
         var day = cal.dateComponents([.year, .month, .day], from: installAt)
         day.hour = 0

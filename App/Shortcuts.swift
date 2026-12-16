@@ -9,6 +9,8 @@ extension Notification.Name {
     static let twSpotlight = Notification.Name("tw.spotlight")
     /// 统一深链：通知按钮、Spotlight、快捷指令都把参数投到这里
     static let twDeepLink = Notification.Name("tw.deeplink")
+    /// 手表上点「完成一组」回传成功后广播，训练页据此同步重量/次数并接上休息倒计时
+    static let twWatchSetDone = Notification.Name("tw.watch.set.done")
 }
 
 /// SwiftUI 生命周期拿不到 shortcut 和通知回调，挂一个轻量 delegate 专门接这两件事。

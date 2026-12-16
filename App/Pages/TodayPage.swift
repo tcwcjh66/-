@@ -1303,6 +1303,9 @@ struct MoodChip: View {
             }
         }
         .buttonStyle(.twQuiet)
+        .accessibilityLabel("\(option.name)情绪")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("moodChip-\(option.id)")
     }
 }
 

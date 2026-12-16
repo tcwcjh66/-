@@ -290,7 +290,7 @@ struct TWEntryWidget: Widget {
                 }
         }
         .configurationDisplayName("Persist")
-        .description("四个入口：记水、拍餐、开练、记体重。")
+        .description("快捷入口：+250 / +300 ml 记水，拍餐、开练、记体重。")
         .supportedFamilies([.systemSmall, .systemMedium,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
@@ -340,18 +340,47 @@ struct TWEntryView: View {
 
             Spacer(minLength: 0)
 
-            Text("点开")
-                .font(.system(size: 20, weight: .heavy, design: .rounded))
+            Text("点一下补水")
+                .font(.system(size: 15, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
 
-            Text("记今天的水 · 饭 · 训练")
-                .font(.system(size: 9))
+            HStack(spacing: 6) {
+                quickWater(250)
+                quickWater(300)
+            }
+
+            Text("+250 / +300 ml · 也可点开记今天")
+                .font(.system(size: 8.5))
                 .foregroundStyle(.white.opacity(0.6))
                 .lineLimit(2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding(4)
         .widgetURL(URL(string: "twfit://today"))
+    }
+
+    /// 免费签名（无 App Group）入口模式也用得上的快捷补水：深链直接按毫升记。
+    private func quickWater(_ ml: Int) -> some View {
+        Link(destination: URL(string: "twfit://water?ml=\(ml)")!) {
+            HStack(spacing: 3) {
+                Image(systemName: "drop.fill")
+                    .font(.system(size: 9, weight: .bold))
+                Text("+\(ml)")
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                Text("ml")
+                    .font(.system(size: 7.5, weight: .bold))
+                    .opacity(0.8)
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 28)
+            .background {
+                Capsule().fill(LinearGradient(colors: [Color(red: 0.25, green: 0.55, blue: 1.0),
+                                                       Color(red: 0.30, green: 0.85, blue: 0.75)],
+                                              startPoint: .leading, endPoint: .trailing))
+            }
+        }
+        .accessibilityLabel("饮水加 \(ml) 毫升")
     }
 
     private var mediumView: some View {
@@ -369,14 +398,39 @@ struct TWEntryView: View {
             .foregroundStyle(.white)
 
             HStack(spacing: 7) {
-                tile("记水", "drop.fill", "twfit://water")
+                waterTile(250)
+                waterTile(300)
+            }
+
+            HStack(spacing: 7) {
                 tile("拍餐", "camera.fill", "twfit://meal")
-                tile("开练", "figure.strengthtraining.traditional", "twfit://train")
+                tile("开练", "figure.strengthtraining.traditional", "twfit://train?start=1")
                 tile("体重", "scalemass.fill", "twfit://weight")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding(4)
+    }
+
+    private func waterTile(_ ml: Int) -> some View {
+        Link(destination: URL(string: "twfit://water?ml=\(ml)")!) {
+            HStack(spacing: 4) {
+                Image(systemName: "drop.fill")
+                    .font(.system(size: 12, weight: .bold))
+                Text("+\(ml) ml")
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 34)
+            .background {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(LinearGradient(colors: [Color(red: 0.24, green: 0.52, blue: 0.98),
+                                                  Color(red: 0.22, green: 0.78, blue: 0.74)],
+                                         startPoint: .leading, endPoint: .trailing))
+            }
+        }
+        .accessibilityLabel("饮水加 \(ml) 毫升")
     }
 
     private func tile(_ title: String, _ icon: String, _ link: String) -> some View {

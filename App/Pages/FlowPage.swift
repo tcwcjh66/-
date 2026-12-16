@@ -41,6 +41,8 @@ struct FlowPage: View {
     @State private var swapTarget: PlanItem?
     /// 这次训练打算先跳过的动作，key 是「训练日｜计划动作名」，只影响本次
     @State private var skipped: Set<String> = []
+    /// 手表回传的组带了调过的重量/次数：换动作时不要被「上次记录」覆盖
+    @State private var keepWatchValues = false
 
     /// 这组自己的秒表：组间休息管“歇多久”，它管“这一组做了多久”
     @State private var setRun = false
@@ -152,6 +154,7 @@ struct FlowPage: View {
                 }
                 TWRestClock.shared.stop()
                 if !restNext.isEmpty { activeMove = restNext }
+                pushLiveSync()
                 TWHaptic.tap(.rigid)
             } else if cmd == "train:log" {
                 // 长按图标「记一组」：没开练就先开，再按上次的重量次数补一组
@@ -192,6 +195,25 @@ struct FlowPage: View {
                     store.addSet(weight: 20, reps: 8, move: activeMove, rir: 1)
                 }
             }
+            // 训练中从别的页回来 / 冷启动回来：把逐组卡的当前动作和重量从 PhoneLink 接回来
+            if store.sessionStart != nil && activeMove.isEmpty {
+                let live = PhoneLink.shared.liveMove
+                activeMove = live.isEmpty ? (store.sessionMoves.first ?? "") : live
+                if PhoneLink.shared.liveKg > 0 {
+                    setWeight = PhoneLink.shared.liveKg
+                    setReps = PhoneLink.shared.liveReps
+                    rir = PhoneLink.shared.liveRir
+                }
+                // 手表刚点过「完成一组」回来：把剩下的休息秒数接回页面
+                if let end = PhoneLink.shared.liveRestEnd, end > Date() {
+                    let left = max(1, Int(end.timeIntervalSinceNow))
+                    total = 60
+                    remain = left
+                    running = true
+                    restFrom = activeMove
+                    restNext = PhoneLink.shared.liveNext
+                }
+            }
             // Siri「换个动作」先记名字，页面出现时再接走
             let pick = store.pendingMovePick
             guard !pick.isEmpty else { return }
@@ -199,6 +221,11 @@ struct FlowPage: View {
             store.pendingMovePick = ""
         }
         .onChange(of: activeMove) { _, name in
+            defer { pushLiveSync() }
+            if keepWatchValues {
+                keepWatchValues = false
+                return
+            }
             // 0 打字训练台：换动作自动带入上次重量/次数，不用键盘
             guard !name.isEmpty else { return }
             guard let last = store.lastRecord(move: name), last.weight > 0 else { return }
@@ -206,6 +233,12 @@ struct FlowPage: View {
             setReps = last.reps
             if let r = last.rir { rir = r }
             weightNote = "上次 \(fmtKg(last.weight))kg × \(last.reps) · 已自动带入"
+        }
+        .onChange(of: setWeight) { _, _ in pushLiveSync() }
+        .onChange(of: setReps) { _, _ in pushLiveSync() }
+        .onChange(of: rir) { _, _ in pushLiveSync() }
+        .onReceive(NotificationCenter.default.publisher(for: .twWatchSetDone)) { _ in
+            watchSetApplied()
         }
         .onReceive(NotificationCenter.default.publisher(for: .twRestSync)) { note in
             // 后台回来：全局时钟按真实时间扣完，训练页接回同一条时间线
@@ -236,6 +269,7 @@ struct FlowPage: View {
                 TWRestLive.endAll()
                 TWNotify.playRestAlert()
                 TWVoice.announceNext(restNext)
+                pushLiveSync()
             }
         }
         .onAppear {
@@ -750,6 +784,8 @@ struct FlowPage: View {
                         // 训练结束就别把锁屏卡和休息通知留在那儿了
                         TWNotify.cancelRest()
                         TWRestLive.endAll()
+                        PhoneLink.shared.syncLive(move: "", kg: setWeight, reps: setReps, rir: rir,
+                                                  restEnd: nil, next: "", done: 0, total: 0)
                     } label: {
                         Text("结束")
                             .font(TWFont.body.weight(.bold))
@@ -906,6 +942,45 @@ struct FlowPage: View {
         doneMoves.removeAll()
         activeMove = moves.first ?? ""
         TWRestLive.begin(plan: plan.name)
+        pushLiveSync()
+    }
+
+    /// 把逐组卡的当前状态推给手表（动作 / 重量 / 次数 / 余力 / 休息截止时间）。
+    private func pushLiveSync() {
+        let end: Date? = (running && remain > 0 && store.sessionStart != nil)
+            ? Date().addingTimeInterval(TimeInterval(remain)) : nil
+        PhoneLink.shared.syncLive(move: activeMove, kg: setWeight, reps: setReps, rir: rir,
+                                  restEnd: end, next: restNext,
+                                  done: planDoneSets, total: planTotalSets)
+    }
+
+    /// 手表上点了「完成一组」：手机已经把这一组记进当前训练，这里把页面状态接上并开始 60 秒休息。
+    private func watchSetApplied() {
+        guard store.sessionStart != nil else { return }
+        let move = PhoneLink.shared.liveMove
+        if !move.isEmpty && activeMove != move {
+            keepWatchValues = true
+            activeMove = move
+        }
+        setWeight = PhoneLink.shared.liveKg
+        setReps = PhoneLink.shared.liveReps
+        rir = PhoneLink.shared.liveRir
+        let sec = 60
+        withAnimation(.snappy(duration: 0.25)) {
+            total = sec
+            remain = sec
+            running = true
+            restFrom = move
+            restNext = PhoneLink.shared.liveNext
+        }
+        TWRestClock.shared.show(remain: sec, total: sec, move: move, next: restNext)
+        TWNotify.scheduleRest(after: sec, move: move)
+        TWRestLive.setProgress(store.sessionSets + 1, done: planDoneSets, total: planTotalSets,
+                               move: move, kg: setWeight)
+        TWRestLive.start(seconds: sec, move: move, next: restNext, setNo: store.sessionSets + 1,
+                         done: planDoneSets, total: planTotalSets,
+                         nextKg: progressKg(for: restNext))
+        pushLiveSync()
     }
 
     private var restChipText: String {
@@ -960,6 +1035,7 @@ struct FlowPage: View {
                              nextKg: progressKg(for: next))
             TWVoice.resetCountdown()
             TWVoice.announceRest(sec, move: name)
+            pushLiveSync()
         }
     }
 

@@ -34,6 +34,47 @@ enum TWBackup {
         }
     }
 
+    /// App 内自动备份列表（不含导入前的回滚快照），新的在前。
+    static func autoFiles() -> [URL] {
+        guard let fs = try? FileManager.default.contentsOfDirectory(
+            at: dir(),
+            includingPropertiesForKeys: [.contentModificationDateKey]
+        ) else { return [] }
+        return fs.filter { $0.lastPathComponent.hasPrefix("tw-") && !$0.lastPathComponent.contains("before-import") }
+            .sorted { a, b in
+                let da = (try? a.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                let db = (try? b.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                return da > db
+            }
+    }
+
+    static func latestAuto() -> URL? { autoFiles().first }
+
+    static var lastAutoAt: Date? {
+        guard let f = latestAuto() else { return nil }
+        return (try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+    }
+
+    /// 手动「立即备份」：同步写完给界面一个明确成败，同时把当天自动备份标记为已完成。
+    @discardableResult
+    static func backupNow(build: () -> String) -> Bool {
+        let today = DateFormatter.twDay.string(from: Date())
+        let text = build()
+        do {
+            let d = dir()
+            try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+            let f = d.appendingPathComponent("tw-\(today).json")
+            try text.data(using: .utf8)?.write(to: f, options: .atomic)
+            prune()
+            UserDefaults.standard.set(today, forKey: dayKey)
+            TWLog.add("backup", "手动备份 → tw-\(today).json")
+            return true
+        } catch {
+            TWLog.add("backup", "手动备份失败：\(error.localizedDescription)")
+            return false
+        }
+    }
+
     /// 导入前的一次性快照：名字带 before-import，与日常自动备份区分开。
     /// 恢复错了还能拿它回滚。
     static func writeNow(build: String) {

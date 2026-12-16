@@ -79,6 +79,10 @@ struct WatchHome: View {
                 }
                 .padding(.horizontal, 6)
 
+                if link.active {
+                    phoneTrainingCard
+                }
+
                 if link.waterTarget > 0 {
                     waterCard
                 }
@@ -136,6 +140,126 @@ struct WatchHome: View {
         .sheet(isPresented: $showMemory) {
             WatchMemoryView()
         }
+    }
+
+    /// 手机训练中逐组卡：腕上看当前动作、重量×次数，直接微调片重、完成一组、跟着休息倒计时。
+    private var phoneTrainingCard: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 4) {
+                Image(systemName: "dumbbell.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Color(red: 1.0, green: 0.55, blue: 0.35))
+                Text("逐组卡")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.8))
+                Spacer(minLength: 0)
+                Text(link.planTotal > 0 ? "\(link.sets) 组 · 计划 \(min(link.planDone, link.planTotal))/\(link.planTotal)" : "\(link.sets) 组")
+                    .font(.system(size: 8.5, weight: .heavy))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+
+            Text(link.curMove.isEmpty ? "等手机选动作" : link.curMove)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+
+            HStack(spacing: 4) {
+                stepButton("−2.5", label: "减 2.5 公斤") { link.adjustKg(-2.5) }
+                VStack(spacing: 0) {
+                    Text(fmtKg(link.draftKg))
+                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                        .monospacedDigit()
+                    Text("kg × \(link.draftReps) 次 · 余力 \(link.draftRir)")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.58))
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
+                stepButton("+2.5", label: "加 2.5 公斤") { link.adjustKg(2.5) }
+            }
+
+            HStack(spacing: 4) {
+                stepButton("−1 次", label: "减一次") { link.adjustReps(-1) }
+                stepButton("+1 次", label: "加一次") { link.adjustReps(1) }
+            }
+
+            if let end = link.restEnd, end > Date() {
+                HStack(spacing: 5) {
+                    Image(systemName: "timer")
+                        .font(.system(size: 10, weight: .bold))
+                    Text("休息")
+                        .font(.system(size: 10, weight: .bold))
+                    Spacer(minLength: 0)
+                    Text(timerInterval: Date.now...end, countsDown: true)
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .frame(width: 46, alignment: .trailing)
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .background { RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08)) }
+            } else {
+                Button {
+                    link.sendWatchSet()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 9, weight: .heavy))
+                        Text("完成一组")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 5)
+                }
+                .buttonStyle(.plain)
+                .background {
+                    RoundedRectangle(cornerRadius: 9)
+                        .fill(LinearGradient(colors: [Color(red: 1.0, green: 0.42, blue: 0.36),
+                                                      Color(red: 0.95, green: 0.35, blue: 0.65)],
+                                             startPoint: .leading, endPoint: .trailing))
+                }
+                .accessibilityLabel("完成一组 \(fmtKg(link.draftKg)) 公斤 \(link.draftReps) 次")
+            }
+
+            if !link.nextMove.isEmpty {
+                Text("下一个：\(link.nextMove)")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 6)
+        .background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.white.opacity(0.085))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.6)
+                }
+        }
+        .padding(.horizontal, 6)
+    }
+
+    private func stepButton(_ title: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 38, height: 26)
+                .background { RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(0.14)) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func fmtKg(_ v: Double) -> String {
+        String(format: v == v.rounded() ? "%.0f" : "%.1f", v)
     }
 
     /// 抬腕直接补水：不用掏手机，和锁屏组件一样是 250 / 300 双档。

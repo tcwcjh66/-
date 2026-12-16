@@ -21,6 +21,18 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published var activated = false
     @Published var reachable = false
 
+    // 手机训练中逐组卡：当前动作、可调的重量/次数、休息截止时间
+    @Published var curMove = ""
+    @Published var draftKg: Double = 20
+    @Published var draftReps: Int = 8
+    @Published var draftRir: Int = 2
+    @Published var restEnd: Date?
+    @Published var nextMove = ""
+    @Published var planDone = 0
+    @Published var planTotal = 0
+    /// 刚在手表上调过重量/次数，短时间内别被手机推送的旧值覆盖
+    private var draftEditedAt: Date = .distantPast
+
     // 随身记忆：手表本地录音，停止后通过 transferFile 回手机
     @Published var memoryRecording = false
     @Published var memoryElapsed: TimeInterval = 0
@@ -228,6 +240,45 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
         #endif
     }
 
+    // MARK: - 手机训练逐组卡
+
+    func adjustKg(_ delta: Double) {
+        draftEditedAt = Date()
+        draftKg = max(0, min(500, ((draftKg + delta) * 2).rounded() / 2))
+        WKInterfaceDevice.current().play(.click)
+    }
+
+    func adjustReps(_ delta: Int) {
+        draftEditedAt = Date()
+        draftReps = max(1, min(50, draftReps + delta))
+        WKInterfaceDevice.current().play(.click)
+    }
+
+    /// 完成一组：把腕上调好的重量×次数带回手机记进当前训练，手表本地先走 60 秒休息。
+    func sendWatchSet() {
+        guard !curMove.isEmpty else { return }
+        let event = UUID().uuidString
+        let payload: [String: Any] = [
+            "watchSet": [
+                "event": event,
+                "move": curMove,
+                "weight": draftKg,
+                "reps": draftReps,
+                "rir": draftRir
+            ],
+            "at": Date().timeIntervalSince1970
+        ]
+        let s = WCSession.default
+        if s.activationState == .activated {
+            if s.isReachable { s.sendMessage(payload, replyHandler: nil) { _ in } }
+            try? s.updateApplicationContext(payload)
+        }
+        draftEditedAt = .distantPast
+        sets += 1
+        restEnd = Date().addingTimeInterval(60)
+        WKInterfaceDevice.current().play(.success)
+    }
+
     /// 训练中抬手点一下，手机补记一组
     func sendAddSet() {
         let s = WCSession.default
@@ -327,6 +378,21 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
             if let active = d["active"] as? Int, active == 0, self.localActive == false {
                 self.localSets = 0
             }
+            if let v = d["liveMove"] as? String { self.curMove = v }
+            let editedRecently = Date().timeIntervalSince(self.draftEditedAt) < 8
+            if !editedRecently {
+                if let v = (d["liveKg"] as? NSNumber)?.doubleValue, v > 0 { self.draftKg = v }
+                if let v = (d["liveReps"] as? NSNumber)?.intValue, v > 0 { self.draftReps = v }
+                if let v = (d["liveRir"] as? NSNumber)?.intValue { self.draftRir = v }
+            }
+            if let t = (d["liveRestEnd"] as? NSNumber)?.doubleValue {
+                let end = t > 0 ? Date(timeIntervalSince1970: t) : nil
+                if let end { if end > Date() { self.restEnd = end } else if self.restEnd != nil, (self.restEnd ?? .distantPast) <= Date() { self.restEnd = nil } }
+                else { self.restEnd = nil }
+            }
+            if let v = d["liveNext"] as? String { self.nextMove = v }
+            if let v = d["planDone"] as? Int { self.planDone = v }
+            if let v = d["planTotal"] as? Int { self.planTotal = v }
             if let f = d["face"] as? String, !f.isEmpty {
                 self.faceID = f
                 UserDefaults.standard.set(f, forKey: "tw.watch.face")

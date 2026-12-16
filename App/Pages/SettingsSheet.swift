@@ -24,6 +24,10 @@ struct SettingsSheet: View {
     @State private var altIcon: String? = nil
     @State private var iconMsg: String = ""
     @State private var showChangelog = false
+    @State private var showReminderCenter = false
+    @State private var showRestoreAuto = false
+    @State private var lastAutoAt: Date?
+    @State private var backupFlash: String = ""
     @State private var lockOK = TWLock.canUse
     @AppStorage("tw.home.hidePlateau") private var hidePlateau = false
     @AppStorage("tw.home.hideWeek") private var hideWeek = false
@@ -117,9 +121,26 @@ struct SettingsSheet: View {
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
         }
+        .sheet(isPresented: $showReminderCenter) {
+            ReminderCenterSheet()
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
+        }
         .onAppear {
             exportURL = store.exportJSONFile()
+            lastAutoAt = TWBackup.lastAutoAt
+            if ProcessInfo.processInfo.arguments.contains("-twOpenReminderCenter") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                    showReminderCenter = true
+                }
+            }
             Task { notifyDenied = await TWNotify.denied() }
+        }
+        .alert("用最近一份自动备份覆盖当前数据？", isPresented: $showRestoreAuto) {
+            Button("恢复", role: .destructive) { restoreLatestAuto() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("恢复前会自动留存当前数据的回滚快照。")
         }
         .confirmationDialog("确定清空全部数据？", isPresented: $showReset, titleVisibility: .visible) {
             Button("清空", role: .destructive) { store.resetAll() }
@@ -473,6 +494,20 @@ struct SettingsSheet: View {
                     }
                     .buttonStyle(.twQuiet)
                 }
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    showReminderCenter = true
+                } label: {
+                    HStack(spacing: 3) {
+                        Text("提醒中心")
+                            .font(.tw(11.5, .bold))
+                        Image(systemName: "chevron.right")
+                            .font(.tw(8.5, .bold))
+                    }
+                    .foregroundStyle(TWColor.purple)
+                }
+                .buttonStyle(.twQuiet)
+                .accessibilityIdentifier("reminderCenterEntry")
             }
 
             ForEach(TWNotify.Kind.allCases) { k in
@@ -863,6 +898,34 @@ struct SettingsSheet: View {
         .twGlass()
     }
 
+    private var autoBackupLine: String {
+        guard let d = lastAutoAt else { return "还没有自动备份 · 每天会存一份在 App 内" }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "M月d日 HH:mm"
+        return "最近自动备份 \(f.string(from: d)) · 保留最近 5 份"
+    }
+
+    private func restoreLatestAuto() {
+        guard let url = TWBackup.latestAuto(), let data = try? Data(contentsOf: url) else {
+            importMsg = "没找到可恢复的自动备份"
+            importAlert = true
+            return
+        }
+        do {
+            let n = try store.importJSON(data)
+            exportURL = store.exportJSONFile()
+            csvURL = nil
+            importMsg = "已从自动备份恢复，共找回 \(n) 条记录"
+            backupFlash = "已从自动备份恢复"
+            lastAutoAt = TWBackup.lastAutoAt
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        } catch {
+            importMsg = "自动备份恢复失败：\(error.localizedDescription)"
+        }
+        importAlert = true
+    }
+
     /// 距离上次导出多久，超过 14 天变琥珀色
     private var backupLine: String {
         guard let days = store.backupDays else { return "还没导出过 · 重装会丢，先存一份" }
@@ -1025,6 +1088,77 @@ struct SettingsSheet: View {
                 .font(TWFont.micro)
                 .foregroundStyle(store.backupStale ? TWColor.amber : TWColor.ink3)
                 .padding(.leading, 45)
+
+            Rectangle().fill(TWColor.ink3.opacity(0.12)).frame(height: 0.7)
+
+            HStack(spacing: 11) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.tw(15, .semibold))
+                    .foregroundStyle(TWColor.purple)
+                    .frame(width: 34, height: 34)
+                    .background {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(TWColor.purple.opacity(0.12))
+                    }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("自动备份")
+                        .font(.tw(14.5, .semibold))
+                        .foregroundStyle(TWColor.ink)
+                    Text(backupFlash.isEmpty ? autoBackupLine : backupFlash)
+                        .font(.tw(11.5))
+                        .foregroundStyle(backupFlash.hasPrefix("备份失败") ? TWColor.coral : TWColor.ink3)
+                        .accessibilityIdentifier("autoBackupLine")
+                }
+                Spacer(minLength: 0)
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    let ok = TWBackup.backupNow { store.exportJSON() }
+                    lastAutoAt = TWBackup.lastAutoAt
+                    backupFlash = ok ? "已备份到本机 · 每天自动保留最近 5 份" : "备份失败，稍后再试"
+                    UINotificationFeedbackGenerator().notificationOccurred(ok ? .success : .error)
+                } label: {
+                    Text("立即备份")
+                        .font(.tw(11.5, .bold))
+                        .foregroundStyle(TWColor.purple)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background { Capsule().fill(TWColor.purple.opacity(0.12)) }
+                }
+                .buttonStyle(.twQuiet)
+                .accessibilityIdentifier("backupNowButton")
+            }
+
+            if TWBackup.latestAuto() != nil {
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    showRestoreAuto = true
+                } label: {
+                    HStack(spacing: 11) {
+                        Image(systemName: "arrow.uturn.backward.circle")
+                            .font(.tw(15, .semibold))
+                            .foregroundStyle(TWColor.amber)
+                            .frame(width: 34, height: 34)
+                            .background {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(TWColor.amber.opacity(0.12))
+                            }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("恢复最近自动备份")
+                                .font(.tw(14.5, .semibold))
+                                .foregroundStyle(TWColor.ink)
+                            Text("用 App 内最近一份自动备份覆盖当前数据")
+                                .font(.tw(11.5))
+                                .foregroundStyle(TWColor.ink3)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(TWFont.micro.weight(.bold))
+                            .foregroundStyle(TWColor.ink3)
+                    }
+                }
+                .buttonStyle(.twQuiet)
+                .accessibilityIdentifier("restoreAutoButton")
+            }
 
             Rectangle().fill(TWColor.ink3.opacity(0.12)).frame(height: 0.7)
 

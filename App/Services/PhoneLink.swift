@@ -20,6 +20,18 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     weak var store: TWStore?
     /// 手表补水的 message / applicationContext 双通道去重
     private var lastWaterEvent: String?
+    /// 手表完成一组的去重（message 和 applicationContext 会各来一遍）
+    private var lastSetEvent: String?
+
+    // 训练中逐组卡同步给手表：当前动作 / 重量 / 次数 / 余力 / 休息截止时间
+    var liveMove = ""
+    var liveKg: Double = 20
+    var liveReps: Int = 8
+    var liveRir: Int = 2
+    var liveRestEnd: Date?
+    var liveNext = ""
+    var livePlanDone = 0
+    var livePlanTotal = 0
 
     override init() {
         super.init()
@@ -61,6 +73,14 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
             "water": store.waterCups,
             "waterTarget": store.waterTarget,
             "picks": TrainingEcosystem.todayPicks(store: store).map(\.move.name),
+            "liveMove": liveMove,
+            "liveKg": liveKg,
+            "liveReps": liveReps,
+            "liveRir": liveRir,
+            "liveRestEnd": liveRestEnd?.timeIntervalSince1970 ?? 0,
+            "liveNext": liveNext,
+            "planDone": livePlanDone,
+            "planTotal": livePlanTotal,
             "at": Date().timeIntervalSince1970
         ]
 
@@ -83,6 +103,20 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     func sendFace(_ id: String) {
         UserDefaults.standard.set(id, forKey: "tw.watch.face")
         send(["face": id, "at": Date().timeIntervalSince1970])
+    }
+
+    /// 训练页把「逐组卡」当前状态同步给手表，然后立刻推一次。
+    func syncLive(move: String, kg: Double, reps: Int, rir: Int,
+                  restEnd: Date?, next: String, done: Int, total: Int) {
+        liveMove = move
+        liveKg = kg
+        liveReps = reps
+        liveRir = rir
+        liveRestEnd = restEnd
+        liveNext = next
+        livePlanDone = done
+        livePlanTotal = total
+        pushToWatch()
     }
 
     private func send(_ payload: [String: Any]) {
@@ -151,6 +185,16 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
                                                moves: moves, start: Date(timeIntervalSince1970: ts))
                 self.pushToWatch()
             }
+            if let raw = d["watchSet"] as? [String: Any],
+               let event = raw["event"] as? String, !event.isEmpty,
+               event != self.lastSetEvent,
+               let move = raw["move"] as? String, !move.isEmpty,
+               let weight = (raw["weight"] as? NSNumber)?.doubleValue,
+               let reps = (raw["reps"] as? NSNumber)?.intValue, reps > 0 {
+                self.lastSetEvent = event
+                let rir = (raw["rir"] as? NSNumber)?.intValue ?? 2
+                self.applyWatchSet(move: move, weight: weight, reps: reps, rir: rir)
+            }
             if let state = d["memoryState"] as? [String: Any] {
                 self.watchMemoryRecording = state["recording"] as? Bool ?? false
                 self.watchPendingFiles = state["pending"] as? Int ?? 0
@@ -195,5 +239,24 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
                  move: name, rir: last?.rir ?? 2)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         pushToWatch()
+    }
+
+    /// 手表点「完成一组」：按手表上调过的重量/次数记进当前训练，再把新状态推回去。
+    private func applyWatchSet(move: String, weight: Double, reps: Int, rir: Int) {
+        guard let s = store else { return }
+        if s.sessionStart == nil { s.startSession(moves: [move]) }
+        liveMove = move
+        liveKg = weight
+        liveReps = reps
+        liveRir = rir
+        liveRestEnd = Date().addingTimeInterval(60)
+        if let i = s.sessionMoves.firstIndex(of: move), i + 1 < s.sessionMoves.count {
+            liveNext = s.sessionMoves[i + 1]
+        } else {
+            liveNext = ""
+        }
+        s.addSet(weight: weight, reps: reps, move: move, rir: rir)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        NotificationCenter.default.post(name: .twWatchSetDone, object: nil)
     }
 }
