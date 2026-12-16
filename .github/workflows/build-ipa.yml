@@ -44,7 +44,7 @@ on:
       runner:
         description: "构建 runner（intel 队列慢时可切 macos-15 arm64）"
         type: choice
-        options: [macos-15-intel, macos-15]
+        options: [macos-15-intel, macos-15, macos-14]
         default: macos-15-intel
 
 jobs:
