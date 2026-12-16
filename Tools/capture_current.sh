@@ -90,14 +90,14 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
   sleep 1
 
   if [ "${NIGHTGLASS_ONLY:-0}" = "1" ]; then
-    # 夜琉璃专用：深色主题只验这七页，别跟 21 张全量矩阵抢 20 分钟上限。
+    # 夜琉璃专用：只拍改过 / 还没验的页，先拍洞悉三屏、主题和动作库，最后才是首页与训练。
+    snap "$IPHONE" screenshots/08f-memory-nightglass.png -twTheme nightglass -twTab memory -twDemoData
+    snap "$IPHONE" screenshots/08i-memory-record-nightglass.png -twTheme nightglass -twTab memory -twMemoryTab record -twDemoData
+    snap "$IPHONE" screenshots/08j-memory-detail-nightglass.png -twTheme nightglass -twTab memory -twOpenMemoryDetail -twDemoData
+    snap "$IPHONE" screenshots/08g-settings-nightglass.png -twTheme nightglass -twOpenSettings -twDemoData
+    snap "$IPHONE" screenshots/08h-library-nightglass.png -twTheme nightglass -twTab lib -twDemoData
     snap "$IPHONE" screenshots/08b-home-nightglass.png -twTheme nightglass -twDemoData
-    snap "$IPHONE" screenshots/08c-train-nightglass.png -twTheme nightglass -twTab train
-    snap "$IPHONE" screenshots/08d-diet-nightglass.png -twTheme nightglass -twTab meal
-    snap "$IPHONE" screenshots/08e-bio-nightglass.png -twTheme nightglass -twTab weight
-    snap "$IPHONE" screenshots/08f-memory-nightglass.png -twTheme nightglass -twTab memory
-    snap "$IPHONE" screenshots/08g-settings-nightglass.png -twTheme nightglass -twOpenSettings
-    snap "$IPHONE" screenshots/08h-library-nightglass.png -twTheme nightglass -twTab lib
+    snap "$IPHONE" screenshots/08c-train-nightglass.png -twTheme nightglass -twTab train -twDemoData
     ls -lh screenshots
     exit 0
   fi

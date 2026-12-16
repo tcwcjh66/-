@@ -98,7 +98,7 @@ struct MemoryPage: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
-                    .background { Capsule().fill(TWColor.ink.opacity(0.82)) }
+                    .background { Capsule().fill(TWColor.solidInk.opacity(0.92)) }
                     .padding(.top, 54)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
@@ -267,7 +267,7 @@ struct MemoryPage: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 3)
-                        .background { Capsule().fill(TWColor.ink.opacity(0.72)) }
+                        .background { Capsule().fill(TWColor.solidInk.opacity(0.86)) }
                         .offset(y: 6)
                 }
             }
@@ -749,7 +749,7 @@ struct MemoryPage: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-            .background { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LinearGradient(colors: [TWColor.ink, TWColor.ink.opacity(0.82)], startPoint: .leading, endPoint: .trailing)) }
+            .background { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LinearGradient(colors: [TWColor.solidInk, TWColor.solidInk.opacity(0.86)], startPoint: .leading, endPoint: .trailing)) }
         }
         .buttonStyle(.twQuiet)
     }

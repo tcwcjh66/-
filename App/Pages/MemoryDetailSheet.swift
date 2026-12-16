@@ -183,7 +183,7 @@ struct MemoryDayDetailSheet: View {
         .padding(.vertical, 11)
         .background {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(filled ? AnyShapeStyle(TWColor.ink) : AnyShapeStyle(TWColor.glass(0.45)))
+                .fill(filled ? AnyShapeStyle(TWColor.solidInk) : AnyShapeStyle(TWColor.glass(0.45)))
         }
         .overlay {
             if !filled {

@@ -34,6 +34,9 @@ enum TWColor {
     static let ink    = dyn((0.090, 0.086, 0.110), (0.949, 0.945, 0.969))
     static let ink2   = dyn((0.427, 0.416, 0.471), (0.769, 0.753, 0.824))
     static let ink3   = dyn((0.647, 0.631, 0.686), (0.573, 0.557, 0.635))
+    /// 实心深色胶囊 / 按钮的底：浅色按墨色，深色下也保持深底，保证上面白字可见。
+    /// 不能直接把 ink 当底色用——深色下 ink 会翻成近白，白字就糊没了。
+    static let solidInk = dyn((0.106, 0.102, 0.129), (0.235, 0.227, 0.298))
 
     /// 品牌色跟着「界面主题」走；粉、珊瑚、蓝、琥珀、薄荷是语义色，不随主题变。
     static var purple: Color { TWThemeManager.shared.current.brand }
