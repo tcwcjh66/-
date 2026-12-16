@@ -41,10 +41,15 @@ on:
         description: "只拍 3.106 新页面：提醒中心（浅色/夜琉璃）、HEIC 动作库与详情、训练逐组卡"
         type: boolean
         default: false
+      runner:
+        description: "构建 runner（intel 队列慢时可切 macos-15 arm64）"
+        type: choice
+        options: [macos-15-intel, macos-15]
+        default: macos-15-intel
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
