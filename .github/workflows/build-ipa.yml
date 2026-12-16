@@ -30,7 +30,7 @@ on:
         type: boolean
         default: false
       nightglass_only:
-        description: "只拍夜琉璃关键页：洞悉三屏 / 主题与动作库 / 首页与训练"
+        description: "只拍夜琉璃的洞悉三屏与设置页（验证深色修复）"
         type: boolean
         default: false
 
@@ -228,7 +228,7 @@ jobs:
           NIGHTGLASS_ONLY: ${{ inputs.nightglass_only && '1' || '0' }}
         run: |
           if [ "${{ inputs.nightglass_only }}" = "true" ]]; then
-            perl -e 'alarm 1500; exec @ARGV' bash Tools/capture_current.sh
+            perl -e 'alarm 900; exec @ARGV' bash Tools/capture_current.sh
           elif [ "${{ inputs.screenshots }}" = "true" ]; then
             perl -e 'alarm 1200; exec @ARGV' bash Tools/capture_current.sh
           else

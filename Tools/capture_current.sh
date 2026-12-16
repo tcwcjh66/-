@@ -56,22 +56,23 @@ limit() {
 boot_install() {
   local dev="$1"
   echo "booting $dev"
-  limit 120 xcrun simctl boot "$dev" 2>/dev/null || true
+  limit 120 xcrun simctl boot "$dev" >/dev/null 2>&1 || true
   echo "waiting bootstatus $dev"
-  limit 240 xcrun simctl bootstatus "$dev" -b || { echo "::warning::模拟器启动超时：$dev"; return 1; }
+  limit 240 xcrun simctl bootstatus "$dev" -b >/dev/null 2>&1 || { echo "::warning::模拟器启动超时：$dev"; return 1; }
   echo "installing $dev"
-  limit 180 xcrun simctl install "$dev" "$APP" || { echo "::warning::安装超时：$dev"; return 1; }
+  limit 180 xcrun simctl install "$dev" "$APP" >/dev/null 2>&1 || { echo "::warning::安装超时：$dev"; return 1; }
   echo "ready $dev"
 }
 
 snap() {
   local dev="$1" out="$2"; shift 2
-  xcrun simctl terminate "$dev" com.tiancaiwei.app 2>/dev/null || true
+  # 所有 simctl 调用都要有上限并断开 stdout/stderr：之前 terminate 偶发挂死会把整个 job 拖到超时。
+  limit 20 xcrun simctl terminate "$dev" com.tiancaiwei.app >/dev/null 2>&1 || true
   sleep 1
-  limit 45 xcrun simctl launch "$dev" com.tiancaiwei.app -twSkipOnboarding -twSkipNotifyPrompt "$@" >/dev/null || true
+  limit 45 xcrun simctl launch "$dev" com.tiancaiwei.app -twSkipOnboarding -twSkipNotifyPrompt "$@" >/dev/null 2>&1 || true
   sleep "${SNAP_SLEEP:-14}"
   for _ in 1 2 3; do
-    limit 30 xcrun simctl io "$dev" screenshot "$out" 2>/dev/null || true
+    limit 30 xcrun simctl io "$dev" screenshot "$out" >/dev/null 2>&1 || true
     local size
     size=$(stat -f%z "$out" 2>/dev/null || echo 0)
     echo "$out $size bytes"
@@ -84,20 +85,17 @@ snap() {
 if [ "${DUO_ONLY:-0}" != "1" ]; then
   boot_install "$IPHONE" || { echo "::warning::iPhone 模拟器没起来"; exit 1; }
   # 冷启动把图片缓存和首次引导彻底跑完
-  limit 45 xcrun simctl launch "$IPHONE" com.tiancaiwei.app -twSkipOnboarding >/dev/null || true
+  limit 45 xcrun simctl launch "$IPHONE" com.tiancaiwei.app -twSkipOnboarding >/dev/null 2>&1 || true
   sleep 22
-  xcrun simctl terminate "$IPHONE" com.tiancaiwei.app 2>/dev/null || true
+  limit 20 xcrun simctl terminate "$IPHONE" com.tiancaiwei.app >/dev/null 2>&1 || true
   sleep 1
 
   if [ "${NIGHTGLASS_ONLY:-0}" = "1" ]; then
-    # 夜琉璃专用：只拍改过 / 还没验的页，先拍洞悉三屏、主题和动作库，最后才是首页与训练。
+    # 夜琉璃专用：只拍 3.104 改到的洞悉三屏 + 设置页；首页/训练/饮食/身体已在 3.103 验过。
     snap "$IPHONE" screenshots/08f-memory-nightglass.png -twTheme nightglass -twTab memory -twDemoData
     snap "$IPHONE" screenshots/08i-memory-record-nightglass.png -twTheme nightglass -twTab memory -twMemoryTab record -twDemoData
     snap "$IPHONE" screenshots/08j-memory-detail-nightglass.png -twTheme nightglass -twTab memory -twOpenMemoryDetail -twDemoData
     snap "$IPHONE" screenshots/08g-settings-nightglass.png -twTheme nightglass -twOpenSettings -twDemoData
-    snap "$IPHONE" screenshots/08h-library-nightglass.png -twTheme nightglass -twTab lib -twDemoData
-    snap "$IPHONE" screenshots/08b-home-nightglass.png -twTheme nightglass -twDemoData
-    snap "$IPHONE" screenshots/08c-train-nightglass.png -twTheme nightglass -twTab train -twDemoData
     ls -lh screenshots
     exit 0
   fi
