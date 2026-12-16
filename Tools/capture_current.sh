@@ -8,33 +8,6 @@ for runtime, devices in d.items():
     for x in devices:
         if sys.argv[1] in x["name"]:
             print(x["udid"]); raise SystemExit'
-IPHONE=$(xcrun simctl list devices available -j | python3 -c "$PICK_DEVICE" iPhone)
-IPAD=$(xcrun simctl list devices available -j | python3 -c "$PICK_DEVICE" iPad)
-if [ -z "${IPHONE:-}" ]; then
-  echo "::warning::没有可用 iPhone 模拟器"
-  exit 1
-fi
-echo "iphone: $IPHONE"
-echo "ipad: ${IPAD:-none}"
-
-xcodebuild -project TianCaiWei.xcodeproj \
-  -scheme TianCaiWei \
-  -sdk iphonesimulator \
-  -configuration Debug \
-  -destination "platform=iOS Simulator,id=$IPHONE" \
-  -derivedDataPath out-sim \
-  CODE_SIGNING_ALLOWED=NO \
-  CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGN_IDENTITY="" \
-  build 2>&1 | tee sim-build.log | tail -30
-
-APP="out-sim/Build/Products/Debug-iphonesimulator/TianCaiWei.app"
-[ -d "$APP" ] || APP=$(find out-sim -type d -name 'TianCaiWei.app' | head -1)
-[ -d "$APP" ] || { echo "::warning::模拟器产物没找到"; exit 1; }
-echo "app: $APP"
-
-mkdir -p screenshots
-for f in screenshots/*.png; do [ -e "$f" ] && rm -f "$f"; done
 
 # macOS runner 没装 GNU timeout；自己包一层，避免 simctl 偶发永久挂住把整个 job 拖死。
 limit() {
@@ -44,6 +17,7 @@ limit() {
   local i=0
   while kill -0 "$pid" 2>/dev/null; do
     if [ "$i" -ge "$secs" ]; then
+      pkill -9 -P "$pid" 2>/dev/null || true
       kill -9 "$pid" 2>/dev/null || true
       return 124
     fi
@@ -52,6 +26,49 @@ limit() {
   done
   wait "$pid"
 }
+
+# alarm 到点或收到终止信号时，把自己起的后台子进程一起带走，别让它们攥着 stdout 把 runner 卡死。
+cleanup_children() {
+  local k
+  for k in $(pgrep -P $$ 2>/dev/null || true); do
+    pkill -9 -P "$k" 2>/dev/null || true
+    kill -9 "$k" 2>/dev/null || true
+  done
+}
+trap 'cleanup_children; exit 124' ALRM TERM INT
+
+# 设备列表也要限时 + 落文件再解析，避免管道被 simctl 卡住。
+SIMLIST=$(mktemp)
+limit 60 xcrun simctl list devices available -j >"$SIMLIST" 2>/dev/null || echo "::warning::simctl list 超时" >&2
+IPHONE=$(python3 -c "$PICK_DEVICE" iPhone <"$SIMLIST" 2>/dev/null || true)
+IPAD=$(python3 -c "$PICK_DEVICE" iPad <"$SIMLIST" 2>/dev/null || true)
+rm -f "$SIMLIST"
+if [ -z "${IPHONE:-}" ]; then
+  echo "::warning::没有可用 iPhone 模拟器"
+  exit 1
+fi
+echo "iphone: $IPHONE"
+echo "ipad: ${IPAD:-none}"
+
+limit 900 xcodebuild -project TianCaiWei.xcodeproj \
+  -scheme TianCaiWei \
+  -sdk iphonesimulator \
+  -configuration Debug \
+  -destination "platform=iOS Simulator,id=$IPHONE" \
+  -derivedDataPath out-sim \
+  CODE_SIGNING_ALLOWED=NO \
+  CODE_SIGNING_REQUIRED=NO \
+  CODE_SIGN_IDENTITY="" \
+  build > sim-build.log 2>&1 || { tail -60 sim-build.log; echo "::warning::模拟器构建失败或超时"; exit 1; }
+tail -30 sim-build.log
+
+APP="out-sim/Build/Products/Debug-iphonesimulator/TianCaiWei.app"
+[ -d "$APP" ] || APP=$(find out-sim -type d -name 'TianCaiWei.app' | head -1)
+[ -d "$APP" ] || { echo "::warning::模拟器产物没找到"; exit 1; }
+echo "app: $APP"
+
+mkdir -p screenshots
+for f in screenshots/*.png; do [ -e "$f" ] && rm -f "$f"; done
 
 boot_install() {
   local dev="$1"
@@ -92,6 +109,22 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
 
   if [ "${NIGHTGLASS_ONLY:-0}" = "1" ]; then
     # 夜琉璃专用：只拍 3.104 改到的洞悉三屏 + 设置页；首页/训练/饮食/身体已在 3.103 验过。
+    snap "$IPHONE" screenshots/08f-memory-nightglass.png -twTheme nightglass -twTab memory -twDemoData
+    snap "$IPHONE" screenshots/08i-memory-record-nightglass.png -twTheme nightglass -twTab memory -twMemoryTab record -twDemoData
+    snap "$IPHONE" screenshots/08j-memory-detail-nightglass.png -twTheme nightglass -twTab memory -twOpenMemoryDetail -twDemoData
+    snap "$IPHONE" screenshots/08g-settings-nightglass.png -twTheme nightglass -twOpenSettings -twDemoData
+    ls -lh screenshots
+    exit 0
+  fi
+
+  if [ "${FOCUS105:-0}" = "1" ]; then
+    # 3.105 新增页面验收 + 3.104 夜琉璃四屏补验。
+    snap "$IPHONE" screenshots/01-home-mood-mist.png -twTheme mist -twDemoData
+    snap "$IPHONE" screenshots/01b-home-mood-nightglass.png -twTheme nightglass -twDemoData
+    snap "$IPHONE" screenshots/04-flow-session.png -twTheme rockdaily -twTab train -twAutoStart -twAutoSets
+    snap "$IPHONE" screenshots/06-bio-overview.png -twTheme rockdaily -twTab weight -twDemoData
+    snap "$IPHONE" screenshots/05-diet-quick.png -twTheme rockdaily -twTab meal
+    snap "$IPHONE" screenshots/02-library-245.png -twTheme rockdaily -twTab lib
     snap "$IPHONE" screenshots/08f-memory-nightglass.png -twTheme nightglass -twTab memory -twDemoData
     snap "$IPHONE" screenshots/08i-memory-record-nightglass.png -twTheme nightglass -twTab memory -twMemoryTab record -twDemoData
     snap "$IPHONE" screenshots/08j-memory-detail-nightglass.png -twTheme nightglass -twTab memory -twOpenMemoryDetail -twDemoData

@@ -27,6 +27,14 @@ struct DietPage: View {
     @State private var pickedMeals: Set<UUID> = []
     /// 常吃一键复录后的提示，1.8 秒后自己消失
     @State private var topFlash: String?
+    /// 速记 chips 点完后的提示
+    @State private var quickFlash: String?
+    /// 常见 / 容易忘的食物，按常见一份记录，不用搜索
+    private let quickFoodNames: [String] = [
+        "白米饭", "鸡蛋", "鸡胸肉", "无糖豆浆", "全麦面包", "燕麦片",
+        "香蕉", "苹果", "全脂牛奶", "原味酸奶", "美式咖啡（无糖）", "拿铁（全脂奶）",
+        "煮玉米", "蒸红薯", "卤蛋", "西兰花"
+    ]
 
     private let slots = ["早餐", "午餐", "晚餐", "加餐"]
 
@@ -83,6 +91,7 @@ struct DietPage: View {
             }
             copyYesterdayCard
             searchCard
+            quickFoodCard
             topFoodCard
             if !store.todayPhotos.isEmpty { photoCard }
             slotSection
@@ -904,6 +913,81 @@ struct DietPage: View {
         withAnimation(.snappy(duration: 0.2)) { topFlash = "已记 \(f.name)" }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
             withAnimation(.snappy(duration: 0.2)) { topFlash = nil }
+        }
+    }
+
+    /// 速记：常见常吃与容易忘的食物，一排 chips 点一下按一份记进当前餐次。
+    private var quickFoodCard: some View {
+        let foods = quickFoodNames.compactMap { FoodBase.byName[$0] }
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 7) {
+                Image(systemName: "bolt.fill")
+                    .font(TWFont.body.weight(.bold))
+                    .foregroundStyle(TWColor.amber)
+                Text("速记 · 一秒记常见与易忘")
+                    .font(.tw(15, .bold))
+                    .foregroundStyle(TWColor.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+                Text(quickFlash ?? "记进\(autoSlot)")
+                    .font(.tw(10.5, .semibold))
+                    .foregroundStyle(quickFlash == nil ? TWColor.ink3 : TWColor.amber)
+                    .lineLimit(1)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(foods) { f in
+                        Button { logQuickFood(f) } label: {
+                            HStack(spacing: 5) {
+                                Text(f.name)
+                                    .font(.tw(11.5, .semibold))
+                                    .foregroundStyle(TWColor.ink)
+                                    .lineLimit(1)
+                                Text("\(Int((f.kcal * f.portion / 100).rounded())) kcal")
+                                    .font(.tw(9.5, .medium))
+                                    .foregroundStyle(TWColor.ink3)
+                                    .monospacedDigit()
+                            }
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 8)
+                            .background {
+                                Capsule().fill(TWColor.glass(0.5))
+                            }
+                            .overlay {
+                                Capsule().strokeBorder(TWColor.amber.opacity(0.24), lineWidth: 0.7)
+                            }
+                        }
+                        .buttonStyle(.twQuiet)
+                        .accessibilityLabel("记一份\(f.name)，\(Int((f.kcal * f.portion / 100).rounded()))千卡")
+                    }
+                }
+                .padding(.vertical, 1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .twGlass()
+        .accessibilityIdentifier("quickFoodCard")
+    }
+
+    private func logQuickFood(_ f: LocalFood) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        let grams = f.portion > 0 ? f.portion : 100
+        let k = grams / 100
+        store.addMeal(MealEntry(name: f.name,
+                                grams: grams,
+                                kcal: f.kcal * k,
+                                protein: f.protein * k,
+                                carb: f.carb * k,
+                                fat: f.fat * k,
+                                veg: f.group == "蔬菜" ? grams : 0,
+                                slot: autoSlot,
+                                time: Date()))
+        withAnimation(.snappy(duration: 0.2)) { quickFlash = "已记 \(f.name) \(Int(grams))g" }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+            withAnimation(.snappy(duration: 0.2)) { quickFlash = nil }
         }
     }
 

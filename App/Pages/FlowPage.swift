@@ -183,6 +183,15 @@ struct FlowPage: View {
             TWRestClock.shared.detach()
         }
         .onAppear {
+            // 模拟器截图专用：直接开练并补两组，验收训练中逐组卡。
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-twAutoStart"), store.sessionStart == nil {
+                startTraining()
+                if args.contains("-twAutoSets"), !activeMove.isEmpty {
+                    store.addSet(weight: 20, reps: 8, move: activeMove, rir: 2)
+                    store.addSet(weight: 20, reps: 8, move: activeMove, rir: 1)
+                }
+            }
             // Siri「换个动作」先记名字，页面出现时再接走
             let pick = store.pendingMovePick
             guard !pick.isEmpty else { return }
@@ -789,6 +798,16 @@ struct FlowPage: View {
 
                 loadRow
 
+                plateRow
+
+                quickWeightsRow
+
+                historyRefRow
+
+                againRow
+
+                completedSetsRow
+
                 warmupRow
 
                 percentRow
@@ -1208,6 +1227,213 @@ struct FlowPage: View {
         .padding(.vertical, 6)
         .background {
             Capsule().fill(TWColor.glass(0.42))
+        }
+    }
+
+    /// 片重微调：参考片里那排 −10 / −5 / −2.5 / −1 / +1 / +2.5 / +5 / +10，不用反复点 ±2.5。
+    private var plateRow: some View {
+        let deltas: [Double] = [-10, -5, -2.5, -1, 1, 2.5, 5, 10]
+        return VStack(alignment: .leading, spacing: 5) {
+            Text("片重调整")
+                .font(.tw(10.5, .semibold))
+                .foregroundStyle(TWColor.ink3)
+            HStack(spacing: 4) {
+                ForEach(deltas, id: \.self) { d in
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        let raw = max(0, min(500, setWeight + d))
+                        setWeight = (raw * 2).rounded() / 2
+                        weightNote = "\(d > 0 ? "+" : "") \(fmtKg(d)) kg → 当前 \(fmtKg(setWeight)) kg"
+                    } label: {
+                        Text((d > 0 ? "+" : "") + (d == d.rounded() ? String(Int(d)) : String(format: "%.1f", d)))
+                            .font(.tw(10.5, .heavy))
+                            .foregroundStyle(d < 0 ? TWColor.ink2 : TWColor.purple)
+                            .monospacedDigit()
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 28)
+                            .background {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(TWColor.glass(0.42))
+                            }
+                    }
+                    .buttonStyle(.twQuiet)
+                    .accessibilityLabel(d < 0 ? "减 \(fmtKg(abs(d))) 公斤" : "加 \(fmtKg(d)) 公斤")
+                }
+            }
+        }
+    }
+
+    /// 快捷重量：10/15/20/25/30/40 kg 一格直达。
+    private var quickWeightsRow: some View {
+        let presets: [Double] = [10, 15, 20, 25, 30, 40]
+        return HStack(spacing: 5) {
+            Text("快捷")
+                .font(.tw(10.5, .semibold))
+                .foregroundStyle(TWColor.ink3)
+            ForEach(presets, id: \.self) { kg in
+                let on = abs(setWeight - kg) < 0.01
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    setWeight = kg
+                    weightNote = "快捷重量 \(fmtKg(kg)) kg"
+                } label: {
+                    Text("\(Int(kg))")
+                        .font(.tw(11, .heavy))
+                        .foregroundStyle(on ? .white : TWColor.ink2)
+                        .monospacedDigit()
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 28)
+                        .background {
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(on
+                                      ? AnyShapeStyle(LinearGradient(colors: [TWColor.purple, TWColor.violet],
+                                                                     startPoint: .top, endPoint: .bottom))
+                                      : AnyShapeStyle(TWColor.glass(0.42)))
+                        }
+                }
+                .buttonStyle(.twQuiet)
+                .accessibilityLabel("\(Int(kg)) 公斤")
+            }
+        }
+    }
+
+    /// 历史参考：当前动作上次练到的重量、次数与余力。
+    @ViewBuilder
+    private var historyRefRow: some View {
+        if !activeMove.isEmpty, let last = store.lastRecord(move: activeMove) {
+            HStack(spacing: 6) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.tw(10.5, .semibold))
+                    .foregroundStyle(TWColor.blue)
+                Text("历史参考")
+                    .font(.tw(10.5, .semibold))
+                    .foregroundStyle(TWColor.ink3)
+                Text("上次 \(fmtKg(last.weight))kg × \(last.reps) 次" + (last.rir.map { " · 余力 \($0)" } ?? ""))
+                    .font(.tw(11, .semibold))
+                    .foregroundStyle(TWColor.ink2)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(TWColor.blue.opacity(0.09))
+            }
+            .accessibilityIdentifier("historyRefRow")
+        }
+    }
+
+    /// 下一次要做的重量次数：优先本次练过的上一组，其次历史成绩。
+    private func nextSetSuggestion(_ name: String) -> (kg: Double, reps: Int, rir: Int?)? {
+        if let r = store.sessionRecords.last(where: { $0.move == name && $0.warmup != true }) {
+            return (r.weight, r.reps, r.rir)
+        }
+        if let r = store.lastRecord(move: name) {
+            return (r.weight, r.reps, r.rir)
+        }
+        return nil
+    }
+
+    /// 「再做一组（自动带入 Xkg × Y次）」：一键把建议重量次数填好并记下。
+    @ViewBuilder
+    private var againRow: some View {
+        if !activeMove.isEmpty, let sug = nextSetSuggestion(activeMove) {
+            Button {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                withAnimation(.snappy(duration: 0.2)) {
+                    setWeight = sug.kg
+                    setReps = sug.reps
+                    if let r = sug.rir { rir = r }
+                    store.addSet(weight: sug.kg, reps: sug.reps, move: activeMove, rir: sug.rir)
+                }
+                weightNote = "再做一组 · 已带入 \(fmtKg(sug.kg))kg × \(sug.reps) 次"
+                TWRestLive.setProgress(store.sessionSets, done: planDoneSets, total: planTotalSets, move: activeMove, kg: sug.kg)
+            } label: {
+                HStack(spacing: 9) {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.tw(15, .bold))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("再做一组")
+                            .font(.tw(12.5, .bold))
+                        Text("自动带入 \(fmtKg(sug.kg))kg × \(sug.reps) 次"
+                             + (sug.rir.map { " · 余力 \($0)" } ?? ""))
+                            .font(.tw(9.5, .medium))
+                            .opacity(0.82)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "arrow.clockwise")
+                        .font(.tw(12, .bold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(LinearGradient(colors: [TWColor.purple, TWColor.violet],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                }
+            }
+            .buttonStyle(TWPress(scale: 0.97, weight: .soft))
+            .accessibilityIdentifier("againSetButton")
+        }
+    }
+
+    /// 本次已完成组：最近 5 组一字排开，热身组单独标色。
+    @ViewBuilder
+    private var completedSetsRow: some View {
+        let recs = store.sessionRecords
+        if !recs.isEmpty {
+            let start = max(0, recs.count - 5)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("本次已完成")
+                        .font(.tw(10.5, .semibold))
+                        .foregroundStyle(TWColor.ink3)
+                    Spacer()
+                    Text("\(store.sessionSets)/\(planTotalSets) 组")
+                        .font(.tw(10.5, .semibold))
+                        .foregroundStyle(TWColor.purple)
+                        .monospacedDigit()
+                }
+                ForEach(Array(start..<recs.count), id: \.self) { idx in
+                    let r = recs[idx]
+                    HStack(spacing: 8) {
+                        Text("\(idx + 1)")
+                            .font(.tw(10, .heavy))
+                            .foregroundStyle(.white)
+                            .frame(width: 20, height: 20)
+                            .background { Circle().fill(r.warmup == true ? TWColor.amber : TWColor.purple) }
+                        Text(r.move.isEmpty ? "自由记录" : r.move)
+                            .font(.tw(11.5, .semibold))
+                            .foregroundStyle(TWColor.ink)
+                            .lineLimit(1)
+                        if r.warmup == true {
+                            Text("热身")
+                                .font(.tw(9.5, .bold))
+                                .foregroundStyle(TWColor.amber)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background { Capsule().fill(TWColor.amber.opacity(0.14)) }
+                        }
+                        Spacer(minLength: 4)
+                        Text("\(fmtKg(r.weight))kg × \(r.reps)")
+                            .font(.tw(11.5, .bold))
+                            .foregroundStyle(TWColor.ink)
+                            .monospacedDigit()
+                        if let rr = r.rir {
+                            Text("余力 \(rr)")
+                                .font(.tw(9.5, .medium))
+                                .foregroundStyle(TWColor.ink3)
+                        }
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 6)
+                    .background {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(TWColor.glass(0.32))
+                    }
+                }
+            }
         }
     }
 

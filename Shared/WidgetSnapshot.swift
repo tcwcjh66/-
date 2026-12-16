@@ -8,9 +8,23 @@ struct TWWidgetSnapshot: Codable, Equatable {
     var weekTarget: Int = 0
     var updated: Double = 0
 
+    // 3.105 今日目标卡：训练 / 饮水 / 饮食 / 步数 四项，老快照没有这些字段也能解码。
+    var goalDone: Int? = nil
+    var goalTotal: Int? = nil
+    var steps: Int? = nil
+    var waterML: Int? = nil
+    var waterCups: Int? = nil
+    var waterTarget: Int? = nil
+    var waterTargetML: Int? = nil
+
     var weekPct: Double {
         guard weekTarget > 0 else { return 0 }
         return min(1, Double(weekSets) / Double(weekTarget))
+    }
+
+    var goalPct: Double {
+        guard let total = goalTotal, total > 0 else { return 0 }
+        return min(1, Double(goalDone ?? 0) / Double(total))
     }
 }
 

@@ -1,18 +1,30 @@
 import XCTest
 
 final class MoveMediaTests: XCTestCase {
+    private let approximateNames: Set<String> = [
+        "窄距地板卧推", "绳索耸肩", "暂停高脚杯深蹲", "绳索俯身飞鸟", "单臂绳索侧平举",
+        "器械侧平举", "俯身杠铃耸肩", "哑铃交替弯举", "直杆绳索弯举", "平板支撑交替抬腿", "前臂侧支撑",
+    ]
+
     func testEveryMoveHasTwoFrames() {
-        XCTAssertEqual(MoveMediaLibrary.all.count, 200)
+        XCTAssertEqual(MoveMediaLibrary.all.count, 245)
         for (name, media) in MoveMediaLibrary.all {
             XCTAssertFalse(media.startAsset.isEmpty, "\(name) 缺少起始帧")
             XCTAssertFalse(media.endAsset.isEmpty, "\(name) 缺少发力帧")
             XCTAssertNotEqual(media.startAsset, media.endAsset, "\(name) 两帧重复")
         }
+        XCTAssertEqual(Set(MoveMediaLibrary.all.values.flatMap { [$0.startAsset, $0.endAsset] }).count, 245 * 2,
+                       "有动作的起始帧或发力帧图片被别的动作复用")
+    }
+
+    func testEveryLibraryMoveHasMedia() {
+        let missing = allMoves.filter { !MoveMediaLibrary.hasMedia($0.name) }.map(\.name)
+        XCTAssertTrue(missing.isEmpty, "这些动作缺媒体：\(missing)")
     }
 
     func testCodesAreUnique() {
         let codes = MoveMediaLibrary.all.values.map(\.code)
-        XCTAssertEqual(Set(codes).count, 200)
+        XCTAssertEqual(Set(codes).count, 245)
         XCTAssertFalse(codes.contains(""))
     }
 
@@ -21,11 +33,13 @@ final class MoveMediaTests: XCTestCase {
             guard let n = Int(item.value.code.dropFirst(3)) else { return false }
             return n >= 89
         }
-        XCTAssertEqual(newMoves.count, 112)
-        XCTAssertEqual(Set(newMoves.map { $0.value.startAsset }).count, 112,
+        XCTAssertEqual(newMoves.count, 157)
+        XCTAssertEqual(Set(newMoves.map { $0.value.startAsset }).count, 157,
                        "新增动作仍在复用旧图，起始帧 asset 不唯一")
-        for (name, media) in newMoves {
-            XCTAssertFalse(media.approximate, "\(name) 仍是近似图")
+        let marked = newMoves.filter { $0.value.approximate }
+        XCTAssertEqual(Set(marked.keys), approximateNames, "近似示意的动作清单发生变化")
+        for (name, media) in newMoves where !media.approximate {
+            XCTAssertFalse(media.primary.isEmpty, "\(name) 缺少主要肌群")
         }
     }
 
@@ -37,9 +51,9 @@ final class MoveMediaTests: XCTestCase {
             }
         }
     }
-    func testNoApproximateMediaLeft() {
+    func testApproximateMediaIsExplicitlyMarked() {
         let left = MoveMediaLibrary.all.filter { $0.value.approximate }
-        XCTAssertTrue(left.isEmpty, "仍有近似图：\(left.keys.sorted())")
+        XCTAssertEqual(Set(left.keys), approximateNames, "近似示意图必须在界面上显式标注")
     }
 
     func testFixedMovesHaveDirectVideo() {

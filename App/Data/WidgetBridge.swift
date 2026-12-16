@@ -11,13 +11,27 @@ enum WidgetBridge {
         let picks = TrainingEcosystem.todayPicks(store: store).map(\.move.name)
         let weekSets = store.weeklyGroupSets().reduce(0) { $0 + $1.sets }
         let target = store.weeklyGoal
-        let key = "\(picks.joined(separator: "|"))#\(weekSets)#\(target)"
+        // 今日目标 4 项：练了 / 水喝够 / 记过饮食 / 步数到 6000
+        let todayKey = DateFormatter.twDay.string(from: Date())
+        let trained = store.sessionStart != nil || store.sessions.contains { $0.date == todayKey }
+        let waterDone = store.waterML >= store.waterTargetML
+        let dietDone = !store.meals.isEmpty
+        let stepsDone = store.stepsForDisplay >= 6000
+        let goalDone = [trained, waterDone, dietDone, stepsDone].filter { $0 }.count
+        let goalTotal = 4
+        let steps = store.stepsForDisplay
+        let waterML = store.waterML
+        let key = "\(picks.joined(separator: "|"))#\(weekSets)#\(target)#\(goalDone)#\(steps)#\(waterML)#\(store.waterTarget)#\(store.cupSize)"
         let now = Date()
         guard key != lastKey || now.timeIntervalSince(lastAt) > 300 else { return }
         lastKey = key
         lastAt = now
         let snap = TWWidgetSnapshot(picks: picks, weekSets: weekSets,
-                                    weekTarget: target, updated: now.timeIntervalSince1970)
+                                    weekTarget: target, updated: now.timeIntervalSince1970,
+                                    goalDone: goalDone, goalTotal: goalTotal,
+                                    steps: steps, waterML: waterML,
+                                    waterCups: store.waterCups, waterTarget: store.waterTarget,
+                                    waterTargetML: store.waterTargetML)
         TWWidgetStore.write(snap)
         WidgetCenter.shared.reloadAllTimelines()
     }

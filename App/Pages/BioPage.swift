@@ -43,6 +43,9 @@ struct BioPage: View {
         VStack(spacing: 14) {
             PageHeader(title: "身体", subtitle: "本机实测 · 不含模拟数据")
 
+            bioOverviewCard
+            mindBodyCard
+
             HStack(spacing: 12) {
                 weeklyCard
                 yearCard
@@ -230,6 +233,451 @@ struct BioPage: View {
         let days = Set(list.map(\.date)).count
         let tons = list.reduce(0.0) { $0 + ($1.tonnage ?? 0) }
         return (days, Int(tons))
+    }
+
+    // MARK: - 今日身体六卡 + 身体与心情
+
+    /// 六卡总览：步数 / 睡眠 / 饮水 / 心率与 HRV / 高强度时长 / 身心状态。
+    private var bioOverviewCard: some View {
+        let cols = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("今日身体")
+                    .font(.tw(16, .bold))
+                    .foregroundStyle(TWColor.ink)
+                Spacer()
+                Text("最近更新 " + overviewUpdatedText)
+                    .font(.tw(10))
+                    .foregroundStyle(TWColor.ink3)
+            }
+
+            LazyVGrid(columns: cols, spacing: 10) {
+                overviewTile(icon: "shoeprints.fill", tint: TWColor.blue,
+                             title: "步数", value: groupedSteps, unit: "步",
+                             sub: "今日累计")
+                overviewTile(icon: "moon.stars.fill", tint: TWColor.purple,
+                             title: "睡眠", value: overviewSleepHours, unit: "小时",
+                             sub: overviewSleepMin > 0 ? overviewSleepDetail : "还没记录")
+                overviewWaterTile
+                overviewTile(icon: "heart.fill", tint: TWColor.coral,
+                             title: "心率与 HRV", value: overviewHRVText, unit: "ms",
+                             sub: "心率 " + overviewHRText)
+                overviewTile(icon: "bolt.fill", tint: TWColor.amber,
+                             title: "高强度时长", value: "\(Int(store.exerciseMin.rounded()))", unit: "分钟",
+                             sub: "目标 \(Int(store.exerciseTarget)) 分钟")
+                overviewTile(icon: "brain.head.profile", tint: TWColor.mint,
+                             title: "身心状态", value: "\(overviewMindScore)", unit: "分",
+                             sub: autonomicScore > 0 ? "60 秒自主神经实测" : "本地综合估算")
+            }
+        }
+        .padding(16)
+        .twGlass(radius: 18)
+        .accessibilityIdentifier("bioOverviewCard")
+    }
+
+    private func overviewTile(icon: String, tint: Color, title: String,
+                              value: String, unit: String, sub: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.tw(10.5, .bold))
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(.tw(11, .semibold))
+                    .foregroundStyle(TWColor.ink3)
+                Spacer(minLength: 0)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value)
+                    .font(.tw(21, .heavy))
+                    .foregroundStyle(TWColor.ink)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .contentTransition(.numericText())
+                Text(unit)
+                    .font(.tw(10, .semibold))
+                    .foregroundStyle(TWColor.ink3)
+                    .lineLimit(1)
+            }
+            Text(sub)
+                .font(.tw(9.5, .medium))
+                .foregroundStyle(TWColor.ink3)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(11)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(TWColor.glass(0.34))
+        }
+    }
+
+    /// 饮水卡：带 +250 / +300 ml 一键按钮，不用进详情页。
+    private var overviewWaterTile: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: "drop.fill")
+                    .font(.tw(10.5, .bold))
+                    .foregroundStyle(TWColor.blue)
+                Text("饮水")
+                    .font(.tw(11, .semibold))
+                    .foregroundStyle(TWColor.ink3)
+                Spacer(minLength: 0)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text("\(store.waterML)")
+                    .font(.tw(21, .heavy))
+                    .foregroundStyle(TWColor.ink)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .contentTransition(.numericText())
+                Text("ml")
+                    .font(.tw(10, .semibold))
+                    .foregroundStyle(TWColor.ink3)
+            }
+            HStack(spacing: 6) {
+                waterPlusButton(250)
+                waterPlusButton(300)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(11)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(TWColor.blue.opacity(0.08))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(TWColor.blue.opacity(0.18), lineWidth: 0.8)
+        }
+    }
+
+    private func waterPlusButton(_ ml: Int) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            withAnimation(.snappy(duration: 0.18)) { store.addWaterML(ml) }
+        } label: {
+            Text("+\(ml)")
+                .font(.tw(10.5, .heavy))
+                .foregroundStyle(.white)
+                .monospacedDigit()
+                .frame(maxWidth: .infinity)
+                .frame(height: 26)
+                .background {
+                    Capsule().fill(LinearGradient(colors: [TWColor.blue, TWColor.mint],
+                                                  startPoint: .leading, endPoint: .trailing))
+                }
+        }
+        .buttonStyle(.twQuiet)
+        .accessibilityLabel("饮水加 \(ml) 毫升")
+        .accessibilityIdentifier("waterPlus\(ml)")
+    }
+
+    private var groupedSteps: String {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        return f.string(from: NSNumber(value: store.stepsForDisplay)) ?? "\(store.stepsForDisplay)"
+    }
+
+    private var overviewSleepMin: Int {
+        if store.watchSleepMin > 0 { return store.watchSleepMin }
+        if let s = store.lastSleep { return s.durationMinutes }
+        return store.manualSleepMin
+    }
+
+    private var overviewSleepHours: String {
+        overviewSleepMin > 0 ? String(format: "%.1f", Double(overviewSleepMin) / 60) : "—"
+    }
+
+    private var overviewSleepDetail: String {
+        let m = overviewSleepMin
+        return "\(m / 60) 小时 \(m % 60) 分"
+    }
+
+    private var overviewHRValue: Int {
+        if store.measuredHR > 0 { return store.measuredHR }
+        if store.hr > 0 { return store.hr }
+        return 0
+    }
+
+    private var overviewHRVValue: Int {
+        if store.measuredHRV > 0 { return store.measuredHRV }
+        if store.hrv > 0 { return store.hrv }
+        if store.manualHRV > 0 { return store.manualHRV }
+        return 0
+    }
+
+    private var overviewHRVText: String { overviewHRVValue > 0 ? "\(overviewHRVValue)" : "—" }
+    private var overviewHRText: String { overviewHRValue > 0 ? "\(overviewHRValue) bpm" : "待测" }
+
+    /// 身心状态：有 60 秒自主神经实测就用实测松弛度，否则按睡眠 / HRV / 运动量本地估算。
+    private var overviewMindScore: Int {
+        if autonomicScore > 0 { return min(100, max(0, autonomicScore)) }
+        var score = 62.0
+        let sleep = overviewSleepMin
+        if sleep >= 420 { score += 14 }
+        else if sleep >= 360 { score += 8 }
+        else if sleep > 0 && sleep < 300 { score -= 16 }
+        let hrv = overviewHRVValue
+        if hrv >= 60 { score += 12 }
+        else if hrv >= 40 { score += 6 }
+        else if hrv > 0 && hrv < 25 { score -= 12 }
+        if store.exerciseMin >= 10 { score += 6 }
+        if store.exerciseMin >= 60 { score += 3 }
+        return min(100, max(0, Int(score.rounded())))
+    }
+
+    private var overviewUpdatedText: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "M月d日 HH:mm"
+        let candidates = [store.watchSyncAt, store.measuredAt].compactMap { $0 }
+        if let latest = candidates.max() { return f.string(from: latest) }
+        return f.string(from: Date())
+    }
+
+    /// 身体与心情：把睡眠、自主神经、HRV 和今日建议放到一张卡里。
+    private var mindBodyCard: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 8) {
+                Image(systemName: "heart.text.square.fill")
+                    .font(.tw(15, .semibold))
+                    .foregroundStyle(TWColor.pink)
+                Text("身体与心情")
+                    .font(.tw(16, .bold))
+                    .foregroundStyle(TWColor.ink)
+                Spacer()
+                GlassPill(text: mindBalanceLabel, tint: mindBalanceTint)
+            }
+
+            let cols = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
+            LazyVGrid(columns: cols, spacing: 8) {
+                mindStat("睡眠", sleepShortText, TWColor.purple)
+                mindStat("自主神经", mindBalanceLabel, mindBalanceTint)
+                mindStat("个人平衡值", mindBalanceRange, TWColor.blue)
+                mindStat("静息 HRV", overviewHRVValue > 0 ? "\(overviewHRVValue) ms" : "—", TWColor.mint)
+                mindStat("SDNN", autonomicSDNN > 0 ? "\(autonomicSDNN) ms" : "—", TWColor.amber)
+                mindStat("RMSSD", autonomicRMSSD > 0 ? "\(autonomicRMSSD)" : "—", TWColor.coral)
+            }
+
+            HStack(spacing: 9) {
+                Button {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    showAutonomic = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "waveform.path.ecg")
+                            .font(TWFont.caption.weight(.bold))
+                        Text("开始 60 秒实时测心情")
+                            .font(.tw(13.5, .bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background {
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(LinearGradient(colors: [TWColor.mint, TWColor.blue],
+                                                 startPoint: .leading, endPoint: .trailing))
+                    }
+                }
+                .buttonStyle(.twQuiet)
+                .accessibilityIdentifier("mindTestStart")
+
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    PhoneLink.shared.pushToWatch()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(TWFont.micro.weight(.bold))
+                        Text("同步")
+                            .font(.tw(13, .bold))
+                    }
+                    .foregroundStyle(TWColor.ink2)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .background {
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(TWColor.glass(0.55))
+                    }
+                }
+                .buttonStyle(.twQuiet)
+                .accessibilityLabel("同步到手表")
+            }
+
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "lightbulb.fill")
+                    .font(.tw(11, .bold))
+                    .foregroundStyle(TWColor.amber)
+                    .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("今日建议")
+                        .font(.tw(10.5, .semibold))
+                        .foregroundStyle(TWColor.ink3)
+                    Text(mindAdvice)
+                        .font(.tw(12, .medium))
+                        .foregroundStyle(TWColor.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(11)
+            .background {
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(TWColor.amber.opacity(0.09))
+            }
+
+            hrvTrackView
+        }
+        .padding(16)
+        .twGlass(radius: 18)
+        .accessibilityIdentifier("mindBodyCard")
+    }
+
+    private func mindStat(_ title: String, _ value: String, _ tint: Color) -> some View {
+        VStack(spacing: 3) {
+            Text(title)
+                .font(.tw(9.5, .semibold))
+                .foregroundStyle(TWColor.ink3)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Text(value)
+                .font(.tw(13.5, .heavy))
+                .foregroundStyle(tint)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+                .contentTransition(.numericText())
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 9)
+        .background {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(tint.opacity(0.08))
+        }
+    }
+
+    private var sleepShortText: String {
+        let m = overviewSleepMin
+        if m <= 0 { return "—" }
+        return m >= 60 ? "\(m / 60)h\(String(format: "%02d", m % 60))m" : "\(m)m"
+    }
+
+    private var mindBalanceLabel: String {
+        guard autonomicRMSSD > 0 || autonomicSDNN > 0 else { return "待测量" }
+        let ratio = Double(autonomicRMSSD) / Double(max(autonomicSDNN, 1))
+        if ratio >= 1.1 { return "副交感占优" }
+        if ratio <= 0.85 { return "交感偏活跃" }
+        return "自主神经平衡"
+    }
+
+    private var mindBalanceTint: Color {
+        switch mindBalanceLabel {
+        case "副交感占优": return TWColor.mint
+        case "交感偏活跃": return TWColor.amber
+        case "自主神经平衡": return TWColor.blue
+        default: return TWColor.ink3
+        }
+    }
+
+    /// 个人 HRV 平衡区间：最近有记录的那些天的最小值–最大值。
+    private var hrvSeries: [(label: String, value: Int)] {
+        var arr: [(label: String, value: Int)] = store.logs.compactMap { log in
+            guard log.hrv > 0 else { return nil }
+            return (String(log.id.dropFirst(5)), log.hrv)
+        }
+        let today = DateFormatter.twDay.string(from: Date())
+        if overviewHRVValue > 0 {
+            let todayLabel = String(today.dropFirst(5))
+            if let i = arr.lastIndex(where: { $0.label == todayLabel }) {
+                arr[i].value = overviewHRVValue
+            } else {
+                arr.append((todayLabel, overviewHRVValue))
+            }
+        }
+        return Array(arr.suffix(14))
+    }
+
+    private var mindBalanceRange: String {
+        let vals = hrvSeries.map(\.value)
+        guard let lo = vals.min(), let hi = vals.max() else { return "—" }
+        return lo == hi ? "\(lo) ms" : "\(lo)–\(hi) ms"
+    }
+
+    private var hrvTrackView: some View {
+        let series = hrvSeries
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("HRV 轨迹 · 最近 \(series.count) 次")
+                    .font(.tw(10.5, .semibold))
+                    .foregroundStyle(TWColor.ink3)
+                Spacer()
+                Text("全天心率与 HRV 实时轨迹由指尖测量逐步补齐")
+                    .font(.tw(9))
+                    .foregroundStyle(TWColor.ink3.opacity(0.7))
+            }
+            if series.count >= 2 {
+                GeometryReader { geo in
+                    let w = geo.size.width
+                    let h = geo.size.height
+                    let vals = series.map { Double($0.value) }
+                    let lo = vals.min() ?? 0
+                    let hi = vals.max() ?? 1
+                    let span = max(hi - lo, 1)
+                    let pts = vals.enumerated().map { idx, v in
+                        CGPoint(x: w * CGFloat(idx) / CGFloat(max(1, vals.count - 1)),
+                                y: h - CGFloat((v - lo) / span) * (h - 8) - 4)
+                    }
+                    ZStack(alignment: .bottomLeading) {
+                        Path { p in
+                            p.addLines(pts)
+                        }
+                        .stroke(LinearGradient(colors: [TWColor.mint, TWColor.blue],
+                                               startPoint: .leading, endPoint: .trailing),
+                                style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                        if let last = pts.last {
+                            Circle().fill(TWColor.mint)
+                                .frame(width: 6, height: 6)
+                                .position(last)
+                        }
+                    }
+                }
+                .frame(height: 54)
+                HStack {
+                    Text(series.first?.label ?? "")
+                    Spacer()
+                    Text(series.last?.label ?? "")
+                }
+                .font(.tw(9, .medium))
+                .foregroundStyle(TWColor.ink3.opacity(0.75))
+            } else {
+                Text("记录两次以上 HRV（指尖测 30 秒即可）就能看到自己的轨迹。")
+                    .font(.tw(11))
+                    .foregroundStyle(TWColor.ink3)
+            }
+        }
+    }
+
+    private var mindAdvice: String {
+        let sleep = overviewSleepMin
+        if sleep > 0 && sleep < 360 {
+            return "昨晚只睡了 \(sleep / 60) 小时 \(sleep % 60) 分，今天训练降一档，午间补 20 分钟小睡，别硬冲大重量。"
+        }
+        if mindBalanceLabel == "交感偏活跃" {
+            return "交感神经偏活跃，先做 5 分钟慢呼吸或散步，今晚提前 30 分钟放下手机。"
+        }
+        if mindBalanceLabel == "副交感占优" {
+            return "副交感神经占优，恢复不错，可以按计划练力量；练后补水 500ml。"
+        }
+        if store.exerciseMin >= 30 {
+            return "今天已经动够 \(Int(store.exerciseMin.rounded())) 分钟，晚上早点睡，把恢复接上。"
+        }
+        return "状态平稳。今天抽 10 分钟快走或拉伸，睡前把屏幕放远一点。"
     }
 
     private var weeklyCard: some View {

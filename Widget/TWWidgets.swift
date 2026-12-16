@@ -27,7 +27,11 @@ struct TWTodayProvider: TimelineProvider {
     func placeholder(in context: Context) -> TWTodayEntry {
         TWTodayEntry(date: Date(), snap: TWWidgetSnapshot(picks: ["杠铃平板卧推", "高位下拉", "杠铃深蹲"],
                                                           weekSets: 9, weekTarget: 14,
-                                                          updated: Date().timeIntervalSince1970))
+                                                          updated: Date().timeIntervalSince1970,
+                                                          goalDone: 2, goalTotal: 4,
+                                                          steps: 1689, waterML: 1550,
+                                                          waterCups: 6, waterTarget: 8,
+                                                          waterTargetML: 2000))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (TWTodayEntry) -> Void) {
@@ -52,8 +56,8 @@ struct TWTodayWidget: Widget {
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
                 }
         }
-        .configurationDisplayName("今日推荐")
-        .description("今天最该练的三个动作，以及本周组数进度。")
+        .configurationDisplayName("今日目标")
+        .description("今日目标完成度、步数与饮水，一键 +300ml。")
         .supportedFamilies([.systemSmall, .systemMedium,
                             .accessoryRectangular, .accessoryInline])
     }
@@ -88,9 +92,107 @@ struct TWTodayView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         default:
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 5) {
-                    Image(systemName: "bolt.heart.fill")
+            if let snap = entry.snap, let total = snap.goalTotal, total > 0 {
+                goalView(snap, total: total)
+            } else {
+                picksView
+            }
+        }
+    }
+
+    /// 今日目标：50% 环 + 2/4 项 + 步数 / 饮水，带一键 +300ml。
+    private func goalView(_ snap: TWWidgetSnapshot, total: Int) -> some View {
+        let pct = snap.goalPct
+        let done = snap.goalDone ?? 0
+        let steps = snap.steps ?? 0
+        let water = snap.waterML ?? 0
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 5) {
+                Image(systemName: "target")
+                    .font(.system(size: 11, weight: .bold))
+                Text("今日目标")
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                Spacer(minLength: 0)
+                Text(entry.date, format: .dateTime.month(.defaultDigits).day())
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
+            .foregroundStyle(.white)
+
+            HStack(alignment: .center, spacing: 10) {
+                ZStack {
+                    Circle()
+                        .stroke(.white.opacity(0.16), lineWidth: 6)
+                    Circle()
+                        .trim(from: 0, to: max(0.02, pct))
+                        .stroke(LinearGradient(colors: [Color(red: 0.98, green: 0.50, blue: 0.68),
+                                                        Color(red: 0.62, green: 0.45, blue: 1.0)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                                style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Text("\(Int((pct * 100).rounded()))%")
+                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                        .minimumScaleFactor(0.7)
+                }
+                .frame(width: 54, height: 54)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(done)/\(total) 项")
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                    HStack(spacing: 4) {
+                        Image(systemName: "shoeprints.fill")
+                            .font(.system(size: 9, weight: .bold))
+                        Text("步数 \(steps.formatted())")
+                            .font(.system(size: 10, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle(.white.opacity(0.82))
+                    HStack(spacing: 4) {
+                        Image(systemName: "drop.fill")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Color(red: 0.55, green: 0.85, blue: 1.0))
+                        Text("饮水 \(water) ml")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.82))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Spacer(minLength: 1)
+                        Link(destination: URL(string: "twfit://water?ml=300")!) {
+                            Text("+300ml")
+                                .font(.system(size: 9, weight: .heavy, design: .rounded))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 7)
+                                .frame(height: 20)
+                                .background {
+                                    Capsule().fill(LinearGradient(colors: [Color(red: 0.25, green: 0.55, blue: 1.0),
+                                                                           Color(red: 0.30, green: 0.85, blue: 0.75)],
+                                                                  startPoint: .leading, endPoint: .trailing))
+                                }
+                        }
+                    }
+                }
+            }
+
+            if family == .systemMedium {
+                Text("今天练：" + (picks.isEmpty ? "打开 App 生成推荐" : picks.prefix(3).joined(separator: " · ")))
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.62))
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(4)
+        .widgetURL(URL(string: "twfit://today"))
+    }
+
+    /// 老快照 / 无 App Group 时退回原来看板：今日推荐三动作 + 本周组数。
+    private var picksView: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: "bolt.heart.fill")
                         .font(.system(size: 11, weight: .bold))
                     Text("今天练什么")
                         .font(.system(size: 12, weight: .heavy, design: .rounded))
@@ -150,7 +252,6 @@ struct TWTodayView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(4)
             .widgetURL(URL(string: "twfit://lib"))
-        }
     }
 }
 

@@ -33,6 +33,10 @@ on:
         description: "只拍夜琉璃的洞悉三屏与设置页（验证深色修复）"
         type: boolean
         default: false
+      focus105:
+        description: "只拍 3.105 新页面 + 夜琉璃四屏（首页情绪卡/逐组卡/身体六卡/饮食速记）"
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -138,7 +142,7 @@ jobs:
             -sdk watchos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.104 \
+            MARKETING_VERSION=3.105 \
             CURRENT_PROJECT_VERSION=$((300 + ${{ github.run_number }})) \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -166,7 +170,7 @@ jobs:
             -sdk iphoneos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.104 \
+            MARKETING_VERSION=3.105 \
             CURRENT_PROJECT_VERSION=$((300 + ${{ github.run_number }})) \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -220,14 +224,17 @@ jobs:
 
       - name: Capture simulator screenshots
         # push 跑完整主题矩阵；手动构建只拍当前主要页面，避免 40 分钟全量截图。
-        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots || inputs.nightglass_only) }}
+        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots || inputs.nightglass_only || inputs.focus105) }}
         continue-on-error: true
         env:
           DUO_ONLY: ${{ inputs.duo_only && '1' || '0' }}
           AUDIT_ONLY: ${{ inputs.pose_audit && '1' || '0' }}
           NIGHTGLASS_ONLY: ${{ inputs.nightglass_only && '1' || '0' }}
+          FOCUS105: ${{ inputs.focus105 && '1' || '0' }}
         run: |
-          if [ "${{ inputs.nightglass_only }}" = "true" ]]; then
+          if [ "${{ inputs.focus105 }}" = "true" ]; then
+            perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
+          elif [ "${{ inputs.nightglass_only }}" = "true" ]; then
             perl -e 'alarm 900; exec @ARGV' bash Tools/capture_current.sh
           elif [ "${{ inputs.screenshots }}" = "true" ]; then
             perl -e 'alarm 1200; exec @ARGV' bash Tools/capture_current.sh

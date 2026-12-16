@@ -108,7 +108,9 @@ enum MoveMediaLibrary {
         "龙旗": MoveMedia(startAsset: "mv_88_0", endAsset: "mv_88_1", primary: ["腹直肌"], secondary: []),
     ]
 
-    static let all: [String: MoveMedia] = base.merging(extraMoveMedia) { _, new in new }
+    static let all: [String: MoveMedia] = base
+        .merging(extraMoveMedia) { _, new in new }
+        .merging(extraMoveMedia245) { _, new in new }
 
     static func media(for name: String) -> MoveMedia? { all[name] }
     static func hasMedia(_ name: String) -> Bool { all[name] != nil }

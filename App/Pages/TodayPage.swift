@@ -22,6 +22,8 @@ struct TodayPage: View {
     @AppStorage("tw.home.hideTip") private var hideTip = false
     /// 备份提醒点叉后静默 7 天，不要每次打开都顶在首屏
     @AppStorage("tw.backupSnooze") private var backupSnooze = 0.0
+    /// 每天的情绪打卡（yyyy-MM-dd → mood id），首页卡片显示最近一条。
+    @State private var moodLog: [String: String] = TWMoodLog.load()
     var onOpenFlow: () -> Void = {}
     var onOpenMove: (String) -> Void = { _ in }
 
@@ -38,8 +40,9 @@ struct TodayPage: View {
         VStack(spacing: 0) {
             header
                 .padding(.bottom, 8)
-            rockAIPill
-                .padding(.bottom, 6)
+            // 参考片首屏：标题下面先问「你此刻情绪怎样？」，再是七日条和大环。
+            moodHeroCard
+                .padding(.bottom, 8)
             rockDateStrip
                 .padding(.bottom, 8)
             if let issue = store.saveIssue {
@@ -103,17 +106,20 @@ struct TodayPage: View {
                     tipCard
                         .twGlass(radius: 20)
                 }
-
-                moodRow
-                    .twGlass(radius: 20)
             }
         }
         .opacity(appeared ? 1 : 0)
         .offset(y: appeared ? 0 : 12)
         .onAppear {
             withAnimation(.easeOut(duration: 0.5)) { appeared = true }
+            let args = ProcessInfo.processInfo.arguments
+            // 模拟器截图专用：给情绪卡造一条昨天的记录，不改真实用户数据。
+            if args.contains("-twDemoData"), moodLog.isEmpty {
+                let y = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
+                moodLog = TWMoodLog.record("calm", day: DateFormatter.twDay.string(from: y))
+            }
             // 模拟器截图专用：直接打开设置页，验收主题选择卡本身。
-            if ProcessInfo.processInfo.arguments.contains("-twOpenSettings") {
+            if args.contains("-twOpenSettings") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
                     showSettings = true
                 }
@@ -1134,34 +1140,106 @@ struct TodayPage: View {
         .padding(14)
     }
 
-    private var moodRow: some View {
+    /// 首页顶部情绪卡：粉边描线，一眼看到此刻状态和最近一次打卡。
+    private var moodHeroCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("今天感觉怎么样")
-                    .font(TWFont.body.weight(.semibold))
-                    .foregroundStyle(TWColor.ink2)
-                Spacer()
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("你此刻情绪怎样？")
+                        .font(.tw(15, .bold))
+                        .foregroundStyle(TWColor.ink)
+                    Text("停一秒，看看此刻的自己")
+                        .font(.tw(10.5))
+                        .foregroundStyle(TWColor.ink3)
+                }
+                Spacer(minLength: 4)
                 Text(moodLabel)
-                    .font(.tw(13, .semibold))
-                    .foregroundStyle(TWColor.purple)
+                    .font(.tw(11, .semibold))
+                    .foregroundStyle(TWColor.pink)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background { Capsule().fill(TWColor.pink.opacity(0.12)) }
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 ForEach(moods) { m in
                     MoodChip(
                         option: m,
                         selected: store.mood == m.id,
-                        onTap: { store.mood = m.id }
+                        onTap: {
+                            store.setMood(m.id)
+                            moodLog = TWMoodLog.record(m.id)
+                        }
                     )
                 }
             }
+
+            if let latest = moodRecent {
+                HStack(spacing: 5) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.tw(9.5, .semibold))
+                        .foregroundStyle(TWColor.ink3)
+                    Text("最近记录 · \(latest.day) \(latest.emoji) \(latest.name)")
+                        .font(.tw(10.5))
+                        .foregroundStyle(TWColor.ink3)
+                    Spacer(minLength: 0)
+                    if moodLog.count > 1 {
+                        Text("已记 \(moodLog.count) 天")
+                            .font(.tw(10.5, .semibold))
+                            .foregroundStyle(TWColor.pink.opacity(0.9))
+                    }
+                }
+            } else {
+                Text("点一个表情就算记下，以后能回看每天的情绪")
+                    .font(.tw(10.5))
+                    .foregroundStyle(TWColor.ink3)
+            }
         }
-        .padding(14)
+        .padding(13)
+        .background {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(scheme == .dark
+                      ? Color.white.opacity(0.055)
+                      : Color(red: 1.0, green: 0.985, blue: 0.99).opacity(0.94))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(TWColor.pink.opacity(0.42), lineWidth: 1.1)
+        }
+        .accessibilityIdentifier("moodHeroCard")
+    }
+
+    /// 最近一条情绪打卡：优先今天，其次按日期倒序。
+    private var moodRecent: (day: String, emoji: String, name: String)? {
+        let today = DateFormatter.twDay.string(from: Date())
+        let key: String
+        if moodLog[today] != nil {
+            key = today
+        } else if let latest = moodLog.keys.sorted(by: >).first {
+            key = latest
+        } else {
+            return nil
+        }
+        let id = moodLog[key] ?? store.mood
+        let opt = moods.first(where: { $0.id == id }) ?? moods[0]
+        let label: String
+        if key == today {
+            label = "今天"
+        } else if let d = DateFormatter.twDay.date(from: key) {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "zh_CN")
+            f.dateFormat = "M月d日"
+            label = f.string(from: d)
+        } else {
+            label = key
+        }
+        return (label, opt.emoji, opt.name)
     }
 
     private var moods: [MoodOption] {
         [
             MoodOption(id: "win",   name: "充沛", emoji: "😄"),
+            MoodOption(id: "calm",  name: "平静", emoji: "😌"),
             MoodOption(id: "ok",    name: "还行", emoji: "🙂"),
             MoodOption(id: "tired", name: "疲惫", emoji: "🥲"),
             MoodOption(id: "sleep", name: "缺觉", emoji: "😴")
@@ -1225,6 +1303,27 @@ struct MoodChip: View {
             }
         }
         .buttonStyle(.twQuiet)
+    }
+}
+
+/// 每天的情绪打卡存储（独立于 Store，轻量读写 UserDefaults）。
+enum TWMoodLog {
+    static let key = "tw.mood.log.v1"
+
+    static func load() -> [String: String] {
+        (UserDefaults.standard.dictionary(forKey: key) as? [String: String]) ?? [:]
+    }
+
+    @discardableResult
+    static func record(_ mood: String, day: String = DateFormatter.twDay.string(from: Date())) -> [String: String] {
+        var log = load()
+        log[day] = mood
+        if log.count > 90 {
+            let keep = log.keys.sorted(by: >).prefix(90)
+            log = log.filter { keep.contains($0.key) }
+        }
+        UserDefaults.standard.set(log, forKey: key)
+        return log
     }
 }
 
