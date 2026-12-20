@@ -98,9 +98,12 @@ struct SettingsSheet: View {
             }
             .onAppear {
                 if ProcessInfo.processInfo.arguments.contains("-twScrollBackup") {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
-                        withAnimation(.easeInOut(duration: 0.35)) {
-                            proxy.scrollTo("dataCard", anchor: .top)
+                    // 夜琉璃主题首帧布局/材质加载较慢，单次 1.1s 滚动会落空；分三次兜底落位。
+                    for delay in [1.0, 1.6, 2.2] {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                proxy.scrollTo("dataCard", anchor: .top)
+                            }
                         }
                     }
                 }

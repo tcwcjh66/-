@@ -119,6 +119,8 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
 
   if [ "${FOCUS107:-0}" = "1" ]; then
     # 3.107 新页面验收：提醒中心（浅色/夜琉璃）、设置数据备份卡、训练结算自动进阶建议。
+    # 首次安装后的第一拉偶尔还停在主屏/截图通道超时，先热身一次，正式 09 是第二次启动。
+    snap "$IPHONE" /tmp/focus107-warmup.png -twTheme mist -twOpenSettings -twOpenReminderCenter -twReminderDemo
     snap "$IPHONE" screenshots/09-reminder-center-mist.png -twTheme mist -twOpenSettings -twOpenReminderCenter -twReminderDemo
     snap "$IPHONE" screenshots/09b-reminder-center-nightglass.png -twTheme nightglass -twOpenSettings -twOpenReminderCenter -twReminderDemo
     snap "$IPHONE" screenshots/10-settings-backup-mist.png -twTheme mist -twOpenSettings -twScrollBackup -twDemoData
