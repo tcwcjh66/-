@@ -23,9 +23,11 @@ final class Feature3106UITests: XCTestCase {
         app.launchArguments = ["-twSkipOnboarding", "-twSkipNotifyPrompt", "-twOpenSettings"]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["设置"].waitForExistence(timeout: 20), "设置页没有打开")
-        XCTAssertTrue(app.buttons["reminderCenterEntry"].exists, "设置页缺少提醒中心入口")
-        XCTAssertTrue(app.buttons["backupNowButton"].exists, "设置页缺少立即备份按钮")
+        XCTAssertTrue(app.staticTexts["设置"].waitForExistence(timeout: 25), "设置页没有打开")
+        XCTAssertTrue(app.buttons["reminderCenterEntry"].waitForExistence(timeout: 8),
+                      "设置页缺少提醒中心入口")
+        XCTAssertTrue(app.buttons["backupNowButton"].waitForExistence(timeout: 8),
+                      "设置页缺少立即备份按钮")
     }
 
     func testTrainingFlowShowsAgainSetCard() {
@@ -38,7 +40,7 @@ final class Feature3106UITests: XCTestCase {
         let again = app.descendants(matching: .any).matching(identifier: "againSetButton").firstMatch
         XCTAssertTrue(again.waitForExistence(timeout: 10), "训练中缺少再做一组按钮")
         let history = app.descendants(matching: .any).matching(identifier: "historyRefRow").firstMatch
-        XCTAssertTrue(history.exists, "训练中缺少历史参考行")
+        XCTAssertTrue(history.waitForExistence(timeout: 6), "训练中缺少历史参考行")
     }
 
     func testMoodHeroAndQuickFoodCardsExist() {

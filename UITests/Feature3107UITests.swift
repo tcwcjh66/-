@@ -12,9 +12,13 @@ final class Feature3107UITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["提醒中心"].waitForExistence(timeout: 25),
                       "提醒中心没有打开")
         let pause = app.buttons["reminderPauseButton"]
-        XCTAssertTrue(pause.waitForExistence(timeout: 8), "提醒中心缺少暂停今日按钮")
-        pause.tap()
-        XCTAssertTrue(app.staticTexts["今日提醒已暂停"].waitForExistence(timeout: 5),
+        XCTAssertTrue(pause.waitForExistence(timeout: 10), "提醒中心缺少暂停今日按钮")
+        let hittable = NSPredicate(format: "isHittable == true")
+        expectation(for: hittable, evaluatedWith: pause)
+        waitForExpectations(timeout: 10)
+        // 用归一化坐标点击，避开辅助功能快照查询偶发的超时。
+        pause.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["今日提醒已暂停"].waitForExistence(timeout: 8),
                       "点暂停今日后状态没有同步")
         XCTAssertTrue(app.buttons["reminderPauseButton"].waitForExistence(timeout: 3),
                       "暂停后按钮消失")

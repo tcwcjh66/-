@@ -3109,6 +3109,18 @@ final class TWStore: ObservableObject {
             if let v = newPhotos { self.mealPhotos = v }
             if let v = newSessions { self.sessions = v }
             self.migrateMoveCodes()
+            // UI 测试专用：等大数组加载完成后种一条昨天的深蹲成绩，验收训练页「历史参考」行。
+            if ProcessInfo.processInfo.arguments.contains("-twAutoHistory"), self.sessions.isEmpty {
+                let nm = "杠铃深蹲"
+                let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
+                let rec = SetRecord(move: nm, weight: 40, reps: 8,
+                                    date: DateFormatter.twDay.string(from: yesterday),
+                                    rir: 2, warmup: false,
+                                    moveCode: MoveMediaLibrary.code(for: nm))
+                self.sessions = [SessionLog(date: rec.date, plan: "5×5 新手力量", day: "训练 A",
+                                            moves: 1, sets: 1, minutes: 1,
+                                            moveNames: [nm], records: [rec])]
+            }
             self.heavyLoaded = true
             TWLog.add("store", "大数组就绪 · 饮食 \(newMeals?.count ?? 0) 条 · 训练 \(newSessions?.count ?? 0) 场"
                       + (migrated ? " · 已迁到分文件" : ""))

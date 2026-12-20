@@ -209,21 +209,7 @@ struct FlowPage: View {
                     summaryStreak = max(1, store.trainingStreak)
                 }
             }
-            // UI 测试专用：种一条昨天的历史成绩，验收「历史参考」行。
-            if args.contains("-twAutoStart"), args.contains("-twAutoHistory"),
-               store.sessionStart == nil, store.sessions.isEmpty {
-                let nm = day.items.first.map { swapped[$0.name] ?? $0.name } ?? ""
-                if !nm.isEmpty {
-                    let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
-                    let rec = SetRecord(move: nm, weight: 40, reps: 8,
-                                        date: DateFormatter.twDay.string(from: yesterday),
-                                        rir: 2, warmup: false,
-                                        moveCode: MoveMediaLibrary.code(for: nm))
-                    store.sessions.insert(SessionLog(date: rec.date, plan: plan.name, day: day.title,
-                                                     moves: 1, sets: 1, minutes: 1,
-                                                     moveNames: [nm], records: [rec]), at: 0)
-                }
-            }
+            
             if args.contains("-twAutoStart"), store.sessionStart == nil {
                 startTraining()
                 if args.contains("-twAutoSets"), !activeMove.isEmpty {
