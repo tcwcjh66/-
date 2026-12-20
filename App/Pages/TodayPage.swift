@@ -1206,6 +1206,7 @@ struct TodayPage: View {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(TWColor.pink.opacity(0.42), lineWidth: 1.1)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("moodHeroCard")
     }
 

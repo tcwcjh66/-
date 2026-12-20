@@ -92,15 +92,22 @@ final class MoveDetailUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["界面主题"].waitForExistence(timeout: 20),
                       "设置页没有打开主题选择")
 
-        let ids = ["mist", "ocean", "sunset", "forest", "sakura", "graphite", "cream"]
+        let ids = ["rockdaily", "nightglass", "mist", "ocean", "sunset", "forest", "sakura", "graphite", "cream"]
         for id in ids {
-            XCTAssertTrue(app.buttons["themeCard-\(id)"].waitForExistence(timeout: 5),
+            let card = app.buttons["themeCard-\(id)"]
+            for _ in 0..<3 where !card.exists {
+                app.swipeUp()
+            }
+            XCTAssertTrue(card.waitForExistence(timeout: 5),
                           "主题选择卡缺了 \(id)")
         }
 
-        app.buttons["themeCard-graphite"].tap()
+        let target = app.buttons["themeCard-cream"]
+        if !target.isHittable { app.swipeUp() }
+        XCTAssertTrue(target.isHittable, "奶油主题卡不在可点区域")
+        target.tap()
         let apply = app.buttons["应用主题"]
-        XCTAssertTrue(apply.waitForExistence(timeout: 5), "选中石墨后没有出现应用按钮")
+        XCTAssertTrue(apply.waitForExistence(timeout: 5), "选中奶油后没有出现应用按钮")
         apply.tap()
         XCTAssertTrue(app.staticTexts["今天"].waitForExistence(timeout: 12),
                       "应用主题后没有回到首页")

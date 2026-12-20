@@ -31,7 +31,7 @@ final class Feature3106UITests: XCTestCase {
     func testTrainingFlowShowsAgainSetCard() {
         let app = XCUIApplication()
         app.launchArguments = ["-twSkipOnboarding", "-twSkipNotifyPrompt",
-                               "-twTab", "train", "-twAutoStart", "-twAutoSets"]
+                               "-twTab", "train", "-twAutoStart", "-twAutoSets", "-twAutoHistory"]
         app.launch()
 
         XCTAssertTrue(app.staticTexts["训练"].waitForExistence(timeout: 25), "训练页没有打开")
@@ -48,7 +48,8 @@ final class Feature3106UITests: XCTestCase {
 
         let mood = app.descendants(matching: .any).matching(identifier: "moodHeroCard").firstMatch
         XCTAssertTrue(mood.waitForExistence(timeout: 25), "首页缺少情绪卡")
-        XCTAssertTrue(app.buttons["moodChip-calm"].exists, "情绪卡缺少平静选项")
+        let calm = app.descendants(matching: .any).matching(identifier: "moodChip-calm").firstMatch
+        XCTAssertTrue(calm.waitForExistence(timeout: 5), "情绪卡缺少平静选项")
     }
 
     func testDietQuickFoodAndBioOverview() {

@@ -67,6 +67,10 @@ struct ReminderCenterSheet: View {
                 TWNotify.reschedule()
             }
             loadFromDefaults()
+            // UI 冒烟专用：展开训练提醒时间选择器，不改真实通知排期。
+            if ProcessInfo.processInfo.arguments.contains("-twReminderTrain") {
+                trainOn = true
+            }
             Task {
                 if !ProcessInfo.processInfo.arguments.contains("-twSkipNotifyPrompt"),
                    activeCount > 0, !pausedToday {
