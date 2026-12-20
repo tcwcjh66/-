@@ -188,6 +188,27 @@ struct FlowPage: View {
         .onAppear {
             // 模拟器截图专用：直接开练并补两组，验收训练中逐组卡。
             let args = ProcessInfo.processInfo.arguments
+            // 模拟器截图专用：按计划目标补满前两个动作并直接结束，验收「下次怎么练」建议卡。
+            if args.contains("-twAutoAdvice"), store.sessionStart == nil {
+                startTraining()
+                for item in day.items.prefix(2) {
+                    let nm = swapped[item.name] ?? item.name
+                    let rep = TWProgression.parseReps(item.reps)
+                    let sets = max(1, firstInt(item.sets))
+                    let kg = store.lastRecord(move: nm)?.weight ?? 20
+                    for _ in 0..<sets {
+                        store.addSet(weight: kg, reps: rep.high, move: nm, rir: 2)
+                    }
+                }
+                if let e = store.endSession(plan: plan.name, day: day.title,
+                                            moves: day.items.count,
+                                            moveNames: day.items.map { $0.name },
+                                            plannedSets: planTotalSets) {
+                    summaryEntry = e
+                    summaryPrev = nil
+                    summaryStreak = max(1, store.trainingStreak)
+                }
+            }
             if args.contains("-twAutoStart"), store.sessionStart == nil {
                 startTraining()
                 if args.contains("-twAutoSets"), !activeMove.isEmpty {
@@ -228,6 +249,17 @@ struct FlowPage: View {
             }
             // 0 打字训练台：换动作自动带入上次重量/次数，不用键盘
             guard !name.isEmpty else { return }
+            // 练后采纳过进阶目标：下次优先带入建议重量
+            if let adviceKg = store.progressionOverride(plan: plan.name, day: day.title, move: name),
+               adviceKg > 0 {
+                setWeight = adviceKg
+                if let last = store.lastRecord(move: name) {
+                    setReps = last.reps
+                    if let r = last.rir { rir = r }
+                }
+                weightNote = "已采纳进阶建议 \(fmtKg(adviceKg))kg · 自动带入"
+                return
+            }
             guard let last = store.lastRecord(move: name), last.weight > 0 else { return }
             setWeight = last.weight
             setReps = last.reps
@@ -269,6 +301,7 @@ struct FlowPage: View {
                 TWRestLive.endAll()
                 TWNotify.playRestAlert()
                 TWVoice.announceNext(restNext)
+                advanceAfterRestIfNeeded()
                 pushLiveSync()
             }
         }
@@ -1047,7 +1080,28 @@ struct FlowPage: View {
     /// 锁屏卡上的「预计重量」：下一个动作上次练到的重量，没有就返回 0 不显示
     private func progressKg(for move: String) -> Double {
         guard !move.isEmpty else { return 0 }
+        if let kg = store.progressionOverride(plan: plan.name, day: day.title, move: move), kg > 0 {
+            return kg
+        }
         return store.lastRecord(move: move)?.weight ?? 0
+    }
+
+    /// 休息结束时，如果刚做完的动作已达到计划组数，自动把当前动作推进到下一个。
+    private func advanceAfterRestIfNeeded() {
+        guard store.sessionStart != nil, !restNext.isEmpty, restNext != activeMove,
+              !restFrom.isEmpty, activeMove == restFrom,
+              let item = planItem(for: restFrom) else { return }
+        let target = max(1, firstInt(item.sets))
+        let done = store.sessionRecords.filter { $0.move == restFrom && $0.warmup != true }.count
+        guard done >= target else { return }
+        let next = restNext
+        keepWatchValues = false
+        withAnimation(.snappy(duration: 0.25)) {
+            activeMove = next
+        }
+        weightNote = "上一动作已完成，自动进入 \(next)"
+        TWHaptic.tap(.soft)
+        pushLiveSync()
     }
 
     /// 休息卡上「下一个」那一行：带上上次重量，省得自己回忆
@@ -1403,6 +1457,11 @@ struct FlowPage: View {
     private func nextSetSuggestion(_ name: String) -> (kg: Double, reps: Int, rir: Int?)? {
         if let r = store.sessionRecords.last(where: { $0.move == name && $0.warmup != true }) {
             return (r.weight, r.reps, r.rir)
+        }
+        if let kg = store.progressionOverride(plan: plan.name, day: day.title, move: name), kg > 0 {
+            let last = store.lastRecord(move: name)
+            let targetLow = TWProgression.parseReps(planItem(for: name)?.reps ?? "").low
+            return (kg, last?.reps ?? targetLow, last?.rir)
         }
         if let r = store.lastRecord(move: name) {
             return (r.weight, r.reps, r.rir)
@@ -2122,7 +2181,10 @@ struct FlowPage: View {
             HStack(spacing: 10) {
                 Button {
                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    if remain == 0 { remain = total }
+                    if remain == 0 {
+                        remain = total
+                        advanceAfterRestIfNeeded()
+                    }
                     withAnimation(.snappy) { running.toggle() }
                     // 暂停就撤通知，继续就按剩余秒数重约一条
                     if running {

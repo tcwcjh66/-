@@ -1,6 +1,7 @@
 import SwiftUI
 import Combine
 import UIKit
+import CryptoKit
 
 enum TWTab: String, CaseIterable, Identifiable {
     // 顺序即底栏顺序：今天 → 记忆 → 训练 → 饮食 → 身体 → 动作库
@@ -565,6 +566,8 @@ final class TWStore: ObservableObject {
     @Published var restOverride: Int = 0
     /// 动作名 → 这个动作单独记住的休息秒数；优先级高于全局覆盖
     @Published var restByMove: [String: Int] = [:]
+    /// 练后采纳的进阶目标：key = plan|day|move，value = 下次该用的重量
+    @Published var progressionOverrides: [String: Double] = [:]
     /// 跨天游标（yyyy-MM-dd），用于每日自动归零
     @Published var lastDayKey: String = ""
 
@@ -622,6 +625,7 @@ final class TWStore: ObservableObject {
         static let cplans = "tw.cplans.v3"
         static let restOv = "tw.restOv.v3"
         static let restByMove = "tw.restByMove.v1"
+        static let progression = "tw.progressionOverrides.v1"
         static let dayKey = "tw.dayKey.v3"
         static let wextra = "tw.wextra.v2"
         static let cupsize = "tw.cupsize.v2"
@@ -705,6 +709,31 @@ final class TWStore: ObservableObject {
     /// 预设方案 + 自建方案，训练页统一从这里取
     var allPlans: [PlanTemplate] {
         planTemplates + customPlans.map { $0.template }
+    }
+
+    // MARK: - 自动进阶
+
+    /// 某次训练结束后按方案目标、实际组数/次数和 RIR 给出每个动作的进阶建议。
+    func progressionSuggestions(for entry: SessionLog) -> [TWProgression.Suggestion] {
+        guard let tpl = allPlans.first(where: { $0.name == entry.plan }),
+              let day = tpl.days.first(where: { $0.title == entry.day }) else { return [] }
+        let inputs = (entry.records ?? []).map {
+            TWProgression.SetInput(move: $0.move, weight: $0.weight, reps: $0.reps,
+                                   rir: $0.rir, warmup: $0.warmup)
+        }
+        return TWProgression.suggestions(records: inputs,
+                                         targets: TWProgression.targets(for: day))
+    }
+
+    func progressionOverride(plan: String, day: String, move: String) -> Double? {
+        progressionOverrides[TWProgression.key(plan: plan, day: day, move: move)]
+    }
+
+    /// 采纳建议：下一次同方案同训练日选中这个动作时，自动带入建议重量。
+    func acceptProgression(plan: String, day: String, move: String, kg: Double) {
+        guard kg > 0 else { return }
+        progressionOverrides[TWProgression.key(plan: plan, day: day, move: move)] = kg
+        persist()
     }
 
 
@@ -941,6 +970,7 @@ final class TWStore: ObservableObject {
         waterCups = max(0, min(waterCups + cups, 30))
         persistSoon()
         syncBadge()
+        TWNotify.skipNextWaterSlot()
     }
 
     /// 角标只在这里算：喝水、改目标、跨天归零都走同一条路，
@@ -959,6 +989,7 @@ final class TWStore: ObservableObject {
             gapDays: gapDays(),
             weeklyDone: weeklyDone(),
             weeklyGoal: weeklyGoal,
+            trainMinute: TWNotify.trainMinute,
             hasData: !sessions.isEmpty)
     }
 
@@ -972,6 +1003,7 @@ final class TWStore: ObservableObject {
         waterExtraML = total % cup
         persistSoon()
         syncBadge()
+        TWNotify.skipNextWaterSlot()
     }
 
     // MARK: - 围度历史
@@ -1741,7 +1773,7 @@ final class TWStore: ObservableObject {
         root["exportedAt"] = f.string(from: Date())
         root["app"] = "Persist 3.0"
         // 备份格式版本：以后加字段靠它判断要不要迁移
-        root["schemaVersion"] = 2
+        root["schemaVersion"] = TWBackup.schemaVersion
         root["build"] = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
         root["commit"] = Bundle.main.infoDictionary?["TWCommit"] as? String ?? ""
         root["steps"] = pedometerSteps
@@ -1773,6 +1805,7 @@ final class TWStore: ObservableObject {
         root["prsByCode"] = prsByCode
         root["prBestByCode"] = prBestByCode
         root["hiddenMoves"] = hiddenMoves
+        root["progressionOverrides"] = progressionOverrides
 
         if let data = try? JSONEncoder().encode(meals),
            let obj = try? JSONSerialization.jsonObject(with: data) {
@@ -1798,6 +1831,7 @@ final class TWStore: ObservableObject {
            let obj = try? JSONSerialization.jsonObject(with: data) {
             root["customFoods"] = obj
         }
+        if let sum = TWBackup.digest(root) { root["checksum"] = sum }
 
         guard let data = try? JSONSerialization.data(withJSONObject: root,
                                                     options: [.prettyPrinted, .sortedKeys]),
@@ -1814,14 +1848,12 @@ final class TWStore: ObservableObject {
     /// 把导出的 JSON 回灌进来。换手机、重装之后靠这个捡回历史。
     @discardableResult
     func importJSON(_ data: Data) throws -> Int {
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              (root["app"] as? String).map({ $0.contains("Persist") || $0.contains("天才威") }) == true else {
-            TWLog.add("import", "导入失败：不是 Persist 的备份文件（改名前的旧备份也认）")
-            throw ImportError()
+        let summary = try TWBackup.inspect(data)
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw TWBackup.BackupError.notPersist
         }
-        // 老备份没有这个字段，按 1 处理；以后加字段靠它判断要不要迁移
-        let schema = (root["schemaVersion"] as? NSNumber)?.intValue ?? 1
-        TWLog.add("import", "开始导入 · schema \(schema)")
+        let schema = summary.schema
+        TWLog.add("import", "开始导入 · schema \(schema) · \(summary.total) 条记录")
         // 覆盖之前先给当前数据留一份快照，恢复错了还能回滚
         TWBackup.writeNow(build: exportJSON())
 
@@ -1871,6 +1903,7 @@ final class TWStore: ObservableObject {
             prBestByCode = v
         }
         if let v = root["hiddenMoves"] as? [String] { hiddenMoves = v }
+        if let v = dec("progressionOverrides", [String: Double].self) { progressionOverrides = v }
 
         if let v = dec("meals", [MealEntry].self) { meals = v; restored += v.count }
         if let v = dec("dailyLogs", [DayLog].self) { logs = v }
@@ -1891,6 +1924,7 @@ final class TWStore: ObservableObject {
             d.removeObject(forKey: key)
         }
 
+        progressionOverrides = [:]
         moveKcal = 0
         exerciseMin = 0
         standHours = 0
@@ -2831,6 +2865,9 @@ final class TWStore: ObservableObject {
         if let v = try? JSONEncoder().encode(restByMove) {
             d.set(v, forKey: Key.restByMove)
         }
+        if let v = try? JSONEncoder().encode(progressionOverrides) {
+            d.set(v, forKey: Key.progression)
+        }
         d.set(lastDayKey, forKey: Key.dayKey)
         if let v = try? JSONEncoder().encode(mealHistory) {
             d.set(v, forKey: Key.mhist)
@@ -3002,6 +3039,10 @@ final class TWStore: ObservableObject {
         if let v = d.data(forKey: Key.restByMove),
            let decoded = try? JSONDecoder().decode([String: Int].self, from: v) {
             restByMove = decoded
+        }
+        if let v = d.data(forKey: Key.progression),
+           let decoded = try? JSONDecoder().decode([String: Double].self, from: v) {
+            progressionOverrides = decoded
         }
         lastDayKey = d.string(forKey: Key.dayKey) ?? ""
         mindfulMin = d.integer(forKey: Key.mindmin)

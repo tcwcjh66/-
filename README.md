@@ -1,126 +1,118 @@
-# Persist · iPhone App 工程
+# Persist · 原生 iOS / watchOS 健身与健康记录 App
 
-这不是网页，是一个可以在 Xcode 里编译出 `.ipa` 安装包的原生 iOS 工程（Capacitor 7 壳 + 单页应用内容 + HealthKit 原生桥）。
+Persist 是一个完全原生的 SwiftUI 工程：iPhone 主 App + Apple Watch App + 桌面/锁屏/控制中心小组件，围绕训练、饮食、身体数据、饮水、睡眠与随身记忆做本地优先的记录。数据默认只存本机（`UserDefaults` + `Documents`），不联网、不上传。
 
-Bundle ID：`com.tiancaiwei.app`
-App 名称：Persist
-版本：1.0.0
-
----
-
-## 一、最短路径（约 20 分钟，全程在 Windows 上完成）
-
-你没有 Mac，所以用云端的 macOS 机器编译。GitHub 免费账号即可。
-
-### 1. 注册 / 登录 GitHub
-打开 https://github.com ，注册一个账号（免费）。
-
-### 2. 新建仓库
-右上角 `+` → `New repository` → 名字填 `tiancaiwei-app` → 选 **Private** → `Create repository`。
-
-### 3. 上传工程
-在新建的仓库页面点 `uploading an existing file`，把这个文件夹里的**全部内容**拖进去
-（除了 `node_modules` 和 `ios/App/Pods`，本来也没有）→ 底部 `Commit changes`。
-
-> 拖拽上传对文件夹层级支持不好，更稳的方式是用 GitHub Desktop（免费）
-> 或命令行：先装 Git，然后在工程目录执行
-> ```
-> git init
-> git add .
-> git commit -m "init"
-> git branch -M main
-> git remote add origin https://github.com/<你的用户名>/tiancaiwei-app.git
-> git push -u origin main
-> ```
-
-### 4. 让它自动编译
-仓库顶部 `Actions` 标签 → 如果提示启用 Workflow，点 `I understand my workflows, go ahead and enable them`。
-工作流 `Build iPhone IPA` 会自动跑（首次约 15–25 分钟，之后有缓存会快很多）。
-
-### 5. 下载 ipa
-跑完后进入这次运行 → 页面底部 `Artifacts` → 下载 `TianCaiWei-unsigned-ipa`（一个 zip）。
-解压得到 `TianCaiWei-unsigned.ipa`。
+- Bundle ID：`com.tiancaiwei.app`
+- 平台：iOS 17.0+ / watchOS 10.0+
+- 当前版本：**3.107**（见 `VERSION` 与 `App/Pages/ChangeLogSheet.swift`）
+- 工程生成：[XcodeGen](https://github.com/yonaskolb/XcodeGen)，配置在 `project.yml`，不提交 `.xcodeproj` 手改冲突
 
 ---
 
-## 二、把 ipa 装进 iPhone（Windows 即可，免费 Apple ID）
+## 一、功能地图
 
-免费 Apple ID 签名的签名有效期是 **7 天**，到期要重新签一次，这是 Apple 的规则。
-
-### 1. 装签名工具
-Windows 上装 **Sideloadly**：https://sideloadly.io
-
-### 2. 装 iTunes 驱动
-Sideloadly 依赖 Apple 的驱动，从 Microsoft Store 装 **iTunes**（或 iCloud）即可，不需要登录 iTunes。
-
-### 3. 装 App
-1. iPhone 用数据线连电脑，手机上点「信任此电脑」。
-2. 打开 Sideloadly，把 `TianCaiWei-unsigned.ipa` 拖进去。
-3. `Apple ID` 填你的 Apple ID，`Password` 填密码（如果开了双重认证，用 App 专用密码，在 appleid.apple.com 生成）。
-4. 点 `Start`，等进度走完。
-
-### 4. 手机上放行
-设置 → 通用 → VPN 与设备管理 → 开发者 App → 点你的 Apple ID → 信任。
-
-### 5. 首次打开
-如果提示「不受信任的开发者」，回上一步确认信任；iOS 17/18 还可能要
-设置 → 隐私与安全性 → 开发者模式 → 打开 → 重启手机。
+| 模块 | 位置 | 说明 |
+| --- | --- | --- |
+| 今天 | `App/Pages/TodayPage.swift` | 首页主环、情绪卡、今日记录、饮水、周进度、备份提醒 |
+| 训练 | `App/Pages/FlowPage.swift` | 计划训练日、逐组记录、片重微调、休息倒计时、Live Activity、手表联动、练后结算 |
+| 训练自动进阶 | `App/Services/TWProgression.swift` + `SessionSummarySheet.swift` | 结算页按完成组数 / 次数上限 / RIR 给出 +2.5/+5 kg、保持或减载建议，一键采纳后下次自动带入 |
+| 动作库 | `App/Pages/LibraryPage.swift`、`App/Data/MovePack*.swift` | 245 个动作、88 个精讲、实拍双帧、3D 姿态、搜索筛选 |
+| 饮食 | `App/Pages/DietPage.swift`、`App/Services/Food*.swift` | 拍照识别、条码、常吃、速记 chips、营养拆分 |
+| 身体 | `App/Pages/BodyPage.swift`、`App/Data/Memory.swift` 等 | 步数、睡眠、饮水、HRV、体重/围度、进度照、周报 |
+| 洞悉 | `App/Pages/MemoryPage.swift` 等 | 随身录音、每日复盘、胶囊架、角色图鉴 |
+| 提醒中心 | `App/Pages/ReminderCenterSheet.swift`、`App/Services/TWNotify.swift` | 喝水/久坐/训练/称重/睡前/周报/到期统一配置，暂停今日、训练日单独时间、记水跳过下一次 |
+| 备份 | `App/Data/TWBackup.swift`、`App/Pages/SettingsSheet.swift` | schema v3 + SHA-256 校验，自动备份 7 份、导入快照 3 份，可存「文件」/ iCloud Drive |
+| 小组件 | `Widget/TWWidgets.swift`、`Shared/WidgetSnapshot.swift`、`Shared/QuickIntents.swift` | 今日目标、饮水、锁屏、StandBy、iOS 18 控制中心；App Group 可用时原地记水 |
+| 手表 | `WatchApp/` | 独立训练、表盘、抬腕补水、逐组卡、离线队列补传、数码表冠调重量 |
+| 主题 | `App/ThemeCatalog.swift`、`App/ThemeTexture.swift` | 9 套主题（含夜琉璃强制深色），统一设计 token |
 
 ---
 
-## 三、关于你要的同步功能（必须说清楚）
-
-| 需求 | 现状 | 原因 / 怎么做 |
-|---|---|---|
-| **Apple Watch 数据** | 已接入，需正式签名 | 手表的心率/HRV/步数/活动能量本来就写进 Apple 健康，App 从 HealthKit 读，**不需要单独的手表 App**。但 HealthKit 能力免费签名不给。 |
-| **Apple 健康（HealthKit）** | 代码已写好 | 需要 $99/年开发者账号，在 Xcode 里给 target 勾上 HealthKit 能力，重新出包。免费签名会直接拒绝授权。 |
-| **微信** | 只能“分享” | 微信不开放运动/健康数据接口。App 内可以把训练卡片、饮食日报通过系统分享面板发到微信（微信会出现在分享列表里），但不能读微信运动的数据。 |
-| **Keep** | 只能间接 | Keep 没有公开 API。如果 Keep 把训练记录写进了 Apple 健康，我们可以从 HealthKit 读到并标出来源；反方向（我们写进 Keep）做不到。 |
-
-### 开通 HealthKit 的两步（等你决定上 $99 账号时）
-
-1. 在 Xcode 中打开 `ios/App/App.xcworkspace` → target `App` → `Signing & Capabilities` → `+ Capability` → 选 **HealthKit**。
-2. 重新 Archive 出包、重新安装。App 里「生物感知 → 设备与数据同步」点“授权并同步”即可。
-
-代码已经全部就位（`ios/App/App/AppDelegate.swift` 里的 `HealthBridgePlugin`），开通 capability 后无需改任何代码。
-
----
-
-## 四、改内容怎么更新
-
-界面与功能都在 `www/index.html` 这一个文件里（样式、脚本、图片已全部内联，可离线运行）。
-改完后执行：
+## 二、目录结构
 
 ```
-npx cap copy ios
-npx cap sync ios
-python3 scripts/postsync.py
-```
-
-然后重新 push 触发云构建即可。
-
----
-
-## 五、目录说明
-
-```
-www/index.html              ← App 的全部界面与逻辑（内联单文件）
-www/icon-1024.png           ← 图标源图
-ios/App/App/AppDelegate.swift ← 含 HealthKit 原生桥 HealthBridgePlugin
-ios/App/App/Info.plist      ← 相机/相册/健康权限说明、竖屏、arm64
-ios/App/App/Assets.xcassets/AppIcon.appiconset ← 双态图标（浅色 + 深色）
-scripts/postsync.py         ← 注册原生插件到 Capacitor 配置
-.github/workflows/build-ipa.yml ← 云构建脚本（出未签名 ipa）
-capacitor.config.json       ← Bundle ID / 名称 / 状态栏
+App/              主 App 源码（Data / Pages / Services / Design / Assets.xcassets）
+Shared/           主 App 与 Widget 共用（快照、快捷 Intent、表盘主题）
+WatchApp/         watchOS 独立 App
+Widget/           WidgetKit 扩展（桌面/锁屏/StandBy/控制中心）
+Tests/            纯逻辑 XCTest 单测
+UITests/          XCUITest 冒烟用例
+Tools/            截图与验收脚本（capture_current.sh 等）
+project.yml       XcodeGen 工程定义
+.github/workflows/build-ipa.yml   GitHub Actions 云构建、测试与截图
+VERSION           当前版本号（MARKETING_VERSION 同步）
 ```
 
 ---
 
-## 六、常见编译失败
+## 三、构建与测试
 
-| 报错 | 处理 |
-|---|---|
-| `pod install` 失败 | 重跑一次 Actions（网络抖动）；或把 Podfile 的 `platform :ios` 改成 `15.0` |
-| `No signing certificate` | 正常工作流里已经 `CODE_SIGNING_ALLOWED=NO`，若你本地 Xcode 编译才需要处理 |
-| 上传后 Actions 不触发 | 检查 `.github/workflows/build-ipa.yml` 是否在仓库根目录下 |
-| 装完闪退 | 多半是 7 天签名过期，重新用 Sideloadly 签一次 |
+### 云构建（无需 Mac）
+
+推送到 GitHub 后在 Actions 手动触发 `build-ipa`，或让 `v3.76-compact` / `main` 的 PR 与每周定时任务自动跑测试：
+
+1. GitHub 仓库 → **Actions** → `build-ipa` → **Run workflow**
+2. 选择分支与 runner（默认 `macos-15-intel`，也可 `macos-15`）
+3. 常用输入：
+   - `tests_only` + `logic_only`：只跑单测
+   - `tests_only`：跑单测 + UI 测试（失败即红）
+   - `focus107`：构建后只拍 3.107 新页面（提醒中心、备份卡、结算自动进阶）
+   - `screenshots`：拍主要页面；`nightglass_only` / `focus105` / `focus106` 为历史验收分支
+4. 产物在运行页 **Artifacts**：`TianCaiWei-unsigned-ipa`（未签名 IPA，需自签工具安装）、`screenshots`、`test-log`、`build-log`
+
+版本号由 workflow 注入：`MARKETING_VERSION=3.107`，`CURRENT_PROJECT_VERSION = 300 + run_number`，commit 前 7 位写入 `TWCommit`。
+
+### 本地构建（macOS + Xcode）
+
+```bash
+brew install xcodegen
+xcodegen generate
+open TianCaiWei.xcodeproj
+```
+
+命令行单测：
+
+```bash
+xcodebuild test -project TianCaiWei.xcodeproj \
+  -scheme TianCaiWeiTests \
+  -destination "platform=iOS Simulator,name=iPhone 16"
+```
+
+UI 测试：
+
+```bash
+xcodebuild test -project TianCaiWei.xcodeproj \
+  -scheme TianCaiWei \
+  -destination "platform=iOS Simulator,name=iPhone 16" \
+  -only-testing:TianCaiWeiUITests -parallel-testing-enabled NO
+```
+
+> 单测 target 只编译被测纯逻辑文件（见 `project.yml` 的 `TianCaiWeiTests.sources`），不拉起整个 App；新增纯逻辑文件记得同步加入 sources。
+
+---
+
+## 四、数据与备份
+
+- 自动备份：每天首次启动后台写一份到 `Documents/twbackup/tw-yyyy-MM-dd.json`，自动保留最近 7 份
+- 导入前快照：`tw-before-import-*.json`，保留最近 3 份
+- 导出格式：JSON，`schemaVersion: 3`，包含 `checksum`（对除 checksum 外整份 JSON 排序键序列化后做 SHA-256）
+- 导入校验（`TWBackup.inspect`）：拒绝非 JSON、非 Persist 文件、更高 schema 版本，以及校验和不匹配（schema ≥ 3 或带 checksum 字段时强制校验）；旧版无 checksum 的 schema 1/2 备份仍可恢复
+- 设置 → 数据：可「存到『文件』/ iCloud Drive」、立即备份、恢复最近自动备份、从文件导入，并显示占用体积与失败原因
+
+---
+
+## 五、手表与小组件说明
+
+- 手表逐组：手表点「完成一组」会写入本地离线队列（最多 50 条），通过 `sendMessage` 批量发送并等待 `watchSetsAck`；不可达时落 `applicationContext`，重连自动补传；手机端按事件 ID 持久去重
+- 数码表冠：重量输入区支持 Digital Crown 0.5 kg 步进，带触觉反馈并同步到手机
+- 小组件原地记水依赖 App Group（`TWWidgetStore.isShared`）。未配置 App Group 的免费签名环境会自动回退为深链打开 App 记水，不会失效
+- iOS 18 控制中心按钮通过 `OpenPersistIntent` 打开 App 并走 `twfit://water?ml=250` / `twfit://train?start=1` 路由
+
+---
+
+## 六、开发约定
+
+- 视觉：所有颜色/字号走 `TWColor` / `TWFont` token；新组件默认 `twGlass()` 玻璃材质；夜琉璃主题下需检查对比度
+- 文案：中文、短句、直接说结果；更新日志只写用户能感知的变化
+- 测试：纯逻辑优先放进独立 `enum`/`struct`（如 `TWProgression`、`TWReminderPlan`），单测目标不依赖 Store；UI 测试使用启动参数跳过引导（`-twSkipOnboarding -twSkipNotifyPrompt`）
+- 资产：动作图位于 `App/Assets.xcassets/MoveMedia`，保持 JPEG 512px 级轻量资产；避免引入 HEIC 导致 `Assets.car` 膨胀

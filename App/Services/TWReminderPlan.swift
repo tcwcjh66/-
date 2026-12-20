@@ -24,6 +24,15 @@ enum TWReminderPlan {
         return out
     }
 
+    /// 记录饮水后找下一个还没跳过的喝水时间点；今天没有更晚的时段就返回 nil。
+    static func nextSlotIndex(slots: [Slot], afterMinute: Int, skipped: Set<Int>) -> Int? {
+        let m = min(1439, max(0, afterMinute))
+        for (i, s) in slots.enumerated() where s.hour * 60 + s.minute > m && !skipped.contains(i) {
+            return i
+        }
+        return nil
+    }
+
     static func hm(_ minutes: Int) -> String {
         let m = ((minutes % 1440) + 1440) % 1440
         return String(format: "%02d:%02d", m / 60, m % 60)

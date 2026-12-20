@@ -12,6 +12,10 @@ struct TWWidgetBundle: WidgetBundle {
         TWWaterWidget()
         TWTrainWidget()
         TWStandByWidget()
+        if #available(iOS 18.0, *) {
+            TWControlWater()
+            TWControlTrain()
+        }
     }
 }
 
@@ -359,28 +363,37 @@ struct TWEntryView: View {
         .widgetURL(URL(string: "twfit://today"))
     }
 
-    /// 免费签名（无 App Group）入口模式也用得上的快捷补水：深链直接按毫升记。
+    /// 有 App Group 时原地记水不打开 App；免费签名自动退回深链入口。
     private func quickWater(_ ml: Int) -> some View {
-        Link(destination: URL(string: "twfit://water?ml=\(ml)")!) {
-            HStack(spacing: 3) {
-                Image(systemName: "drop.fill")
-                    .font(.system(size: 9, weight: .bold))
-                Text("+\(ml)")
-                    .font(.system(size: 11, weight: .heavy, design: .rounded))
-                Text("ml")
-                    .font(.system(size: 7.5, weight: .bold))
-                    .opacity(0.8)
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 28)
-            .background {
-                Capsule().fill(LinearGradient(colors: [Color(red: 0.25, green: 0.55, blue: 1.0),
-                                                       Color(red: 0.30, green: 0.85, blue: 0.75)],
-                                              startPoint: .leading, endPoint: .trailing))
+        Group {
+            if TWWidgetStore.isShared {
+                Button(intent: QuickWaterIntent(ml: ml)) { quickWaterLabel(ml) }
+                    .buttonStyle(.plain)
+            } else {
+                Link(destination: URL(string: "twfit://water?ml=\(ml)")!) { quickWaterLabel(ml) }
             }
         }
         .accessibilityLabel("饮水加 \(ml) 毫升")
+    }
+
+    private func quickWaterLabel(_ ml: Int) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: "drop.fill")
+                .font(.system(size: 9, weight: .bold))
+            Text("+\(ml)")
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
+            Text("ml")
+                .font(.system(size: 7.5, weight: .bold))
+                .opacity(0.8)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity)
+        .frame(height: 28)
+        .background {
+            Capsule().fill(LinearGradient(colors: [Color(red: 0.25, green: 0.55, blue: 1.0),
+                                                   Color(red: 0.30, green: 0.85, blue: 0.75)],
+                                          startPoint: .leading, endPoint: .trailing))
+        }
     }
 
     private var mediumView: some View {
@@ -413,24 +426,33 @@ struct TWEntryView: View {
     }
 
     private func waterTile(_ ml: Int) -> some View {
-        Link(destination: URL(string: "twfit://water?ml=\(ml)")!) {
-            HStack(spacing: 4) {
-                Image(systemName: "drop.fill")
-                    .font(.system(size: 12, weight: .bold))
-                Text("+\(ml) ml")
-                    .font(.system(size: 12, weight: .heavy, design: .rounded))
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 34)
-            .background {
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(LinearGradient(colors: [Color(red: 0.24, green: 0.52, blue: 0.98),
-                                                  Color(red: 0.22, green: 0.78, blue: 0.74)],
-                                         startPoint: .leading, endPoint: .trailing))
+        Group {
+            if TWWidgetStore.isShared {
+                Button(intent: QuickWaterIntent(ml: ml)) { waterTileLabel(ml) }
+                    .buttonStyle(.plain)
+            } else {
+                Link(destination: URL(string: "twfit://water?ml=\(ml)")!) { waterTileLabel(ml) }
             }
         }
         .accessibilityLabel("饮水加 \(ml) 毫升")
+    }
+
+    private func waterTileLabel(_ ml: Int) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "drop.fill")
+                .font(.system(size: 12, weight: .bold))
+            Text("+\(ml) ml")
+                .font(.system(size: 12, weight: .heavy, design: .rounded))
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity)
+        .frame(height: 34)
+        .background {
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(LinearGradient(colors: [Color(red: 0.24, green: 0.52, blue: 0.98),
+                                              Color(red: 0.22, green: 0.78, blue: 0.74)],
+                                     startPoint: .leading, endPoint: .trailing))
+        }
     }
 
     private func tile(_ title: String, _ icon: String, _ link: String) -> some View {
@@ -552,35 +574,136 @@ struct TWTrainWidget: Widget {
     }
 }
 
-/// 待机模式：手机横放充电时摆一块大字时间 + 今天练什么
+/// 待机模式：手机横放充电时摆一块大字时间 + 今天练什么；有快照时直接显示推荐与补水。
 struct TWStandByWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "TWStandBy", provider: TWQuickProvider()) { entry in
-            VStack(alignment: .leading, spacing: 10) {
-                Text(entry.date, style: .time)
-                    .font(.system(size: 44, weight: .heavy, design: .rounded))
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.6)
-                HStack(spacing: 8) {
-                    Image(systemName: "dumbbell.fill")
-                        .font(.system(size: 14, weight: .bold))
-                    Text("今天练了就记一笔")
-                        .font(.system(size: 14, weight: .semibold))
+        StaticConfiguration(kind: "TWStandBy", provider: TWTodayProvider()) { entry in
+            TWStandByView(entry: entry)
+                .containerBackground(for: .widget) {
+                    LinearGradient(colors: [Color(red: 0.10, green: 0.09, blue: 0.22),
+                                            Color(red: 0.34, green: 0.16, blue: 0.42)],
+                                   startPoint: .top, endPoint: .bottom)
                 }
-                .foregroundStyle(.white.opacity(0.72))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .padding(4)
-            .widgetURL(URL(string: "twfit://train?start=1"))
-            .containerBackground(for: .widget) {
-                LinearGradient(colors: [Color(red: 0.10, green: 0.09, blue: 0.22),
-                                        Color(red: 0.34, green: 0.16, blue: 0.42)],
-                               startPoint: .top, endPoint: .bottom)
-            }
         }
         .configurationDisplayName("待机 · 今日训练")
-        .description("横放充电时显示时间和训练入口。")
-        .supportedFamilies([.systemMedium])
+        .description("横放充电时显示时间、今日推荐和快捷补水。")
+        .supportedFamilies([.systemMedium, .systemLarge])
+    }
+}
+
+private struct TWStandByView: View {
+    let entry: TWTodayEntry
+
+    private var snap: TWWidgetSnapshot? { entry.snap }
+    private var picks: [String] { snap?.picks ?? [] }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(entry.date, style: .time)
+                    .font(.system(size: 40, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.6)
+                Spacer(minLength: 0)
+                if let s = snap, let ml = s.waterML, let target = s.waterTargetML, target > 0 {
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text("\(ml) / \(target) ml")
+                            .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        Text("今日饮水")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+                    .foregroundStyle(.white)
+                }
+            }
+
+            HStack(spacing: 8) {
+                Image(systemName: "dumbbell.fill")
+                    .font(.system(size: 13, weight: .bold))
+                Text(picks.isEmpty ? "今天练了就记一笔" : "今天练：" + picks.prefix(3).joined(separator: " · "))
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white.opacity(0.78))
+
+            if snap != nil {
+                HStack(spacing: 7) {
+                    standByWater(250)
+                    standByWater(300)
+                    Link(destination: URL(string: "twfit://train?start=1")!) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "play.fill").font(.system(size: 9, weight: .bold))
+                            Text("开练").font(.system(size: 10, weight: .bold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 27)
+                        .background { RoundedRectangle(cornerRadius: 9).fill(.white.opacity(0.16)) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(4)
+        .widgetURL(URL(string: "twfit://today"))
+    }
+
+    private func standByWater(_ ml: Int) -> some View {
+        Group {
+            if TWWidgetStore.isShared {
+                Button(intent: QuickWaterIntent(ml: ml)) { standByWaterLabel(ml) }
+                    .buttonStyle(.plain)
+            } else {
+                Link(destination: URL(string: "twfit://water?ml=\(ml)")!) { standByWaterLabel(ml) }
+            }
+        }
+        .accessibilityLabel("饮水加 \(ml) 毫升")
+    }
+
+    private func standByWaterLabel(_ ml: Int) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "drop.fill").font(.system(size: 10, weight: .bold))
+            Text("+\(ml) ml").font(.system(size: 10, weight: .heavy, design: .rounded))
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity)
+        .frame(height: 27)
+        .background {
+            RoundedRectangle(cornerRadius: 9)
+                .fill(LinearGradient(colors: [Color(red: 0.24, green: 0.52, blue: 0.98),
+                                              Color(red: 0.22, green: 0.78, blue: 0.74)],
+                                     startPoint: .leading, endPoint: .trailing))
+        }
+    }
+}
+
+// MARK: - iOS 18 控制中心
+
+@available(iOS 18.0, *)
+struct TWControlWater: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "TWControlWater") {
+            ControlWidgetButton(action: OpenPersistIntent(route: "water?ml=250")) {
+                Label("记水 250 ml", systemImage: "drop.fill")
+            }
+        }
+        .displayName("记水 250 ml")
+        .description("打开 Persist 并记 250 毫升水。")
+    }
+}
+
+@available(iOS 18.0, *)
+struct TWControlTrain: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "TWControlTrain") {
+            ControlWidgetButton(action: OpenPersistIntent(route: "train?start=1")) {
+                Label("开练", systemImage: "figure.strengthtraining.traditional")
+            }
+        }
+        .displayName("开始训练")
+        .description("打开 Persist 并按今天的计划开始训练。")
     }
 }
 

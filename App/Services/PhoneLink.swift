@@ -20,8 +20,10 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     weak var store: TWStore?
     /// 手表补水的 message / applicationContext 双通道去重
     private var lastWaterEvent: String?
-    /// 手表完成一组的去重（message 和 applicationContext 会各来一遍）
-    private var lastSetEvent: String?
+    /// 手表完成一组的去重（message 和 applicationContext 会各来一遍）；
+    /// 用持久化集合保存最近 200 个 event，重装/重启后补传也不会重复记。
+    private var seenSetEvents: [String] = []
+    private var seenSetEventSet: Set<String> = []
 
     // 训练中逐组卡同步给手表：当前动作 / 重量 / 次数 / 余力 / 休息截止时间
     var liveMove = ""
@@ -35,6 +37,9 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
 
     override init() {
         super.init()
+        let stored = UserDefaults.standard.stringArray(forKey: "tw.watch.seenSetEvents.v1") ?? []
+        seenSetEvents = stored
+        seenSetEventSet = Set(stored)
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
@@ -156,6 +161,17 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
         apply(message)
     }
 
+    /// 手表离线补传用带回复的 sendMessage；先入队处理，再把 ACK 回给手表清本地队列。
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any],
+                 replyHandler: @escaping ([String: Any]) -> Void) {
+        let ids = (message["watchSets"] as? [[String: Any]])?
+            .compactMap { $0["event"] as? String } ?? []
+        apply(message)
+        DispatchQueue.main.async {
+            replyHandler(ids.isEmpty ? [:] : ["watchSetsAck": ids])
+        }
+    }
+
     private func apply(_ d: [String: Any]) {
         DispatchQueue.main.async {
             if let v = d["watchSteps"] as? Int, v > 0 {
@@ -185,15 +201,17 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
                                                moves: moves, start: Date(timeIntervalSince1970: ts))
                 self.pushToWatch()
             }
-            if let raw = d["watchSet"] as? [String: Any],
-               let event = raw["event"] as? String, !event.isEmpty,
-               event != self.lastSetEvent,
-               let move = raw["move"] as? String, !move.isEmpty,
-               let weight = (raw["weight"] as? NSNumber)?.doubleValue,
-               let reps = (raw["reps"] as? NSNumber)?.intValue, reps > 0 {
-                self.lastSetEvent = event
-                let rir = (raw["rir"] as? NSNumber)?.intValue ?? 2
-                self.applyWatchSet(move: move, weight: weight, reps: reps, rir: rir)
+            if let raw = d["watchSet"] as? [String: Any] {
+                _ = self.consumeWatchSet(raw)
+            }
+            if let batch = d["watchSets"] as? [[String: Any]], !batch.isEmpty {
+                var ids: [String] = []
+                for raw in batch {
+                    if let id = raw["event"] as? String { ids.append(id) }
+                    _ = self.consumeWatchSet(raw)
+                }
+                if !ids.isEmpty { self.send(["watchSetsAck": ids]) }
+                self.pushToWatch()
             }
             if let state = d["memoryState"] as? [String: Any] {
                 self.watchMemoryRecording = state["recording"] as? Bool ?? false
@@ -239,6 +257,27 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
                  move: name, rir: last?.rir ?? 2)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         pushToWatch()
+    }
+
+    /// 处理一条手表逐组事件；重复 event 直接忽略，返回是否真的记了一组。
+    @discardableResult
+    private func consumeWatchSet(_ raw: [String: Any]) -> Bool {
+        guard let event = raw["event"] as? String, !event.isEmpty else { return false }
+        guard !seenSetEventSet.contains(event) else { return false }
+        guard let move = raw["move"] as? String, !move.isEmpty,
+              let weight = (raw["weight"] as? NSNumber)?.doubleValue,
+              let reps = (raw["reps"] as? NSNumber)?.intValue, reps > 0 else { return false }
+        seenSetEventSet.insert(event)
+        seenSetEvents.append(event)
+        if seenSetEvents.count > 200 {
+            let drop = seenSetEvents.prefix(seenSetEvents.count - 200)
+            seenSetEvents.removeFirst(drop.count)
+            seenSetEventSet.subtract(drop)
+        }
+        UserDefaults.standard.set(seenSetEvents, forKey: "tw.watch.seenSetEvents.v1")
+        let rir = (raw["rir"] as? NSNumber)?.intValue ?? 2
+        applyWatchSet(move: move, weight: weight, reps: reps, rir: rir)
+        return true
     }
 
     /// 手表点「完成一组」：按手表上调过的重量/次数记进当前训练，再把新状态推回去。

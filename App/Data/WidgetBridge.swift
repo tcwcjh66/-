@@ -8,6 +8,12 @@ enum WidgetBridge {
     private static var lastAt: Date = .distantPast
 
     static func refresh(store: TWStore) {
+        // 先把小组件里原地点的补水事件写回主数据，再重算快照
+        let pending = TWWidgetStore.drainPendingWater()
+        if !pending.isEmpty {
+            pending.forEach { store.addWaterML($0) }
+            TWLog.add("widget", "小组件原地补水 \(pending.count) 次")
+        }
         let picks = TrainingEcosystem.todayPicks(store: store).map(\.move.name)
         let weekSets = store.weeklyGroupSets().reduce(0) { $0 + $1.sets }
         let target = store.weeklyGoal

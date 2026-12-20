@@ -28,6 +28,8 @@ struct SettingsSheet: View {
     @State private var showRestoreAuto = false
     @State private var lastAutoAt: Date?
     @State private var backupFlash: String = ""
+    @State private var showExporter = false
+    @State private var exportText = ""
     @State private var lockOK = TWLock.canUse
     @AppStorage("tw.home.hidePlateau") private var hidePlateau = false
     @AppStorage("tw.home.hideWeek") private var hideWeek = false
@@ -48,6 +50,7 @@ struct SettingsSheet: View {
     var body: some View {
         ZStack {
             AuroraBG()
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Capsule()
@@ -85,13 +88,23 @@ struct SettingsSheet: View {
                     scheduleCard
                     iconCard
                     lockCard
-                    dataCard
+                    dataCard.id("dataCard")
                     statusCard
                     logCard
                     aboutCard
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 30)
+            }
+            .onAppear {
+                if ProcessInfo.processInfo.arguments.contains("-twScrollBackup") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
+                        withAnimation(.easeInOut(duration: 0.35)) {
+                            proxy.scrollTo("dataCard", anchor: .top)
+                        }
+                    }
+                }
+            }
             }
         }
         .sheet(isPresented: $showStatus) {
@@ -158,11 +171,12 @@ struct SettingsSheet: View {
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 do {
                     let data = try Data(contentsOf: url)
+                    let info = try TWBackup.inspect(data)
                     let n = try store.importJSON(data)
                     // 导入后旧导出文件还是导入前的快照，立刻重建，避免分享到过期数据
                     exportURL = store.exportJSONFile()
                     csvURL = nil
-                    importMsg = "恢复完成，共找回 \(n) 条记录"
+                    importMsg = "恢复完成（schema \(info.schema)，校验通过）：\(info.meals) 餐 · \(info.sessions) 次训练 · \(info.weightLogs) 条体重"
                 } catch {
                     importMsg = (error as? LocalizedError)?.errorDescription ?? "这个文件读不了"
                 }
@@ -176,6 +190,23 @@ struct SettingsSheet: View {
             Button("好", role: .cancel) {}
         } message: {
             Text(importMsg)
+        }
+        .fileExporter(isPresented: $showExporter,
+                      document: TWBackupDocument(text: exportText),
+                      contentType: .json,
+                      defaultFilename: TWBackup.defaultExportName()) { result in
+            switch result {
+            case .success:
+                // 存到「文件」即视为本机已有备份，刷新上次导出时间与分享用快照
+                UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "tw.lastExport.v1")
+                exportURL = store.exportJSONFile()
+                backupFlash = "已存到「文件」/ iCloud Drive · 校验和已写入"
+                lastAutoAt = TWBackup.lastAutoAt
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            case .failure(let error):
+                backupFlash = "导出失败：\(error.localizedDescription)"
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
+            }
         }
     }
 
@@ -903,7 +934,19 @@ struct SettingsSheet: View {
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
         f.dateFormat = "M月d日 HH:mm"
-        return "最近自动备份 \(f.string(from: d)) · 保留最近 5 份"
+        let st = TWBackup.autoStats()
+        return "最近自动备份 \(f.string(from: d)) · \(st.count)/7 份 · \(TWBackup.sizeText(st.bytes))"
+    }
+
+    private var backupStatusText: String {
+        if !backupFlash.isEmpty { return backupFlash }
+        if let err = TWBackup.lastError { return err }
+        return autoBackupLine
+    }
+
+    private var hasBackupError: Bool {
+        if !backupFlash.isEmpty { return backupFlash.hasPrefix("备份失败") || backupFlash.hasPrefix("导出失败") }
+        return TWBackup.lastError != nil
     }
 
     private func restoreLatestAuto() {
@@ -913,10 +956,11 @@ struct SettingsSheet: View {
             return
         }
         do {
+            let info = try TWBackup.inspect(data)
             let n = try store.importJSON(data)
             exportURL = store.exportJSONFile()
             csvURL = nil
-            importMsg = "已从自动备份恢复，共找回 \(n) 条记录"
+            importMsg = "已从自动备份恢复（schema \(info.schema)）：\(info.meals) 餐 · \(info.sessions) 次训练 · \(info.weightLogs) 条体重"
             backupFlash = "已从自动备份恢复"
             lastAutoAt = TWBackup.lastAutoAt
             UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -1084,6 +1128,37 @@ struct SettingsSheet: View {
             }
             .buttonStyle(.twQuiet)
 
+            Button {
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                exportText = store.exportJSON()
+                showExporter = true
+            } label: {
+                HStack(spacing: 11) {
+                    Image(systemName: "folder.badge.plus")
+                        .font(.tw(15, .semibold))
+                        .foregroundStyle(TWColor.mint)
+                        .frame(width: 34, height: 34)
+                        .background {
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(TWColor.mint.opacity(0.12))
+                        }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("存到「文件」/ iCloud Drive")
+                            .font(.tw(14.5, .semibold))
+                            .foregroundStyle(TWColor.ink)
+                        Text("带版本与 SHA-256 校验，换机也能导入")
+                            .font(.tw(11.5))
+                            .foregroundStyle(TWColor.ink3)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(TWFont.micro.weight(.bold))
+                        .foregroundStyle(TWColor.ink3)
+                }
+            }
+            .buttonStyle(.twQuiet)
+            .accessibilityIdentifier("exportToFilesButton")
+
             Text(backupLine)
                 .font(TWFont.micro)
                 .foregroundStyle(store.backupStale ? TWColor.amber : TWColor.ink3)
@@ -1104,9 +1179,9 @@ struct SettingsSheet: View {
                     Text("自动备份")
                         .font(.tw(14.5, .semibold))
                         .foregroundStyle(TWColor.ink)
-                    Text(backupFlash.isEmpty ? autoBackupLine : backupFlash)
+                    Text(backupStatusText)
                         .font(.tw(11.5))
-                        .foregroundStyle(backupFlash.hasPrefix("备份失败") ? TWColor.coral : TWColor.ink3)
+                        .foregroundStyle(hasBackupError ? TWColor.coral : TWColor.ink3)
                         .accessibilityIdentifier("autoBackupLine")
                 }
                 Spacer(minLength: 0)
@@ -1114,7 +1189,12 @@ struct SettingsSheet: View {
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                     let ok = TWBackup.backupNow { store.exportJSON() }
                     lastAutoAt = TWBackup.lastAutoAt
-                    backupFlash = ok ? "已备份到本机 · 每天自动保留最近 5 份" : "备份失败，稍后再试"
+                    if ok {
+                        let st = TWBackup.autoStats()
+                        backupFlash = "已备份到本机 · 保留最近 7 份 · 共 \(TWBackup.sizeText(st.bytes))"
+                    } else {
+                        backupFlash = TWBackup.lastError ?? "备份失败，稍后再试"
+                    }
                     UINotificationFeedbackGenerator().notificationOccurred(ok ? .success : .error)
                 } label: {
                     Text("立即备份")

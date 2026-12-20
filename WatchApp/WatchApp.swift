@@ -18,6 +18,7 @@ struct WatchHome: View {
     @State private var now = Date()
     @State private var steps = 0
     @State private var showMemory = false
+    @State private var crownKg: Double = 20
 
     private let pedometer = CMPedometer()
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -153,9 +154,9 @@ struct WatchHome: View {
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(.white.opacity(0.8))
                 Spacer(minLength: 0)
-                Text(link.planTotal > 0 ? "\(link.sets) 组 · 计划 \(min(link.planDone, link.planTotal))/\(link.planTotal)" : "\(link.sets) 组")
+                Text(planHeaderText)
                     .font(.system(size: 8.5, weight: .heavy))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(link.pendingSets > 0 ? Color(red: 1.0, green: 0.72, blue: 0.32) : .white.opacity(0.6))
             }
 
             Text(link.curMove.isEmpty ? "等手机选动作" : link.curMove)
@@ -177,6 +178,25 @@ struct WatchHome: View {
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity)
+                .focusable(true)
+                .digitalCrownRotation($crownKg, from: 0, through: 500, by: 0.5,
+                                      sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: true)
+                .onAppear { crownKg = link.draftKg }
+                .onChange(of: link.draftKg) { _, v in
+                    if abs(crownKg - v) > 0.01 { crownKg = v }
+                }
+                .onChange(of: crownKg) { _, v in
+                    if abs(v - link.draftKg) > 0.01 { link.setKg(v) }
+                }
+                .accessibilityLabel("重量 \(fmtKg(link.draftKg)) 公斤，转动数码表冠调节")
+                .accessibilityHint("每次转动 0.5 公斤")
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: link.adjustKg(0.5)
+                    case .decrement: link.adjustKg(-0.5)
+                    @unknown default: break
+                    }
+                }
                 stepButton("+2.5", label: "加 2.5 公斤") { link.adjustKg(2.5) }
             }
 
@@ -244,6 +264,14 @@ struct WatchHome: View {
                 }
         }
         .padding(.horizontal, 6)
+    }
+
+    private var planHeaderText: String {
+        var t = link.planTotal > 0
+            ? "\(link.sets) 组 · 计划 \(min(link.planDone, link.planTotal))/\(link.planTotal)"
+            : "\(link.sets) 组"
+        if link.pendingSets > 0 { t += " · 待同步 \(link.pendingSets)" }
+        return t
     }
 
     private func stepButton(_ title: String, label: String, action: @escaping () -> Void) -> some View {

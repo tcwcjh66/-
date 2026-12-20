@@ -30,6 +30,8 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published var nextMove = ""
     @Published var planDone = 0
     @Published var planTotal = 0
+    /// 离线完成但还没被手机确认的组数；重连会自动补传
+    @Published var pendingSets = 0
     /// 刚在手表上调过重量/次数，短时间内别被手机推送的旧值覆盖
     private var draftEditedAt: Date = .distantPast
 
@@ -53,11 +55,26 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published var localMove = ""
     private var localSessionID = ""
 
+    private static let pendingSetsKey = "tw.watch.pendingSets.v1"
+
     override init() {
         super.init()
+        pendingSets = Self.loadPendingSets().count
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
+    }
+
+    private static func loadPendingSets() -> [[String: Any]] {
+        guard let data = UserDefaults.standard.data(forKey: pendingSetsKey),
+              let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
+        return arr
+    }
+
+    private static func savePendingSets(_ arr: [[String: Any]]) {
+        if let data = try? JSONSerialization.data(withJSONObject: arr) {
+            UserDefaults.standard.set(data, forKey: pendingSetsKey)
+        }
     }
 
     // MARK: - 手表独立训练
@@ -248,35 +265,72 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
         WKInterfaceDevice.current().play(.click)
     }
 
+    /// 数码表冠直接设重量，按 0.5 kg 取整。
+    func setKg(_ value: Double) {
+        let rounded = max(0, min(500, (value * 2).rounded() / 2))
+        guard abs(rounded - draftKg) > 0.001 else { return }
+        draftEditedAt = Date()
+        draftKg = rounded
+    }
+
     func adjustReps(_ delta: Int) {
         draftEditedAt = Date()
         draftReps = max(1, min(50, draftReps + delta))
         WKInterfaceDevice.current().play(.click)
     }
 
-    /// 完成一组：把腕上调好的重量×次数带回手机记进当前训练，手表本地先走 60 秒休息。
+    /// 完成一组：先落到手表本地队列，再尝试发给手机；离线也不丢，重连后补传。
     func sendWatchSet() {
         guard !curMove.isEmpty else { return }
         let event = UUID().uuidString
-        let payload: [String: Any] = [
-            "watchSet": [
-                "event": event,
-                "move": curMove,
-                "weight": draftKg,
-                "reps": draftReps,
-                "rir": draftRir
-            ],
+        let entry: [String: Any] = [
+            "event": event,
+            "move": curMove,
+            "weight": draftKg,
+            "reps": draftReps,
+            "rir": draftRir,
             "at": Date().timeIntervalSince1970
         ]
-        let s = WCSession.default
-        if s.activationState == .activated {
-            if s.isReachable { s.sendMessage(payload, replyHandler: nil) { _ in } }
-            try? s.updateApplicationContext(payload)
-        }
+        var queue = Self.loadPendingSets()
+        queue.append(entry)
+        if queue.count > 50 { queue.removeFirst(queue.count - 50) }
+        Self.savePendingSets(queue)
+        pendingSets = queue.count
         draftEditedAt = .distantPast
         sets += 1
         restEnd = Date().addingTimeInterval(60)
         WKInterfaceDevice.current().play(.success)
+        flushPendingWatchSets()
+    }
+
+    /// 把手表离线攒下的组批量补传给手机；手机按 event 去重并回 ACK 清队列。
+    func flushPendingWatchSets() {
+        let queue = Self.loadPendingSets()
+        pendingSets = queue.count
+        guard !queue.isEmpty else { return }
+        let s = WCSession.default
+        guard s.activationState == .activated else { return }
+        let batch = Array(queue.suffix(20))
+        let payload: [String: Any] = [
+            "watchSets": batch,
+            "at": Date().timeIntervalSince1970
+        ]
+        if s.isReachable {
+            s.sendMessage(payload, replyHandler: { [weak self] reply in
+                if let ids = reply["watchSetsAck"] as? [String], !ids.isEmpty {
+                    DispatchQueue.main.async { self?.acknowledgeWatchSets(ids) }
+                }
+            }, errorHandler: { _ in })
+        }
+        try? s.updateApplicationContext(payload)
+    }
+
+    private func acknowledgeWatchSets(_ ids: [String]) {
+        let set = Set(ids)
+        let remain = Self.loadPendingSets().filter { !set.contains($0["event"] as? String ?? "") }
+        Self.savePendingSets(remain)
+        pendingSets = remain.count
+        if !remain.isEmpty { flushPendingWatchSets() }
     }
 
     /// 训练中抬手点一下，手机补记一组
@@ -333,6 +387,7 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
         DispatchQueue.main.async {
             self.activated = activationState == .activated
             self.reachable = session.isReachable
+            if self.activated { self.flushPendingWatchSets() }
         }
     }
 
@@ -349,7 +404,10 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
     #endif
 
     func sessionReachabilityDidChange(_ session: WCSession) {
-        DispatchQueue.main.async { self.reachable = session.isReachable }
+        DispatchQueue.main.async {
+            self.reachable = session.isReachable
+            if session.isReachable { self.flushPendingWatchSets() }
+        }
     }
 
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
@@ -377,6 +435,9 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
             }
             if let active = d["active"] as? Int, active == 0, self.localActive == false {
                 self.localSets = 0
+            }
+            if let ids = d["watchSetsAck"] as? [String], !ids.isEmpty {
+                self.acknowledgeWatchSets(ids)
             }
             if let v = d["liveMove"] as? String { self.curMove = v }
             let editedRecently = Date().timeIntervalSince(self.draftEditedAt) < 8

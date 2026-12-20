@@ -50,8 +50,17 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             // 系统挂起 Timer 后，回前台按真实时间一次补齐，避免休息条停在旧秒数
             restClock.scenePhase(active: phase == .active)
-            if phase == .active { TWDayLive.start(store: store) }
+            if phase == .active {
+                TWDayLive.start(store: store)
+                consumeControlRoute()
+            }
             if phase == .background, store.lockEnabled { locked = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("tw.control.route"))) { note in
+            if let route = note.object as? String, !route.isEmpty {
+                UserDefaults.standard.set(route, forKey: "tw.control.pendingRoute.v1")
+            }
+            consumeControlRoute()
         }
         .onChange(of: theme.current.id) { _, _ in
             restoreY = theme.consumePendingRestore()
@@ -59,6 +68,7 @@ struct RootView: View {
         .onAppear {
             if store.lockEnabled { locked = true; askUnlock() }
             applyLaunchDestination()
+            consumeControlRoute()
             TWDayLive.start(store: store)
         }
     }
@@ -108,6 +118,16 @@ struct RootView: View {
         TWLock.unlock { ok in
             unlocking = false
             if ok { locked = false }
+        }
+    }
+
+    /// 控制中心「记水 / 开练」：意图写入待执行路由，回前台后按 twfit:// 深链处理。
+    private func consumeControlRoute() {
+        let key = "tw.control.pendingRoute.v1"
+        guard let route = UserDefaults.standard.string(forKey: key), !route.isEmpty else { return }
+        UserDefaults.standard.removeObject(forKey: key)
+        if let url = URL(string: "twfit://" + route) {
+            _ = handleIncoming(url)
         }
     }
 

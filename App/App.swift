@@ -53,6 +53,7 @@ struct TianCaiWeiApp: App {
                         gapDays: store.gapDays(),
                         weeklyDone: store.weeklyDone(),
                         weeklyGoal: store.weeklyGoal,
+                        trainMinute: TWNotify.trainMinute,
                         hasData: !store.sessions.isEmpty)
                     StepLive.shared.bind(store)
                     StepLive.shared.start()

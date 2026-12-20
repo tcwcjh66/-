@@ -150,6 +150,8 @@ struct SessionSummarySheet: View {
                     .padding(16)
                     .twGlass()
 
+                    progressionAdviceCard
+
                     VStack(alignment: .leading, spacing: 8) {
                         Text("这次留一句话")
                             .font(.tw(12.5, .bold))
@@ -236,6 +238,88 @@ struct SessionSummarySheet: View {
         }
         .onDisappear {
             store.setSessionNote(id: entry.id, note: noteText)
+        }
+    }
+
+    private var advice: [TWProgression.Suggestion] {
+        store.progressionSuggestions(for: entry)
+    }
+
+    @ViewBuilder
+    private var progressionAdviceCard: some View {
+        let list = advice
+        if !list.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 7) {
+                    Image(systemName: "arrow.up.right.circle.fill")
+                        .font(.tw(14, .bold))
+                        .foregroundStyle(TWColor.mint)
+                    Text("下次怎么练")
+                        .font(.tw(15, .bold))
+                        .foregroundStyle(TWColor.ink)
+                    Spacer(minLength: 0)
+                    GlassPill(text: "按 RIR 自动进阶", tint: TWColor.mint)
+                }
+                ForEach(list) { s in
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(s.move)
+                                .font(.tw(13.5, .semibold))
+                                .foregroundStyle(TWColor.ink)
+                                .lineLimit(1)
+                            Text(s.reason)
+                                .font(TWFont.micro)
+                                .foregroundStyle(TWColor.ink3)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 4)
+                        VStack(alignment: .trailing, spacing: 5) {
+                            Text(s.action == .hold
+                                 ? "保持 \(TWProgression.fmt(s.currentKg)) kg"
+                                 : "\(s.badge) → \(s.nextText)")
+                                .font(.tw(10.5, .bold))
+                                .foregroundStyle(tint(s.action))
+                                .multilineTextAlignment(.trailing)
+                            if s.action != .hold, let kg = s.nextKg {
+                                let adopted = store.progressionOverride(plan: entry.plan, day: entry.day, move: s.move) == kg
+                                Button(adopted ? "已采纳" : "采纳") {
+                                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                    store.acceptProgression(plan: entry.plan, day: entry.day,
+                                                            move: s.move, kg: kg)
+                                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                }
+                                .font(.tw(10.5, .bold))
+                                .foregroundStyle(adopted ? TWColor.ink3 : TWColor.purple)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 5)
+                                .background {
+                                    Capsule().fill(adopted ? TWColor.ink3.opacity(0.10) : TWColor.purple.opacity(0.13))
+                                }
+                                .buttonStyle(.twQuiet)
+                                .disabled(adopted)
+                            }
+                        }
+                    }
+                    if s.id != list.last?.id {
+                        Rectangle().fill(TWColor.ink3.opacity(0.10)).frame(height: 0.6)
+                    }
+                }
+                Text("采纳后，下次选中这个训练日的同一个动作会自动带入建议重量。")
+                    .font(.tw(10))
+                    .foregroundStyle(TWColor.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(16)
+            .twGlass()
+            .accessibilityIdentifier("progressionAdviceCard")
+        }
+    }
+
+    private func tint(_ a: TWProgression.Action) -> Color {
+        switch a {
+        case .increase: return TWColor.mint
+        case .deload: return TWColor.coral
+        case .hold: return TWColor.ink2
         }
     }
 

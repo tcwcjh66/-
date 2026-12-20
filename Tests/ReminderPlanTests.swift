@@ -30,3 +30,30 @@ final class ReminderPlanTests: XCTestCase {
         XCTAssertEqual(TWReminderPlan.hm(1440 + 30), "00:30")
     }
 }
+// MARK: - 3.107 记水后跳过下一次提醒
+
+final class ReminderPlanSkipTests: XCTestCase {
+    private let slots = TWReminderPlan.slots(start: 8 * 60, end: 22 * 60, every: 120)
+
+    func testNextSlotAfterMinuteSkipsAlreadyUsed() {
+        // 09:30 之后下一个是 10:00（索引 1）
+        XCTAssertEqual(TWReminderPlan.nextSlotIndex(slots: slots, afterMinute: 9 * 60 + 30, skipped: []), 1)
+        // 已经跳过索引 1，就顺延到 12:00（索引 2）
+        XCTAssertEqual(TWReminderPlan.nextSlotIndex(slots: slots, afterMinute: 9 * 60 + 30, skipped: [1]), 2)
+    }
+
+    func testNextSlotIsStrictlyAfterMinute() {
+        // 08:00 整点刚记过水，不应再跳回 08:00 自己
+        XCTAssertEqual(TWReminderPlan.nextSlotIndex(slots: slots, afterMinute: 8 * 60, skipped: []), 1)
+    }
+
+    func testNextSlotNilAtEndOfDay() {
+        XCTAssertNil(TWReminderPlan.nextSlotIndex(slots: slots, afterMinute: 20 * 60, skipped: []))
+        XCTAssertNil(TWReminderPlan.nextSlotIndex(slots: slots, afterMinute: 23 * 60, skipped: []))
+    }
+
+    func testNextSlotSkipsAllRemaining() {
+        let all = Set(1..<slots.count)
+        XCTAssertNil(TWReminderPlan.nextSlotIndex(slots: slots, afterMinute: 8 * 60, skipped: all))
+    }
+}
