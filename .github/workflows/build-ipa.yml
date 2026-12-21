@@ -30,6 +30,10 @@ on:
         description: "配合 tests_only，只跑 UI 测试（单测已单独通过时用）"
         type: boolean
         default: false
+      ui_class:
+        description: "只跑指定的 UI 测试类（如 Feature3108UITests），留空跑全部"
+        type: string
+        default: ""
       duo_only:
         description: "截图时只拍 iPad Duo 双栏（iPhone 已拍过时用）"
         type: boolean
@@ -135,10 +139,14 @@ jobs:
           set -o pipefail
           DEVICE=$(xcrun simctl list devices available | awk -F'(' '/iPhone/ {print $1}' | head -1 | sed 's/^ *//;s/ *$//')
           echo "simulator: [$DEVICE]"
+          UI_TARGET="-only-testing:TianCaiWeiUITests"
+          if [ -n "${{ inputs.ui_class }}" ]; then
+            UI_TARGET="-only-testing:TianCaiWeiUITests/${{ inputs.ui_class }}"
+          fi
           xcodebuild test -project TianCaiWei.xcodeproj \
             -scheme TianCaiWei \
             -destination "platform=iOS Simulator,name=$DEVICE" \
-            -only-testing:TianCaiWeiUITests \
+            "$UI_TARGET" \
             -parallel-testing-enabled NO \
             2>&1 | tee ui-test.log | tail -60
 

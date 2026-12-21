@@ -3171,7 +3171,8 @@ final class TWStore: ObservableObject {
                                             moveNames: [nm], records: [rec])]
             }
             // 3.108 截图/UI 测试专用：三类不同日期与训练日的样例历史，仅在内存里，不写磁盘。
-            if ProcessInfo.processInfo.arguments.contains("-twDemoHistory"), self.sessions.isEmpty {
+            // 强制覆盖：模拟器可能留有前序用例保存的记录，不能因此跳过演示数据。
+            if ProcessInfo.processInfo.arguments.contains("-twDemoHistory") {
                 self.sessions = Self.demoHistorySessions()
             }
             self.heavyLoaded = true
