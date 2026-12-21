@@ -194,7 +194,7 @@ struct TrainingHistoryPage: View {
     private var statsCard: some View {
         VStack(spacing: 12) {
             HStack(spacing: 0) {
-                stat("次数", "\(filtered.count)", "次", TWColor.purple)
+                stat("次数", "\(filtered.count)", "次", TWColor.purple, id: "historyCountValue")
                 divider
                 stat("正式组", "\(totalSets)", "组", TWColor.mint)
                 divider
@@ -239,7 +239,8 @@ struct TrainingHistoryPage: View {
             .frame(width: 0.8, height: 28)
     }
 
-    private func stat(_ title: String, _ value: String, _ unit: String, _ tint: Color) -> some View {
+    private func stat(_ title: String, _ value: String, _ unit: String, _ tint: Color,
+                      id: String? = nil) -> some View {
         VStack(spacing: 2) {
             Text(title)
                 .font(.tw(9.5, .semibold))
@@ -251,6 +252,7 @@ struct TrainingHistoryPage: View {
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                    .accessibilityIdentifier(id ?? "")
                 Text(unit)
                     .font(.tw(9.5, .medium))
                     .foregroundStyle(TWColor.ink3)
