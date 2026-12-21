@@ -62,6 +62,10 @@ on:
         description: "只拍 3.108 新页面：全部训练记录（浅色/夜琉璃）、训练详情动作小结与备注/成绩单"
         type: boolean
         default: false
+      shots_only:
+        description: "跳过正式 IPA 构建，只跑模拟器截图（补拍时用）"
+        type: boolean
+        default: false
       runner:
         description: "构建 runner（intel 队列慢时可切 macos-15 arm64）"
         type: choice
@@ -168,7 +172,7 @@ jobs:
       # 先单独编 watchos，再把产物摆进 iphoneos 的产品目录，让原生嵌入阶段自己搬——
       # 结构（Payload/App.app/Watch/Watch.app）跟 Xcode 归档出来的一模一样。
       - name: Build watch app
-        if: ${{ !inputs.tests_only }}
+        if: ${{ !inputs.tests_only && !inputs.shots_only }}
         run: |
           set -o pipefail
           xcodebuild -project TianCaiWei.xcodeproj \
@@ -186,7 +190,7 @@ jobs:
             build 2>&1 | tee watch.log | tail -60
 
       - name: Stage watch app
-        if: ${{ !inputs.tests_only }}
+        if: ${{ !inputs.tests_only && !inputs.shots_only }}
         run: |
           W="out/Release-watchos/TianCaiWeiWatch.app"
           ls -la "$W" || (echo "no watch bundle" && exit 1)
@@ -196,7 +200,7 @@ jobs:
           cp -R "$W" out/Release-iphoneos/
 
       - name: Build iOS app
-        if: ${{ !inputs.tests_only }}
+        if: ${{ !inputs.tests_only && !inputs.shots_only }}
         run: |
           set -o pipefail
           xcodebuild -project TianCaiWei.xcodeproj \
@@ -215,7 +219,7 @@ jobs:
 
       # 嵌入阶段万一没搬，这里手动补一份，别让「能不能装表」变成猜的
       - name: Verify watch embed
-        if: ${{ !inputs.tests_only }}
+        if: ${{ !inputs.tests_only && !inputs.shots_only }}
         run: |
           APP="out/Release-iphoneos/TianCaiWei.app"
           W="out/Release-watchos/TianCaiWeiWatch.app"
@@ -233,7 +237,7 @@ jobs:
           fi
 
       - name: Package ipa
-        if: ${{ !inputs.tests_only }}
+        if: ${{ !inputs.tests_only && !inputs.shots_only }}
         run: |
           APP="out/Release-iphoneos/TianCaiWei.app"
           ls -la "$APP" || (echo "no app bundle" && exit 1)
@@ -249,7 +253,7 @@ jobs:
           fi
 
       - name: Upload ipa
-        if: ${{ !inputs.tests_only }}
+        if: ${{ !inputs.tests_only && !inputs.shots_only }}
         uses: actions/upload-artifact@v4
         with:
           name: TianCaiWei-unsigned-ipa

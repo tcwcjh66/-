@@ -122,6 +122,8 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
     # 慢 runner 首拉/冷启动会晚几秒，多等一会并先热身一次，避免截到启动前黑屏或弹层还没出来。
     SNAP_SLEEP=24
     snap "$IPHONE" /tmp/focus108-warmup.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory
+    # 慢 Intel runner 上首两次冷启动可能仍在首页；多热身一次再拍正式浅色历史页。
+    snap "$IPHONE" /tmp/focus108-warmup2.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory
     snap "$IPHONE" screenshots/12-training-history-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory
     snap "$IPHONE" screenshots/12b-training-history-nightglass.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory
     snap "$IPHONE" screenshots/13-training-detail-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twOpenTrainingDetail
