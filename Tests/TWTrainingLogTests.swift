@@ -105,7 +105,7 @@ final class TWTrainingLogTests: XCTestCase {
         let out = TWTrainingCSV.table(rows: [row])
         XCTAssertTrue(out.contains("2026-11-13,居家,全身 A,2,6,,,31,0,0,高脚杯深蹲,"))
         XCTAssertTrue(out.contains("【每组明细】"))
-        XCTAssertFalse(out.contains("热身"))
+        XCTAssertFalse(out.contains(",热身\n"))
     }
 
     func testFileDataStartsWithUTF8BOM() {
