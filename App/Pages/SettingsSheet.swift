@@ -36,6 +36,7 @@ struct SettingsSheet: View {
     @AppStorage("tw.home.hideTrend") private var hideTrend = false
     @AppStorage("tw.home.hideTip") private var hideTip = false
     @AppStorage("tw.dayLive.on") private var dayLiveOn = true
+    @AppStorage("tw.keepAwakeWorkout.v1") private var keepAwakeWorkout = true
     @StateObject private var themeMgr = TWThemeManager.shared
     @State private var themeDraft = TWThemeManager.shared.current.id
 
@@ -596,6 +597,12 @@ struct SettingsSheet: View {
                         get: { TWVoice.countdownOn },
                         set: { TWVoice.countdownOn = $0 }))
 
+            toggleLine(icon: "sun.max",
+                       tint: TWColor.amber,
+                       title: "训练时屏幕常亮",
+                       detail: "训练进行中不自动锁屏，结束或切到后台后恢复",
+                       on: $keepAwakeWorkout)
+
             toggleLine(icon: "calendar.badge.plus",
                        tint: TWColor.mint,
                        title: "训练写进日历",
@@ -618,7 +625,7 @@ struct SettingsSheet: View {
                             if on { Task { _ = await TWReminders.requestAccess() } }
                         }))
 
-            Text("本地通知，不联网。关了就不会再响。")
+            Text("提醒与训练辅助都在本机生效，不联网；关掉不会影响已有记录。")
                 .font(TWFont.micro)
                 .foregroundStyle(TWColor.ink3)
         }

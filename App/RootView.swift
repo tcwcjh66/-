@@ -8,6 +8,8 @@ struct RootView: View {
     @StateObject private var theme = TWThemeManager.shared
     @State private var tab: TWTab = .today
     @AppStorage("tw.onboarded.v3") private var onboarded = false
+    /// 训练进行中保持屏幕常亮，默认开；设置里可关
+    @AppStorage("tw.keepAwakeWorkout.v1") private var keepAwakeWorkout = true
     /// 手指在拖 / 惯性未停，逐帧动画据此暂停
     @State private var isScrolling = false
     @State private var scrollWork: DispatchWorkItem?
@@ -55,6 +57,16 @@ struct RootView: View {
                 consumeControlRoute()
             }
             if phase == .background, store.lockEnabled { locked = true }
+            refreshIdleTimer()
+        }
+        .onChange(of: store.sessionStart) { _, _ in
+            refreshIdleTimer()
+        }
+        .onChange(of: keepAwakeWorkout) { _, _ in
+            refreshIdleTimer()
+        }
+        .onChange(of: locked) { _, _ in
+            refreshIdleTimer()
         }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("tw.control.route"))) { note in
             if let route = note.object as? String, !route.isEmpty {
@@ -70,6 +82,16 @@ struct RootView: View {
             applyLaunchDestination()
             consumeControlRoute()
             TWDayLive.start(store: store)
+            refreshIdleTimer()
+        }
+    }
+
+    /// 训练时屏幕常亮：只在本 App 前台、未锁屏且训练进行中生效；结束训练/回后台立即恢复系统自动锁屏。
+    private func refreshIdleTimer() {
+        let on = keepAwakeWorkout && store.sessionStart != nil
+            && scenePhase == .active && !locked && !unlocking
+        if UIApplication.shared.isIdleTimerDisabled != on {
+            UIApplication.shared.isIdleTimerDisabled = on
         }
     }
 

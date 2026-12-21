@@ -28,6 +28,9 @@ struct FlowPage: View {
     @State private var warmupOpen = false
     @State private var restNext: String = ""
     @State private var detailSession: SessionLog?
+    @State private var showHistoryAll = false
+    @State private var didOpenHistoryHook = false
+    @State private var showEndConfirm = false
     @State private var pendingPlan: Int?
     @State private var showSwitchConfirm = false
     @State private var showPlanEditor = false
@@ -217,6 +220,13 @@ struct FlowPage: View {
                     store.addSet(weight: 20, reps: 8, move: activeMove, rir: 1)
                 }
             }
+            // 3.108 截图/UI 测试：直接打开全部训练记录页。
+            if args.contains("-twOpenTrainingHistory"), !didOpenHistoryHook {
+                didOpenHistoryHook = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                    showHistoryAll = true
+                }
+            }
             // 训练中从别的页回来 / 冷启动回来：把逐组卡的当前动作和重量从 PhoneLink 接回来
             if store.sessionStart != nil && activeMove.isEmpty {
                 let live = PhoneLink.shared.liveMove
@@ -348,6 +358,12 @@ struct FlowPage: View {
                 .presentationDetents([.medium, .large])
                 .presentationCornerRadius(28)
         }
+        .sheet(isPresented: $showHistoryAll) {
+            TrainingHistoryPage()
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
+        }
         .sheet(isPresented: $showPlanEditor) {
             PlanEditorSheet(editIndex: editPlanIndex)
                 .environmentObject(store)
@@ -400,6 +416,20 @@ struct FlowPage: View {
             Button("继续当前训练", role: .cancel) { pendingPlan = nil }
         } message: {
             Text("已经记了 \(store.sessionSets) 组，切过去这些数据不会保留。")
+        }
+        .confirmationDialog("结束这次训练？",
+                            isPresented: $showEndConfirm,
+                            titleVisibility: .visible) {
+            Button("结束并结算") {
+                finishSession()
+            }
+            Button("继续训练", role: .cancel) {}
+        } message: {
+            if store.sessionSets > 0 {
+                Text("已记录 \(store.sessionSets) 组 · \(Int(store.sessionTonnage)) kg 容量。结束后会生成结算与下次进阶建议。")
+            } else {
+                Text("还没记录任何一组，结束后不会保存训练记录。")
+            }
         }
     }
 
@@ -796,30 +826,8 @@ struct FlowPage: View {
                     .buttonStyle(TWPress(scale: 0.95, weight: .rigid))
 
                     Button {
-                        withAnimation(.snappy(duration: 0.2)) {
-                            if let e = store.endSession(plan: plan.name, day: day.title,
-                                                        moves: max(0, day.items.count - skippedNames.count),
-                                                        moveNames: day.items
-                                                            .filter { !skipped.contains("\(day.title)｜\($0.name)") }
-                                                            .map { swapped[$0.name] ?? $0.name },
-                                                        plannedSets: planTotalSets) {
-                                summaryEntry = e
-                                summaryPrev = store.sessions.dropFirst()
-                                    .first { $0.plan == e.plan && $0.day == e.day }
-                                summaryStreak = max(1, store.trainingStreak)
-                            }
-                            doneMoves.removeAll()
-                            skipped.removeAll()
-                            running = false
-                            restFrom = ""
-                            restNext = ""
-                            restNote = ""
-                        }
-                        // 训练结束就别把锁屏卡和休息通知留在那儿了
-                        TWNotify.cancelRest()
-                        TWRestLive.endAll()
-                        PhoneLink.shared.syncLive(move: "", kg: setWeight, reps: setReps, rir: rir,
-                                                  restEnd: nil, next: "", done: 0, total: 0)
+                        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                        showEndConfirm = true
                     } label: {
                         Text("结束")
                             .font(TWFont.body.weight(.bold))
@@ -832,6 +840,7 @@ struct FlowPage: View {
                             }
                     }
                     .buttonStyle(TWPress(scale: 0.95, weight: .soft))
+                    .accessibilityIdentifier("endSessionButton")
                 }
 
                 if store.sessionSets > 0 || !store.sessionRecords.isEmpty {
@@ -977,6 +986,33 @@ struct FlowPage: View {
         activeMove = moves.first ?? ""
         TWRestLive.begin(plan: plan.name)
         pushLiveSync()
+    }
+
+    /// 3.108：结束前先二次确认，确认后统一收尾（结算、清空休息、撤掉实况卡）。
+    private func finishSession() {
+        withAnimation(.snappy(duration: 0.2)) {
+            if let e = store.endSession(plan: plan.name, day: day.title,
+                                        moves: max(0, day.items.count - skippedNames.count),
+                                        moveNames: day.items
+                                            .filter { !skipped.contains("\(day.title)｜\($0.name)") }
+                                            .map { swapped[$0.name] ?? $0.name },
+                                        plannedSets: planTotalSets) {
+                summaryEntry = e
+                summaryPrev = store.sessions.dropFirst()
+                    .first { $0.plan == e.plan && $0.day == e.day }
+                summaryStreak = max(1, store.trainingStreak)
+            }
+            doneMoves.removeAll()
+            skipped.removeAll()
+            running = false
+            restFrom = ""
+            restNext = ""
+            restNote = ""
+        }
+        TWNotify.cancelRest()
+        TWRestLive.endAll()
+        PhoneLink.shared.syncLive(move: "", kg: setWeight, reps: setReps, rir: rir,
+                                  restEnd: nil, next: "", done: 0, total: 0)
     }
 
     /// 把逐组卡的当前状态推给手表（动作 / 重量 / 次数 / 余力 / 休息截止时间）。
@@ -2351,6 +2387,22 @@ struct FlowPage: View {
                     .font(.tw(15.5, .bold))
                     .foregroundStyle(TWColor.ink)
                 Spacer()
+                if !store.sessions.isEmpty {
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        showHistoryAll = true
+                    } label: {
+                        HStack(spacing: 2) {
+                            Text("全部")
+                            Image(systemName: "chevron.right")
+                                .font(.tw(8, .bold))
+                        }
+                        .font(.tw(11.5, .bold))
+                        .foregroundStyle(TWColor.purple)
+                    }
+                    .buttonStyle(.twQuiet)
+                    .accessibilityIdentifier("trainingHistoryAllButton")
+                }
                 GlassPill(text: "\(store.sessions.count) 次", tint: TWColor.mint)
             }
 

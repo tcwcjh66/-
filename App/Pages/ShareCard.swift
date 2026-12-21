@@ -34,6 +34,13 @@ struct ShareCardContent: View {
     let headline: String
     let subline: String
 
+    /// 成绩单印训练当天日期，历史记录回看时不会变成「今天」。
+    private var dateText: String {
+        let p = entry.date.split(separator: "-")
+        if p.count == 3 { return "\(p[1])/\(p[2])" }
+        return DateFormatter.twShort.string(from: Date())
+    }
+
     var body: some View {
         ZStack {
             LinearGradient(
@@ -62,7 +69,7 @@ struct ShareCardContent: View {
                         .font(.system(size: 13, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white.opacity(0.92))
                     Spacer()
-                    Text(DateFormatter.twShort.string(from: Date()))
+                    Text(dateText)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.6))
                 }

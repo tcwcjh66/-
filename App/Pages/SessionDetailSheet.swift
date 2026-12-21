@@ -6,17 +6,73 @@ struct SessionDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: TWStore
     @State private var showSets = false
+    @State private var noteText = ""
+    @State private var noteMsg: String? = nil
+    @State private var shareImg: UIImage? = nil
+    @State private var cardMsg: String? = nil
+
+    private var current: SessionLog {
+        store.sessions.first(where: { $0.id == session.id }) ?? session
+    }
+
+    private var records: [SetRecord] {
+        current.records ?? []
+    }
+
+    private var digests: [TWMovementDigest] {
+        TWTrainingDigest.movements(from: records.map {
+            TWTrainingSetIn(move: $0.move, weight: $0.weight, reps: $0.reps,
+                            warmup: $0.warmup == true)
+        })
+    }
 
     private var dateText: String {
-        let p = session.date.split(separator: "-")
-        guard p.count == 3 else { return session.date }
+        let p = current.date.split(separator: "-")
+        guard p.count == 3 else { return current.date }
         return "\(p[0]) 年 \(p[1]) 月 \(p[2]) 日"
+    }
+
+    private var noteTrimmed: String {
+        noteText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var headline: String {
+        if current.sets >= 25 { return "这顿练得挺狠" }
+        if current.sets >= 15 { return "节奏很稳" }
+        if current.sets >= 8 { return "完成得不错" }
+        return "开了个头"
+    }
+
+    @MainActor
+    private func saveCard() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        guard cardMsg == nil else { return }
+        let note = (current.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let sub = note.isEmpty ? "历史训练 · 回来看看那天的状态" : String(note.prefix(46))
+        guard let img = TWShareCard.render(entry: current, streak: 0,
+                                           headline: headline, subline: sub) else {
+            cardMsg = "渲染失败，再试一次"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { cardMsg = nil }
+            return
+        }
+        TWShareCard.save(img) { ok in
+            cardMsg = ok ? "已存进相簿" : "没存成，去设置给相册权限"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { cardMsg = nil }
+        }
+        shareImg = img
+    }
+
+    private func saveNote() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        store.setSessionNote(id: current.id, note: noteText)
+        noteMsg = "已保存"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { noteMsg = nil }
     }
 
     var body: some View {
         ZStack {
             AuroraBG()
-            ScrollView {
+            ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     Capsule()
                         .fill(TWColor.ink3.opacity(0.4))
@@ -24,32 +80,61 @@ struct SessionDetailSheet: View {
                         .frame(maxWidth: .infinity)
                         .padding(.top, 8)
 
-                    Text(session.day.isEmpty ? session.plan : session.day)
-                        .font(.tw(26, .heavy))
-                        .foregroundStyle(TWColor.ink)
-
-                    Text("\(session.plan) · \(dateText)")
-                        .font(.tw(12.5, .medium))
-                        .foregroundStyle(TWColor.ink3)
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(current.day.isEmpty ? current.plan : current.day)
+                                .font(.tw(26, .heavy))
+                                .foregroundStyle(TWColor.ink)
+                            Text("\(current.plan) · \(dateText)")
+                                .font(.tw(12.5, .medium))
+                                .foregroundStyle(TWColor.ink3)
+                        }
+                        Spacer(minLength: 8)
+                        Button {
+                            dismiss()
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.tw(13, .bold))
+                                .foregroundStyle(TWColor.ink3)
+                                .frame(width: 34, height: 34)
+                                .background { Circle().fill(TWColor.glass(0.5)) }
+                        }
+                        .buttonStyle(.twQuiet)
+                        .accessibilityIdentifier("sessionDetailCloseButton")
+                    }
 
                     HStack(spacing: 0) {
-                        stat(title: "总组数", value: "\(session.sets)", unit: "组", tint: TWColor.purple)
+                        stat(title: "总组数", value: "\(current.sets)", unit: "组", tint: TWColor.purple)
                         Rectangle().fill(TWColor.ink3.opacity(0.16)).frame(width: 0.8, height: 30)
-                        stat(title: "时长", value: "\(session.minutes)", unit: "分钟", tint: TWColor.blue)
+                        stat(title: "时长", value: "\(current.minutes)", unit: "分钟", tint: TWColor.blue)
                         Rectangle().fill(TWColor.ink3.opacity(0.16)).frame(width: 0.8, height: 30)
-                        stat(title: "动作", value: "\(session.moves)", unit: "个", tint: TWColor.mint)
+                        stat(title: "动作", value: "\(current.moves)", unit: "个", tint: TWColor.mint)
                     }
                     .padding(.vertical, 14)
                     .twGlass(radius: 18)
 
-                    if let w = session.warmupSets, w > 0 {
+                    if let w = current.warmupSets, w > 0 {
                         Text("这次还有 \(w) 组热身，已经剔出去了，不算在上面的总组数里。")
                             .font(.tw(11.5))
                             .foregroundStyle(TWColor.ink3)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    if let records = session.records, !records.isEmpty {
+                    if let t = current.tonnage, t > 0 {
+                        HStack(spacing: 6) {
+                            Image(systemName: "scalemass")
+                                .font(.tw(11, .semibold))
+                                .foregroundStyle(TWColor.mint)
+                            Text("总容量 \(Int(t)) kg")
+                                .font(.tw(12, .semibold))
+                                .foregroundStyle(TWColor.ink2)
+                            Text("· 重量 × 次数累计")
+                                .font(.tw(10.5))
+                                .foregroundStyle(TWColor.ink3)
+                        }
+                    }
+
+                    if !records.isEmpty {
                         Button {
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             showSets = true
@@ -80,6 +165,7 @@ struct SessionDetailSheet: View {
                             }
                         }
                         .buttonStyle(.twQuiet)
+                        .accessibilityIdentifier("sessionSetsButton")
                     } else {
                         Text("这次训练来自旧版本，只保存了总组数，没有逐组明细。")
                             .font(.tw(11.5))
@@ -87,22 +173,50 @@ struct SessionDetailSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    if let note = session.note, !note.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("当时写的")
-                                .font(.tw(11.5, .semibold))
-                                .foregroundStyle(TWColor.ink3)
-                            Text(note)
-                                .font(.tw(13))
-                                .foregroundStyle(TWColor.ink2)
-                                .fixedSize(horizontal: false, vertical: true)
+                    if !digests.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "chart.bar.doc.horizontal")
+                                    .font(.tw(13, .bold))
+                                    .foregroundStyle(TWColor.purple)
+                                Text("按动作看")
+                                    .font(.tw(15.5, .bold))
+                                    .foregroundStyle(TWColor.ink)
+                                Spacer(minLength: 0)
+                                GlassPill(text: "\(digests.count) 个动作", tint: TWColor.purple)
+                            }
+                            ForEach(digests) { d in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                        Text(d.move)
+                                            .font(.tw(13, .semibold))
+                                            .foregroundStyle(TWColor.ink)
+                                            .lineLimit(1)
+                                        Spacer(minLength: 4)
+                                        Text("\(d.sets) 组")
+                                            .font(.tw(11, .bold))
+                                            .foregroundStyle(TWColor.purple)
+                                    }
+                                    HStack(spacing: 5) {
+                                        Text("最佳 \(d.bestText)")
+                                        Text("·")
+                                        Text("容量 \(Int(d.tonnage)) kg")
+                                    }
+                                    .font(.tw(10.5))
+                                    .foregroundStyle(TWColor.ink3)
+                                }
+                                .padding(.vertical, 3)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("digestRow-\(d.move)")
+                                if d.id != digests.last?.id {
+                                    Rectangle().fill(TWColor.ink3.opacity(0.10)).frame(height: 0.6)
+                                }
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
-                        .twGlass(radius: 16)
-                    }
-
-                    if let names = session.moveNames, !names.isEmpty {
+                        .padding(15)
+                        .twGlass(radius: 17)
+                    } else if let names = current.moveNames, !names.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("这次练了什么")
                                 .font(.tw(15.5, .bold))
@@ -129,7 +243,98 @@ struct SessionDetailSheet: View {
                         .twGlass()
                     }
 
-                    Text("这次训练帮助：训练 \(session.minutes) 分钟，按每小时约 300 kcal 估算，约消耗 \(session.minutes * 5) kcal。")
+                    if let skipped = current.skippedMoves, !skipped.isEmpty {
+                        Text("这次跳过：\(skipped.joined(separator: "、"))")
+                            .font(.tw(11))
+                            .foregroundStyle(TWColor.ink3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 6) {
+                            Text("训练备注")
+                                .font(.tw(13.5, .bold))
+                                .foregroundStyle(TWColor.ink2)
+                            Spacer(minLength: 0)
+                            if let msg = noteMsg {
+                                Text(msg)
+                                    .font(.tw(10.5, .bold))
+                                    .foregroundStyle(TWColor.mint)
+                            }
+                        }
+                        TextField("补一句当时的状态、重量调整或下次要注意的事", text: $noteText, axis: .vertical)
+                            .font(.tw(12.5))
+                            .foregroundStyle(TWColor.ink)
+                            .lineLimit(2...5)
+                            .padding(10)
+                            .background {
+                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    .fill(TWColor.glass(0.5))
+                            }
+                            .accessibilityIdentifier("sessionNoteField")
+                        HStack(spacing: 8) {
+                            Text("历史里随时能改，也会跟着备份带走。")
+                                .font(.tw(10))
+                                .foregroundStyle(TWColor.ink3)
+                            Spacer(minLength: 0)
+                            Button {
+                                saveNote()
+                            } label: {
+                                Text("保存备注")
+                                    .font(.tw(11.5, .bold))
+                                    .foregroundStyle(TWColor.purple)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background { Capsule().fill(TWColor.purple.opacity(0.12)) }
+                            }
+                            .buttonStyle(.twQuiet)
+                            .accessibilityIdentifier("saveSessionNoteButton")
+                        }
+                    }
+                    .padding(15)
+                    .twGlass(radius: 17)
+
+                    Button {
+                        saveCard()
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: cardMsg == nil ? "square.and.arrow.down" : "checkmark.circle.fill")
+                                .font(TWFont.body.weight(.bold))
+                            Text(cardMsg ?? "存一张成绩单")
+                                .font(.tw(15, .bold))
+                        }
+                        .foregroundStyle(TWColor.purple)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                        .background {
+                            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                .fill(TWColor.purple.opacity(0.12))
+                        }
+                    }
+                    .buttonStyle(.twQuiet)
+                    .accessibilityIdentifier("shareSessionCardButton")
+
+                    if let img = shareImg {
+                        ShareLink(item: Image(uiImage: img), preview: SharePreview("Persist 成绩单")) {
+                            HStack(spacing: 7) {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(TWFont.body.weight(.bold))
+                                Text("发给朋友")
+                                    .font(.tw(15, .bold))
+                            }
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .background {
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .fill(LinearGradient(colors: [TWColor.pink, TWColor.coral],
+                                                         startPoint: .leading, endPoint: .trailing))
+                            }
+                        }
+                        .buttonStyle(.twQuiet)
+                    }
+
+                    Text("这次训练帮助：训练 \(current.minutes) 分钟，按每小时约 300 kcal 估算，约消耗 \(current.minutes * 5) kcal。")
                         .font(.tw(11.5))
                         .foregroundStyle(TWColor.ink3)
                         .fixedSize(horizontal: false, vertical: true)
@@ -154,8 +359,17 @@ struct SessionDetailSheet: View {
                 .padding(.horizontal, 18)
             }
         }
+        .onAppear {
+            noteText = current.note ?? ""
+        }
+        .onDisappear {
+            let saved = (current.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if noteTrimmed != saved {
+                store.setSessionNote(id: current.id, note: noteText)
+            }
+        }
         .sheet(isPresented: $showSets) {
-            TrainingSetsSheet(session: session)
+            TrainingSetsSheet(session: current)
                 .environmentObject(store)
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)

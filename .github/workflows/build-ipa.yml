@@ -50,6 +50,10 @@ on:
         description: "只拍 3.107 新页面：提醒中心修复/暂停今日、备份卡校验与导出、训练结算自动进阶"
         type: boolean
         default: false
+      focus108:
+        description: "只拍 3.108 新页面：全部训练记录（浅色/夜琉璃）、训练详情动作小结与备注/成绩单"
+        type: boolean
+        default: false
       runner:
         description: "构建 runner（intel 队列慢时可切 macos-15 arm64）"
         type: choice
@@ -160,7 +164,7 @@ jobs:
             -sdk watchos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.107 \
+            MARKETING_VERSION=3.108 \
             CURRENT_PROJECT_VERSION=$((300 + ${{ github.run_number }})) \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -188,7 +192,7 @@ jobs:
             -sdk iphoneos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.107 \
+            MARKETING_VERSION=3.108 \
             CURRENT_PROJECT_VERSION=$((300 + ${{ github.run_number }})) \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -242,7 +246,7 @@ jobs:
 
       - name: Capture simulator screenshots
         # push 跑完整主题矩阵；手动构建只拍当前主要页面，避免 40 分钟全量截图。
-        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots || inputs.nightglass_only || inputs.focus105 || inputs.focus106 || inputs.focus107) }}
+        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots || inputs.nightglass_only || inputs.focus105 || inputs.focus106 || inputs.focus107 || inputs.focus108) }}
         continue-on-error: true
         env:
           DUO_ONLY: ${{ inputs.duo_only && '1' || '0' }}
@@ -251,8 +255,11 @@ jobs:
           FOCUS105: ${{ inputs.focus105 && '1' || '0' }}
           FOCUS106: ${{ inputs.focus106 && '1' || '0' }}
           FOCUS107: ${{ inputs.focus107 && '1' || '0' }}
+          FOCUS108: ${{ inputs.focus108 && '1' || '0' }}
         run: |
-          if [ "${{ inputs.focus107 }}" = "true" ]; then
+          if [ "${{ inputs.focus108 }}" = "true" ]; then
+            perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
+          elif [ "${{ inputs.focus107 }}" = "true" ]; then
             perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
           elif [ "${{ inputs.focus106 }}" = "true" ]; then
             perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh

@@ -1759,6 +1759,55 @@ final class TWStore: ObservableObject {
         }
     }
 
+    /// 训练历史/对比用的专项 CSV（训练汇总 + 每组明细），可按筛选结果导出。
+    func exportTrainingCSVFile(filtered: [SessionLog]? = nil) -> URL? {
+        let list = filtered ?? sessions
+        let rows: [TWTrainingCSV.Row] = list.map { s in
+            let records = s.records ?? []
+            let warmup = s.warmupSets ?? records.filter { $0.warmup == true }.count
+            let tonnage = s.tonnage ?? records.filter { $0.warmup != true }
+                .reduce(0) { $0 + $1.weight * Double($1.reps) }
+            let names: [String]
+            if let existing = s.moveNames, !existing.isEmpty {
+                names = existing
+            } else {
+                var seen = Set<String>()
+                names = records.map { $0.move }.filter { seen.insert($0).inserted }
+            }
+            let setRows = records.map { r in
+                TWTrainingCSVSet(date: r.date.isEmpty ? s.date : r.date,
+                                 move: r.move,
+                                 weight: r.weight,
+                                 reps: r.reps,
+                                 rir: r.rir,
+                                 warmup: r.warmup == true)
+            }
+            return TWTrainingCSV.Row(date: s.date,
+                                     plan: s.plan,
+                                     day: s.day,
+                                     moves: s.moves,
+                                     sets: s.sets,
+                                     plannedSets: s.plannedSets,
+                                     minutes: s.minutes,
+                                     tonnage: tonnage,
+                                     warmupSets: warmup,
+                                     moveNames: names,
+                                     note: s.note ?? "",
+                                     setRows: setRows)
+        }
+        guard let data = TWTrainingCSV.fileData(rows: rows) else { return nil }
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        let name = "Persist-训练记录-\(f.string(from: Date())).csv"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
     /// 上次导出备份的时间；没导过就是 nil
     static var lastExportAt: Date? {
         let t = UserDefaults.standard.double(forKey: "tw.lastExport.v1")
@@ -3121,6 +3170,10 @@ final class TWStore: ObservableObject {
                                             moves: 1, sets: 1, minutes: 1,
                                             moveNames: [nm], records: [rec])]
             }
+            // 3.108 截图/UI 测试专用：三类不同日期与训练日的样例历史，仅在内存里，不写磁盘。
+            if ProcessInfo.processInfo.arguments.contains("-twDemoHistory"), self.sessions.isEmpty {
+                self.sessions = Self.demoHistorySessions()
+            }
             self.heavyLoaded = true
             TWLog.add("store", "大数组就绪 · 饮食 \(newMeals?.count ?? 0) 条 · 训练 \(newSessions?.count ?? 0) 场"
                       + (migrated ? " · 已迁到分文件" : ""))
@@ -3130,6 +3183,69 @@ final class TWStore: ObservableObject {
                 TWFiles.writeAsync(self.sessions, name: "sessions.json")
             }
         }
+    }
+
+    /// 3.108 验收样例：本月两次 + 上月一次，含备注、热身、无逐组明细的旧记录。
+    private static func demoHistorySessions() -> [SessionLog] {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        let cal = Calendar.current
+        func day(_ ago: Int) -> String {
+            let d = cal.date(byAdding: .day, value: -ago, to: Date()) ?? Date()
+            return f.string(from: d)
+        }
+        let d1 = day(1)
+        let d2 = day(4)
+        let d3 = day(38)
+
+        func rec(_ move: String, _ kg: Double, _ reps: Int, _ date: String,
+                 rir: Int = 2, warmup: Bool = false) -> SetRecord {
+            SetRecord(move: move, weight: kg, reps: reps, date: date,
+                      rir: rir, warmup: warmup,
+                      moveCode: MoveMediaLibrary.code(for: move))
+        }
+
+        let r1: [SetRecord] = [
+            rec("杠铃深蹲", 20, 8, d1, rir: 3, warmup: true),
+            rec("杠铃深蹲", 40, 8, d1, rir: 2),
+            rec("杠铃深蹲", 42.5, 6, d1, rir: 2),
+            rec("杠铃深蹲", 42.5, 6, d1, rir: 1),
+            rec("杠铃平板卧推", 35, 8, d1, rir: 2),
+            rec("杠铃平板卧推", 35, 8, d1, rir: 2),
+            rec("杠铃平板卧推", 37.5, 6, d1, rir: 1),
+            rec("杠铃划船", 40, 10, d1, rir: 2),
+            rec("杠铃划船", 40, 10, d1, rir: 2)
+        ]
+        let ton1 = r1.filter { $0.warmup != true }.reduce(0) { $0 + $1.weight * Double($1.reps) }
+        let s1 = SessionLog(date: d1, plan: "5×5 新手力量", day: "训练 A",
+                            moves: 3, sets: 8, minutes: 52,
+                            moveNames: ["杠铃深蹲", "杠铃平板卧推", "杠铃划船"],
+                            tonnage: ton1, records: r1, plannedSets: 15,
+                            note: "状态不错，深蹲加了 2.5kg；卧推下次先热身充分一点。",
+                            warmupSets: 1)
+
+        let r2: [SetRecord] = [
+            rec("杠铃平板卧推", 37.5, 6, d2, rir: 2),
+            rec("杠铃平板卧推", 37.5, 6, d2, rir: 1),
+            rec("杠铃推举", 25, 8, d2, rir: 2),
+            rec("杠铃推举", 25, 8, d2, rir: 2),
+            rec("杠铃推举", 27.5, 6, d2, rir: 1)
+        ]
+        let ton2 = r2.reduce(0) { $0 + $1.weight * Double($1.reps) }
+        let s2 = SessionLog(date: d2, plan: "PPL 六日分化", day: "推 A",
+                            moves: 2, sets: 5, minutes: 38,
+                            moveNames: ["杠铃平板卧推", "杠铃推举"],
+                            tonnage: ton2, records: r2, plannedSets: 6,
+                            note: "肩有点紧，推举最后一组降了重量。",
+                            warmupSets: 0)
+
+        let s3 = SessionLog(date: d3, plan: "居家哑铃全套", day: "全身 A",
+                            moves: 2, sets: 6, minutes: 31,
+                            moveNames: ["高脚杯深蹲", "俯卧撑"],
+                            tonnage: 0, records: nil, plannedSets: nil,
+                            note: nil, warmupSets: 0)
+
+        return [s1, s2, s3]
     }
 }
 

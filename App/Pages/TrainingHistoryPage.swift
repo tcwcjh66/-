@@ -1,0 +1,382 @@
+import SwiftUI
+import UIKit
+
+/// 3.108：全部训练记录。按月份归档，支持搜方案/训练日/动作/备注，并能把当前筛选结果导出成专项 CSV。
+struct TrainingHistoryPage: View {
+    @EnvironmentObject private var store: TWStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var query = ""
+    @State private var detail: SessionLog?
+    @State private var exportURL: URL?
+
+    private var filtered: [SessionLog] {
+        store.sessions.filter { s in
+            let records = s.records ?? []
+            let moves = (s.moveNames ?? []) + records.map { $0.move }
+            return TWTrainingDigest.matches(query: query,
+                                            plan: s.plan,
+                                            day: s.day,
+                                            moves: moves,
+                                            note: s.note)
+        }
+    }
+
+    private struct MonthGroup: Identifiable {
+        let key: String
+        let title: String
+        let items: [SessionLog]
+        var id: String { key }
+    }
+
+    private var groups: [MonthGroup] {
+        var bucket: [String: [SessionLog]] = [:]
+        for s in filtered {
+            bucket[TWTrainingDigest.monthKey(s.date), default: []].append(s)
+        }
+        return bucket.keys.sorted(by: >).map { key in
+            let items = (bucket[key] ?? []).sorted { $0.date > $1.date }
+            return MonthGroup(key: key, title: TWTrainingDigest.monthTitle(key), items: items)
+        }
+    }
+
+    private var totalSets: Int { filtered.reduce(0) { $0 + $1.sets } }
+    private var totalMinutes: Int { filtered.reduce(0) { $0 + $1.minutes } }
+    private var totalTonnage: Double {
+        filtered.reduce(0) { $0 + tonnage(of: $1) }
+    }
+
+    private func tonnage(of s: SessionLog) -> Double {
+        if let t = s.tonnage { return t }
+        return (s.records ?? []).filter { $0.warmup != true }
+            .reduce(0) { $0 + $1.weight * Double($1.reps) }
+    }
+
+    private func refreshExport() {
+        exportURL = filtered.isEmpty ? nil : store.exportTrainingCSVFile(filtered: filtered)
+    }
+
+    private func openDemoDetailIfNeeded() {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("-twOpenTrainingDetail"), detail == nil,
+              let first = store.sessions.first else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            if detail == nil { detail = first }
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            AuroraBG()
+
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Capsule()
+                        .fill(TWColor.ink3.opacity(0.35))
+                        .frame(width: 34, height: 4)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 8)
+
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("全部训练记录")
+                                .font(.tw(26, .heavy))
+                                .foregroundStyle(TWColor.ink)
+                            Text(store.sessions.isEmpty
+                                 ? "练完点结束，记录就会出现在这里"
+                                 : "\(store.sessions.count) 次训练 · 按月份归档")
+                                .font(.tw(12))
+                                .foregroundStyle(TWColor.ink3)
+                        }
+                        Spacer(minLength: 8)
+                        Button {
+                            dismiss()
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.tw(13, .bold))
+                                .foregroundStyle(TWColor.ink3)
+                                .frame(width: 34, height: 34)
+                                .background { Circle().fill(TWColor.glass(0.5)) }
+                        }
+                        .buttonStyle(.twQuiet)
+                    }
+
+                    if store.sessions.isEmpty {
+                        emptyCard
+                    } else {
+                        statsCard
+                        searchBar
+                        if filtered.isEmpty {
+                            noMatchCard
+                        } else {
+                            ForEach(groups) { group in
+                                monthSection(group.title, items: group.items)
+                            }
+                        }
+                    }
+
+                    Text("只统计本机记录；热身组不计入正式组数和吨位。")
+                        .font(TWFont.micro)
+                        .foregroundStyle(TWColor.ink3)
+                        .padding(.bottom, 24)
+                }
+                .padding(.horizontal, 18)
+            }
+        }
+        .sheet(item: $detail) { s in
+            SessionDetailSheet(session: s)
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
+        }
+        .onAppear {
+            refreshExport()
+            openDemoDetailIfNeeded()
+        }
+        .onChange(of: query) { _, _ in refreshExport() }
+        .onChange(of: store.sessions.count) { _, _ in
+            refreshExport()
+            openDemoDetailIfNeeded()
+        }
+        .onChange(of: store.sessions.map { $0.note ?? "" }) { _, _ in refreshExport() }
+    }
+
+    private var emptyCard: some View {
+        VStack(spacing: 9) {
+            Image(systemName: "figure.strengthtraining.traditional")
+                .font(.tw(25, .bold))
+                .foregroundStyle(TWColor.purple)
+            Text("还没有训练记录")
+                .font(.tw(15, .bold))
+                .foregroundStyle(TWColor.ink)
+            Text("回到训练页记完组数再点「结束」，这里会按动作和月份帮你整理好。")
+                .font(.tw(11.5))
+                .foregroundStyle(TWColor.ink3)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 26)
+        .padding(.horizontal, 18)
+        .twGlass()
+    }
+
+    private var noMatchCard: some View {
+        VStack(spacing: 7) {
+            Image(systemName: "magnifyingglass")
+                .font(.tw(20, .bold))
+                .foregroundStyle(TWColor.ink3)
+            Text("没有匹配的训练记录")
+                .font(.tw(13.5, .bold))
+                .foregroundStyle(TWColor.ink)
+            Text("换个方案名、动作名或备注关键词再试。")
+                .font(.tw(11))
+                .foregroundStyle(TWColor.ink3)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+        .twGlass(radius: 16)
+    }
+
+    private var statsCard: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 0) {
+                stat("次数", "\(filtered.count)", "次", TWColor.purple)
+                divider
+                stat("正式组", "\(totalSets)", "组", TWColor.mint)
+                divider
+                stat("时长", "\(totalMinutes)", "分", TWColor.blue)
+                divider
+                stat("吨位", Int(totalTonnage) >= 10000
+                     ? String(format: "%.1f", totalTonnage / 1000) : "\(Int(totalTonnage))",
+                     Int(totalTonnage) >= 10000 ? "t" : "kg", TWColor.coral)
+            }
+
+            if let url = exportURL {
+                ShareLink(item: url, subject: Text("Persist 训练记录")) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "tablecells")
+                            .font(.tw(12.5, .bold))
+                        Text("导出当前列表 CSV · 含每组明细与备注")
+                            .font(.tw(11.5, .bold))
+                            .lineLimit(1)
+                        Spacer(minLength: 2)
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.tw(11, .bold))
+                    }
+                    .foregroundStyle(TWColor.mint)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 8)
+                    .background {
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(TWColor.mint.opacity(0.10))
+                    }
+                }
+                .buttonStyle(.twQuiet)
+                .accessibilityIdentifier("trainingHistoryExport")
+            }
+        }
+        .padding(14)
+        .twGlass(radius: 18)
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(TWColor.ink3.opacity(0.16))
+            .frame(width: 0.8, height: 28)
+    }
+
+    private func stat(_ title: String, _ value: String, _ unit: String, _ tint: Color) -> some View {
+        VStack(spacing: 2) {
+            Text(title)
+                .font(.tw(9.5, .semibold))
+                .foregroundStyle(TWColor.ink3)
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
+                Text(value)
+                    .font(.tw(17, .heavy))
+                    .foregroundStyle(tint)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(unit)
+                    .font(.tw(9.5, .medium))
+                    .foregroundStyle(TWColor.ink3)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.tw(12.5, .semibold))
+                .foregroundStyle(TWColor.ink3)
+            TextField("搜方案、训练日、动作或备注", text: $query)
+                .font(.tw(13))
+                .foregroundStyle(TWColor.ink)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("trainingHistorySearch")
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.tw(14))
+                        .foregroundStyle(TWColor.ink3.opacity(0.7))
+                }
+                .buttonStyle(.twQuiet)
+                .accessibilityLabel("清空搜索")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background {
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(TWColor.glass(0.55))
+        }
+    }
+
+    private func monthSection(_ title: String, items: [SessionLog]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.tw(13.5, .bold))
+                    .foregroundStyle(TWColor.ink2)
+                Spacer(minLength: 0)
+                Text("\(items.count) 次")
+                    .font(.tw(10.5, .semibold))
+                    .foregroundStyle(TWColor.ink3)
+            }
+            .padding(.horizontal, 3)
+            .padding(.top, 2)
+
+            VStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { pair in
+                    historyRow(pair.element)
+                    if pair.offset < items.count - 1 {
+                        Rectangle()
+                            .fill(TWColor.ink3.opacity(0.12))
+                            .frame(height: 0.7)
+                            .padding(.leading, 52)
+                    }
+                }
+            }
+            .padding(.vertical, 3)
+            .twGlass(radius: 17)
+        }
+    }
+
+    private func historyRow(_ s: SessionLog) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            detail = s
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                dateBadge(s.date)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(s.day.isEmpty ? s.plan : "\(s.plan) · \(s.day)")
+                        .font(.tw(13.5, .semibold))
+                        .foregroundStyle(TWColor.ink)
+                        .lineLimit(1)
+                    HStack(spacing: 5) {
+                        Text("\(s.sets) 组")
+                        Text("·")
+                        Text("\(s.minutes) 分钟")
+                        Text("·")
+                        Text("\(s.moves) 个动作")
+                        if tonnage(of: s) > 0 {
+                            Text("·")
+                            Text("\(Int(tonnage(of: s))) kg")
+                        }
+                    }
+                    .font(.tw(10.5))
+                    .foregroundStyle(TWColor.ink3)
+                    .lineLimit(1)
+                    if let note = s.note, !note.isEmpty {
+                        HStack(alignment: .top, spacing: 4) {
+                            Image(systemName: "text.quote")
+                                .font(.tw(8.5, .semibold))
+                                .foregroundStyle(TWColor.purple.opacity(0.8))
+                                .padding(.top, 2)
+                            Text(note)
+                                .font(.tw(10.5))
+                                .foregroundStyle(TWColor.ink2)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.tw(10, .bold))
+                    .foregroundStyle(TWColor.ink3.opacity(0.6))
+                    .padding(.top, 3)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.twQuiet)
+        .accessibilityIdentifier("trainingHistoryRow")
+    }
+
+    private func dateBadge(_ raw: String) -> some View {
+        let parts = raw.split(separator: "-")
+        let month = parts.count >= 2 ? String(Int(parts[1]) ?? 0) : "—"
+        let day = parts.count >= 3 ? String(Int(parts[2]) ?? 0) : raw
+        return VStack(spacing: 0) {
+            Text(day)
+                .font(.tw(16, .heavy, .rounded))
+                .foregroundStyle(TWColor.purple)
+                .monospacedDigit()
+            Text("\(month) 月")
+                .font(.tw(8.5, .semibold))
+                .foregroundStyle(TWColor.ink3)
+        }
+        .frame(width: 38, height: 40)
+        .background {
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(TWColor.purple.opacity(0.10))
+        }
+    }
+}
