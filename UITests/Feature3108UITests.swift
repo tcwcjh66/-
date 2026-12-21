@@ -18,8 +18,12 @@ final class Feature3108UITests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 5), "训练历史页缺少搜索框")
         search.tap()
         search.typeText("PPL")
-        XCTAssertTrue(app.staticTexts["PPL 六日分化 · 推 A"].waitForExistence(timeout: 8),
+        // 回车收起键盘，避免筛出来的单条记录被键盘盖住
+        search.typeText("\n")
+        XCTAssertTrue(app.staticTexts["PPL 六日分化 · 推 A"].waitForExistence(timeout: 10),
                       "训练历史搜索没有筛出 PPL 记录")
+        XCTAssertFalse(app.staticTexts["5×5 新手力量 · 训练 A"].exists,
+                       "训练历史搜索没有隐藏不匹配记录")
     }
 
     func testTrainingDetailShowsDigestNoteAndShare() {

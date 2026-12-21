@@ -60,7 +60,7 @@ struct TrainingHistoryPage: View {
         let args = ProcessInfo.processInfo.arguments
         guard args.contains("-twOpenTrainingDetail"), detail == nil,
               let first = store.sessions.first else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
             if detail == nil { detail = first }
         }
     }
@@ -70,6 +70,8 @@ struct TrainingHistoryPage: View {
             AuroraBG()
 
             ScrollView(showsIndicators: false) {
+                // 搜索时一滑就收起键盘，结果列表不被挡住
+
                 VStack(alignment: .leading, spacing: 14) {
                     Capsule()
                         .fill(TWColor.ink3.opacity(0.35))
@@ -122,6 +124,7 @@ struct TrainingHistoryPage: View {
                 }
                 .padding(.horizontal, 18)
             }
+            .scrollDismissesKeyboard(.immediately)
         }
         .sheet(item: $detail) { s in
             SessionDetailSheet(session: s)
@@ -256,6 +259,10 @@ struct TrainingHistoryPage: View {
                 .foregroundStyle(TWColor.ink)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .submitLabel(.search)
+                .onSubmit {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
                 .accessibilityIdentifier("trainingHistorySearch")
             if !query.isEmpty {
                 Button {

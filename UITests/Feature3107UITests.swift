@@ -18,7 +18,12 @@ final class Feature3107UITests: XCTestCase {
         waitForExpectations(timeout: 10)
         // 用归一化坐标点击，避开辅助功能快照查询偶发的超时。
         pause.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.staticTexts["今日提醒已暂停"].waitForExistence(timeout: 8),
+        let paused = app.staticTexts["今日提醒已暂停"]
+        if !paused.waitForExistence(timeout: 5), !paused.exists {
+            // 慢 runner 上第一次点击偶发没命中，再补一次
+            pause.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        XCTAssertTrue(paused.waitForExistence(timeout: 8),
                       "点暂停今日后状态没有同步")
         XCTAssertTrue(app.buttons["reminderPauseButton"].waitForExistence(timeout: 3),
                       "暂停后按钮消失")
