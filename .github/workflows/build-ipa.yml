@@ -26,6 +26,10 @@ on:
         description: "配合 tests_only，只跑单测（UI 已单独验收时用）"
         type: boolean
         default: false
+      ui_only:
+        description: "配合 tests_only，只跑 UI 测试（单测已单独通过时用）"
+        type: boolean
+        default: false
       duo_only:
         description: "截图时只拍 iPad Duo 双栏（iPhone 已拍过时用）"
         type: boolean
@@ -102,7 +106,7 @@ jobs:
           ls -la
 
       - name: Run logic tests
-        if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'pull_request' || vars.RUN_TESTS == '1' || inputs.tests_only }}
+        if: ${{ !inputs.ui_only && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'pull_request' || vars.RUN_TESTS == '1' || inputs.tests_only) }}
         # 模拟器起不来是这台 runner 的常见噪音，不能让它挡住出包。
         # 测试挂了照样往下走，test.log 会随失败工件上传，回来再看。
         continue-on-error: true
@@ -116,7 +120,7 @@ jobs:
             2>&1 | tee test.log | tail -50
 
       - name: Fail on logic test errors
-        if: ${{ inputs.tests_only || github.event_name == 'schedule' || github.event_name == 'pull_request' }}
+        if: ${{ !inputs.ui_only && (inputs.tests_only || github.event_name == 'schedule' || github.event_name == 'pull_request') }}
         run: |
           if grep -qE "\*\* TEST FAILED \*\*|Testing failed:" test.log; then
             echo "逻辑测试失败："

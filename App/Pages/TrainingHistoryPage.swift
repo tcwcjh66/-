@@ -6,9 +6,19 @@ struct TrainingHistoryPage: View {
     @EnvironmentObject private var store: TWStore
     @Environment(\.dismiss) private var dismiss
 
-    @State private var query = ""
+    @State private var query: String
     @State private var detail: SessionLog?
     @State private var exportURL: URL?
+
+    init() {
+        // UI 验收可用 -twHistoryQuery 预置筛选词；正常启动为空。
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-twHistoryQuery"), i + 1 < args.count {
+            _query = State(initialValue: args[i + 1])
+        } else {
+            _query = State(initialValue: "")
+        }
+    }
 
     private var filtered: [SessionLog] {
         store.sessions.filter { s in
