@@ -18,7 +18,8 @@ final class TWTrainingLogTests: XCTestCase {
         XCTAssertEqual(out[0].sets, 3)
         XCTAssertEqual(out[0].bestWeight, 42.5, accuracy: 0.001)
         XCTAssertEqual(out[0].bestReps, 6)
-        XCTAssertEqual(out[0].tonnage, 40 * 8 + 42.5 * 6 + 42.5 * 5, accuracy: 0.01)
+        let expected = 787.5
+        XCTAssertEqual(out[0].tonnage, expected, accuracy: 0.01)
         XCTAssertEqual(out[1].bestText, "37.5 kg × 6")
     }
 
