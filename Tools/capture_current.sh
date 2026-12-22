@@ -120,6 +120,15 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
   if [ "${FOCUS109:-0}" = "1" ]; then
     # 3.109 新页面验收：训练记录时间范围筛选、详情与上次训练对比（浅色/夜琉璃）。
     SNAP_SLEEP=24
+    if [ "${FOCUS109_RETAKE:-0}" = "1" ]; then
+      # 夜琉璃详情补拍：先热身历史页和详情页，避免模拟器偶发没接上启动参数。
+      SNAP_SLEEP=26
+      snap "$IPHONE" /tmp/focus109-retake-warmup.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+      snap "$IPHONE" /tmp/focus109-retake-detail.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twOpenTrainingDetail
+      snap "$IPHONE" screenshots/15b-training-compare-nightglass.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twOpenTrainingDetail
+      ls -lh screenshots
+      exit 0
+    fi
     snap "$IPHONE" /tmp/focus109-warmup.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
     snap "$IPHONE" /tmp/focus109-warmup2.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
     snap "$IPHONE" screenshots/14-training-history-range-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30

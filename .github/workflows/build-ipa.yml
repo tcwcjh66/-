@@ -66,6 +66,10 @@ on:
         description: "只拍 3.109 新页面：训练记录时间范围筛选、详情与上次训练对比（浅色/夜琉璃）"
         type: boolean
         default: false
+      focus109_retake:
+        description: "只补拍 3.109 夜琉璃训练详情对比卡"
+        type: boolean
+        default: false
       shots_only:
         description: "跳过正式 IPA 构建，只跑模拟器截图（补拍时用）"
         type: boolean
@@ -266,7 +270,7 @@ jobs:
 
       - name: Capture simulator screenshots
         # push 跑完整主题矩阵；手动构建只拍当前主要页面，避免 40 分钟全量截图。
-        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots || inputs.nightglass_only || inputs.focus105 || inputs.focus106 || inputs.focus107 || inputs.focus108 || inputs.focus109) }}
+        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots || inputs.nightglass_only || inputs.focus105 || inputs.focus106 || inputs.focus107 || inputs.focus108 || inputs.focus109 || inputs.focus109_retake) }}
         continue-on-error: true
         env:
           DUO_ONLY: ${{ inputs.duo_only && '1' || '0' }}
@@ -276,9 +280,12 @@ jobs:
           FOCUS106: ${{ inputs.focus106 && '1' || '0' }}
           FOCUS107: ${{ inputs.focus107 && '1' || '0' }}
           FOCUS108: ${{ inputs.focus108 && '1' || '0' }}
-          FOCUS109: ${{ inputs.focus109 && '1' || '0' }}
+          FOCUS109: ${{ (inputs.focus109 || inputs.focus109_retake) && '1' || '0' }}
+          FOCUS109_RETAKE: ${{ inputs.focus109_retake && '1' || '0' }}
         run: |
-          if [ "${{ inputs.focus109 }}" = "true" ]; then
+          if [ "${{ inputs.focus109_retake }}" = "true" ]; then
+            perl -e 'alarm 1200; exec @ARGV' bash Tools/capture_current.sh
+          elif [ "${{ inputs.focus109 }}" = "true" ]; then
             perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
           elif [ "${{ inputs.focus108 }}" = "true" ]; then
             perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
