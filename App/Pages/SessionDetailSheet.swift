@@ -26,6 +26,29 @@ struct SessionDetailSheet: View {
         })
     }
 
+    private func tonnage(of s: SessionLog) -> Double {
+        if let t = s.tonnage { return t }
+        return (s.records ?? []).filter { $0.warmup != true }
+            .reduce(0) { $0 + $1.weight * Double($1.reps) }
+    }
+
+    private func digests(of s: SessionLog) -> [TWMovementDigest] {
+        TWTrainingDigest.movements(from: (s.records ?? []).map {
+            TWTrainingSetIn(move: $0.move, weight: $0.weight, reps: $0.reps,
+                            warmup: $0.warmup == true)
+        })
+    }
+
+    private var compareResult: TWTrainingCompareResult? {
+        let inputs = store.sessions.map { s in
+            TWTrainingCompareInput(id: s.id, date: s.date, plan: s.plan, day: s.day,
+                                   sets: s.sets, minutes: s.minutes, tonnage: tonnage(of: s),
+                                   movements: digests(of: s))
+        }
+        guard let cur = inputs.first(where: { $0.id == current.id }) else { return nil }
+        return TWTrainingCompare.compare(current: cur, all: inputs)
+    }
+
     private var dateText: String {
         let p = current.date.split(separator: "-")
         guard p.count == 3 else { return current.date }
@@ -133,6 +156,8 @@ struct SessionDetailSheet: View {
                                 .foregroundStyle(TWColor.ink3)
                         }
                     }
+
+                    compareCard
 
                     if !records.isEmpty {
                         Button {
@@ -374,6 +399,112 @@ struct SessionDetailSheet: View {
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
         }
+    }
+
+    @ViewBuilder
+    private var compareCard: some View {
+        if let cmp = compareResult {
+            VStack(alignment: .leading, spacing: 11) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.tw(12, .bold))
+                        .foregroundStyle(TWColor.mint)
+                    Text(cmp.match.title)
+                        .font(.tw(15, .bold))
+                        .foregroundStyle(TWColor.ink)
+                    Spacer(minLength: 4)
+                    Text(compareDate(cmp.previous.date))
+                        .font(.tw(10.5, .semibold))
+                        .foregroundStyle(TWColor.ink3)
+                }
+
+                HStack(spacing: 0) {
+                    deltaStat("容量", deltaKg(cmp.tonnageDelta), tint: deltaColor(cmp.tonnageDelta))
+                    Rectangle().fill(TWColor.ink3.opacity(0.14)).frame(width: 0.8, height: 26)
+                    deltaStat("组数", deltaInt(cmp.setsDelta, unit: "组"), tint: deltaColor(Double(cmp.setsDelta)))
+                    Rectangle().fill(TWColor.ink3.opacity(0.14)).frame(width: 0.8, height: 26)
+                    deltaStat("时长", deltaInt(cmp.minutesDelta, unit: "分"), tint: deltaColor(Double(cmp.minutesDelta)))
+                }
+
+                if cmp.sharedMoves.isEmpty {
+                    Text("两次没有重复动作，先看总量变化。")
+                        .font(.tw(10.5))
+                        .foregroundStyle(TWColor.ink3)
+                } else {
+                    Rectangle().fill(TWColor.ink3.opacity(0.10)).frame(height: 0.6)
+                    ForEach(cmp.sharedMoves) { m in
+                        HStack(alignment: .center, spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(m.move)
+                                    .font(.tw(12.5, .semibold))
+                                    .foregroundStyle(TWColor.ink)
+                                    .lineLimit(1)
+                                Text("上次 \(m.prevText) → 这次 \(m.curText)")
+                                    .font(.tw(10))
+                                    .foregroundStyle(TWColor.ink3)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+                            }
+                            Spacer(minLength: 4)
+                            Text(m.deltaText)
+                                .font(.tw(11, .bold))
+                                .foregroundStyle(trendColor(m.trend))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 4)
+                                .background { Capsule().fill(trendColor(m.trend).opacity(0.12)) }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("compareMove-\(m.move)")
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(15)
+            .twGlass(radius: 17)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("trainingCompareCard")
+        }
+    }
+
+    private func compareDate(_ raw: String) -> String {
+        let p = raw.split(separator: "-")
+        return p.count == 3 ? "上次 \(p[1])/\(p[2])" : "上次"
+    }
+
+    private func deltaKg(_ d: Double) -> String {
+        if abs(d) < 0.5 { return "持平" }
+        return "\(d > 0 ? "+" : "−")\(TWTrainingDigest.fmtKg(abs(d))) kg"
+    }
+
+    private func deltaInt(_ d: Int, unit: String) -> String {
+        if d == 0 { return "持平" }
+        return "\(d > 0 ? "+" : "−")\(abs(d)) \(unit)"
+    }
+
+    private func deltaColor(_ d: Double) -> Color {
+        if d > 0.5 { return TWColor.mint }
+        if d < -0.5 { return TWColor.coral }
+        return TWColor.ink3
+    }
+
+    private func trendColor(_ t: Int) -> Color {
+        if t > 0 { return TWColor.mint }
+        if t < 0 { return TWColor.coral }
+        return TWColor.ink3
+    }
+
+    private func deltaStat(_ title: String, _ value: String, tint: Color) -> some View {
+        VStack(spacing: 2) {
+            Text(title)
+                .font(.tw(9.5, .semibold))
+                .foregroundStyle(TWColor.ink3)
+            Text(value)
+                .font(.tw(13, .bold))
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func stat(title: String, value: String, unit: String, tint: Color) -> some View {

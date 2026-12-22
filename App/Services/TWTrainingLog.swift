@@ -91,6 +91,170 @@ enum TWTrainingDigest {
     }
 }
 
+/// 3.109：全部训练记录的时间范围筛选。纯字符串日期（yyyy-MM-dd）比较，方便单测。
+enum TWHistoryRange: String, CaseIterable, Identifiable {
+    case all
+    case d30
+    case d90
+    case ytd
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: return "全部"
+        case .d30: return "近 30 天"
+        case .d90: return "近 90 天"
+        case .ytd: return "今年"
+        }
+    }
+
+    /// 以 today 为最后一天（含）计算最早日期。all 返回 nil。
+    static func cutoff(for range: TWHistoryRange, today: String) -> String? {
+        switch range {
+        case .all:
+            return nil
+        case .ytd:
+            let p = today.split(separator: "-")
+            return p.count >= 1 ? "\(p[0])-01-01" : nil
+        case .d30:
+            return shift(today, by: -29)
+        case .d90:
+            return shift(today, by: -89)
+        }
+    }
+
+    /// "2026-12-22" → "2026-11-23"（days 为负则往前推）。
+    static func shift(_ day: String, by days: Int) -> String? {
+        let p = day.split(separator: "-")
+        guard p.count == 3,
+              let y = Int(p[0]), let m = Int(p[1]), let d = Int(p[2]) else { return nil }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        var comp = DateComponents()
+        comp.year = y; comp.month = m; comp.day = d
+        guard let base = cal.date(from: comp),
+              let shifted = cal.date(byAdding: .day, value: days, to: base) else { return nil }
+        let out = cal.dateComponents([.year, .month, .day], from: shifted)
+        guard let oy = out.year, let om = out.month, let od = out.day else { return nil }
+        return String(format: "%04d-%02d-%02d", oy, om, od)
+    }
+
+    /// 判断某天的记录是否落在范围里；无法解析的日期只有「全部」保留。
+    func includes(date: String, today: String) -> Bool {
+        guard self != .all else { return true }
+        guard let cutoff = Self.cutoff(for: self, today: today) else { return true }
+        guard Self.shift(date, by: 0) != nil else { return false }
+        return date >= cutoff && date <= today
+    }
+}
+
+struct TWTrainingCompareInput: Hashable {
+    var id: UUID
+    var date: String
+    var plan: String
+    var day: String
+    var sets: Int
+    var minutes: Int
+    var tonnage: Double
+    var movements: [TWMovementDigest]
+}
+
+enum TWCompareMatch: String, Equatable {
+    case sameDayPlan
+    case samePlan
+    case anyPrevious
+
+    var title: String {
+        switch self {
+        case .sameDayPlan: return "和上次同训练比"
+        case .samePlan: return "和上次同方案比"
+        case .anyPrevious: return "和上次训练比"
+        }
+    }
+}
+
+struct TWCompareMove: Identifiable, Hashable {
+    var id: String { move }
+    let move: String
+    let prevWeight: Double
+    let prevReps: Int
+    let curWeight: Double
+    let curReps: Int
+
+    var prevText: String { "\(TWTrainingDigest.fmtKg(prevWeight)) kg × \(prevReps)" }
+    var curText: String { "\(TWTrainingDigest.fmtKg(curWeight)) kg × \(curReps)" }
+
+    private var weightDelta: Double { curWeight - prevWeight }
+    private var repsDelta: Int { curReps - prevReps }
+
+    /// 重量优先，同重量再看次数；例如 "+2.5 kg" / "+2 次" / "持平"。
+    var deltaText: String {
+        if abs(weightDelta) >= 0.01 {
+            let v = TWTrainingDigest.fmtKg(abs(weightDelta))
+            return weightDelta > 0 ? "+\(v) kg" : "−\(v) kg"
+        }
+        if repsDelta != 0 {
+            return repsDelta > 0 ? "+\(repsDelta) 次" : "−\(abs(repsDelta)) 次"
+        }
+        return "持平"
+    }
+
+    /// 1 进步 / -1 退步 / 0 持平；同重量时次数作主，不同重量按估算 1RM 综合判断。
+    var trend: Int {
+        let curE = curWeight * (1 + Double(curReps) / 30)
+        let prevE = prevWeight * (1 + Double(prevReps) / 30)
+        if curE > prevE + 0.05 { return 1 }
+        if curE < prevE - 0.05 { return -1 }
+        return 0
+    }
+}
+
+struct TWTrainingCompareResult: Hashable {
+    let match: TWCompareMatch
+    let previous: TWTrainingCompareInput
+    let tonnageDelta: Double
+    let setsDelta: Int
+    let minutesDelta: Int
+    let sharedMoves: [TWCompareMove]
+}
+
+enum TWTrainingCompare {
+    /// 选最近一次更早的训练：先同方案同训练日，再同方案，最后任意更早一次。
+    static func previous(for current: TWTrainingCompareInput,
+                         in all: [TWTrainingCompareInput]) -> (TWTrainingCompareInput, TWCompareMatch)? {
+        let earlier = all.filter { $0.id != current.id && $0.date < current.date }
+        guard !earlier.isEmpty else { return nil }
+        let sorted = earlier.sorted { $0.date > $1.date }
+
+        let sameDay = sorted.filter { $0.plan == current.plan && $0.day == current.day }
+        if let p = sameDay.first { return (p, .sameDayPlan) }
+        let samePlan = sorted.filter { $0.plan == current.plan }
+        if let p = samePlan.first { return (p, .samePlan) }
+        if let p = sorted.first { return (p, .anyPrevious) }
+        return nil
+    }
+
+    static func compare(current: TWTrainingCompareInput,
+                        all: [TWTrainingCompareInput]) -> TWTrainingCompareResult? {
+        guard let (prev, match) = previous(for: current, in: all) else { return nil }
+        let prevByMove = Dictionary(uniqueKeysWithValues: prev.movements.map { ($0.move, $0) })
+        var shared: [TWCompareMove] = []
+        for m in current.movements {
+            guard let p = prevByMove[m.move] else { continue }
+            shared.append(TWCompareMove(move: m.move,
+                                        prevWeight: p.bestWeight, prevReps: p.bestReps,
+                                        curWeight: m.bestWeight, curReps: m.bestReps))
+        }
+        return TWTrainingCompareResult(match: match,
+                                       previous: prev,
+                                       tonnageDelta: current.tonnage - prev.tonnage,
+                                       setsDelta: current.sets - prev.sets,
+                                       minutesDelta: current.minutes - prev.minutes,
+                                       sharedMoves: shared)
+    }
+}
+
 /// 训练记录专项 CSV：训练汇总 + 每组明细。带 UTF-8 BOM，Excel 打开中文不乱码。
 struct TWTrainingCSVSet: Hashable {
     var date: String

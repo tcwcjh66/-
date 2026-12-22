@@ -113,4 +113,102 @@ final class TWTrainingLogTests: XCTestCase {
         XCTAssertNotNil(data)
         XCTAssertEqual(Array(data!.prefix(3)), [0xEF, 0xBB, 0xBF])
     }
+
+    // MARK: - 3.109 时间范围与历史对比
+
+    func testHistoryRangeCutoffsAndBoundaries() {
+        let today = "2026-12-22"
+        XCTAssertNil(TWHistoryRange.cutoff(for: .all, today: today))
+        XCTAssertEqual(TWHistoryRange.cutoff(for: .d30, today: today), "2026-11-23")
+        XCTAssertEqual(TWHistoryRange.cutoff(for: .d90, today: today), "2026-09-24")
+        XCTAssertEqual(TWHistoryRange.cutoff(for: .ytd, today: today), "2026-01-01")
+
+        XCTAssertTrue(TWHistoryRange.all.includes(date: "bad", today: today))
+        XCTAssertTrue(TWHistoryRange.d30.includes(date: "2026-11-23", today: today))
+        XCTAssertFalse(TWHistoryRange.d30.includes(date: "2026-11-22", today: today))
+        XCTAssertTrue(TWHistoryRange.d30.includes(date: today, today: today))
+        XCTAssertFalse(TWHistoryRange.d30.includes(date: "2026-12-23", today: today))
+        XCTAssertFalse(TWHistoryRange.d30.includes(date: "bad", today: today))
+        XCTAssertTrue(TWHistoryRange.d90.includes(date: "2026-09-24", today: today))
+        XCTAssertFalse(TWHistoryRange.d90.includes(date: "2026-09-23", today: today))
+        XCTAssertTrue(TWHistoryRange.ytd.includes(date: "2026-01-01", today: today))
+        XCTAssertFalse(TWHistoryRange.ytd.includes(date: "2025-12-31", today: today))
+    }
+
+    private func compareInput(_ id: UUID, _ date: String, plan: String, day: String,
+                              sets: Int = 5, minutes: Int = 30, tonnage: Double = 1000,
+                              movements: [TWMovementDigest] = []) -> TWTrainingCompareInput {
+        TWTrainingCompareInput(id: id, date: date, plan: plan, day: day,
+                               sets: sets, minutes: minutes, tonnage: tonnage,
+                               movements: movements)
+    }
+
+    func testComparePrefersSamePlanDayThenPlanThenAnyPrevious() {
+        let curID = UUID()
+        let aID = UUID(), bID = UUID(), cID = UUID(), futureID = UUID()
+        let cur = compareInput(curID, "2026-12-20", plan: "5×5", day: "训练 A")
+        let same = compareInput(aID, "2026-12-10", plan: "5×5", day: "训练 A")
+        let samePlanOtherDay = compareInput(bID, "2026-12-15", plan: "5×5", day: "训练 B")
+        let other = compareInput(cID, "2026-12-18", plan: "PPL", day: "训练 A")
+        let future = compareInput(futureID, "2026-12-25", plan: "PPL", day: "训练 A")
+
+        let r1 = TWTrainingCompare.previous(for: cur, in: [cur, same, samePlanOtherDay, other, future])
+        XCTAssertEqual(r1?.0.id, aID)
+        XCTAssertEqual(r1?.1, .sameDayPlan)
+
+        let r2 = TWTrainingCompare.previous(for: cur, in: [cur, samePlanOtherDay, other, future])
+        XCTAssertEqual(r2?.0.id, bID)
+        XCTAssertEqual(r2?.1, .samePlan)
+
+        let r3 = TWTrainingCompare.previous(for: cur, in: [cur, other, future])
+        XCTAssertEqual(r3?.0.id, cID)
+        XCTAssertEqual(r3?.1, .anyPrevious)
+
+        XCTAssertNil(TWTrainingCompare.previous(for: cur, in: [cur, future]))
+        XCTAssertNil(TWTrainingCompare.compare(current: cur, all: [cur]))
+    }
+
+    func testCompareComputesSharedMoveDeltasAndSummary() {
+        let curID = UUID(), prevID = UUID()
+        let prevMoves = [
+            TWMovementDigest(move: "杠铃深蹲", sets: 3, bestWeight: 40, bestReps: 8, tonnage: 1000),
+            TWMovementDigest(move: "杠铃平板卧推", sets: 2, bestWeight: 37.5, bestReps: 6, tonnage: 450),
+            TWMovementDigest(move: "杠铃推举", sets: 2, bestWeight: 25, bestReps: 8, tonnage: 400)
+        ]
+        let curMoves = [
+            TWMovementDigest(move: "杠铃深蹲", sets: 3, bestWeight: 42.5, bestReps: 6, tonnage: 830),
+            TWMovementDigest(move: "杠铃平板卧推", sets: 3, bestWeight: 37.5, bestReps: 8, tonnage: 785),
+            TWMovementDigest(move: "杠铃划船", sets: 2, bestWeight: 40, bestReps: 10, tonnage: 800)
+        ]
+        let prev = compareInput(prevID, "2026-12-17", plan: "PPL", day: "推 A",
+                                sets: 5, minutes: 38, tonnage: 1015, movements: prevMoves)
+        let cur = compareInput(curID, "2026-12-20", plan: "5×5", day: "训练 A",
+                               sets: 8, minutes: 52, tonnage: 2415, movements: curMoves)
+        let r = TWTrainingCompare.compare(current: cur, all: [cur, prev])
+        XCTAssertNotNil(r)
+        XCTAssertEqual(r?.match, .anyPrevious)
+        XCTAssertEqual(r?.tonnageDelta ?? 0, 1400, accuracy: 0.01)
+        XCTAssertEqual(r?.setsDelta, 3)
+        XCTAssertEqual(r?.minutesDelta, 14)
+        XCTAssertEqual(r?.sharedMoves.map { $0.move }, ["杠铃深蹲", "杠铃平板卧推"])
+
+        let squat = r?.sharedMoves[0]
+        XCTAssertEqual(squat?.deltaText, "+2.5 kg")
+        XCTAssertEqual(squat?.trend, 1)
+        let bench = r?.sharedMoves[1]
+        XCTAssertEqual(bench?.deltaText, "+2 次")
+        XCTAssertEqual(bench?.trend, 1)
+    }
+
+    func testCompareMoveFlatAndRegressionText() {
+        let flat = TWCompareMove(move: "卧推", prevWeight: 40, prevReps: 8, curWeight: 40, curReps: 8)
+        XCTAssertEqual(flat.deltaText, "持平")
+        XCTAssertEqual(flat.trend, 0)
+        let downWeight = TWCompareMove(move: "深蹲", prevWeight: 42.5, prevReps: 6, curWeight: 40, curReps: 6)
+        XCTAssertEqual(downWeight.deltaText, "−2.5 kg")
+        XCTAssertEqual(downWeight.trend, -1)
+        let downReps = TWCompareMove(move: "推举", prevWeight: 25, prevReps: 8, curWeight: 25, curReps: 6)
+        XCTAssertEqual(downReps.deltaText, "−2 次")
+        XCTAssertEqual(downReps.trend, -1)
+    }
 }

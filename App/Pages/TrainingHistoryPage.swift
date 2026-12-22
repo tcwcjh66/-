@@ -2,11 +2,13 @@ import SwiftUI
 import UIKit
 
 /// 3.108：全部训练记录。按月份归档，支持搜方案/训练日/动作/备注，并能把当前筛选结果导出成专项 CSV。
+/// 3.109：新增全部 / 近 30 天 / 近 90 天 / 今年 时间范围筛选，统计、列表和导出同步跟随。
 struct TrainingHistoryPage: View {
     @EnvironmentObject private var store: TWStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var query: String
+    @State private var range: TWHistoryRange
     @State private var detail: SessionLog?
     @State private var exportURL: URL?
 
@@ -18,10 +20,23 @@ struct TrainingHistoryPage: View {
         } else {
             _query = State(initialValue: "")
         }
+        // UI 验收可用 -twHistoryRange 预置时间范围（all / 30 / 90 / ytd）；正常启动为全部。
+        var initialRange: TWHistoryRange = .all
+        if let i = args.firstIndex(of: "-twHistoryRange"), i + 1 < args.count {
+            switch args[i + 1].lowercased() {
+            case "30", "d30": initialRange = .d30
+            case "90", "d90": initialRange = .d90
+            case "ytd", "year": initialRange = .ytd
+            default: initialRange = .all
+            }
+        }
+        _range = State(initialValue: initialRange)
     }
 
     private var filtered: [SessionLog] {
-        store.sessions.filter { s in
+        let today = DateFormatter.twDay.string(from: Date())
+        return store.sessions.filter { s in
+            guard range.includes(date: s.date, today: today) else { return false }
             let records = s.records ?? []
             let moves = (s.moveNames ?? []) + records.map { $0.move }
             return TWTrainingDigest.matches(query: query,
@@ -118,6 +133,7 @@ struct TrainingHistoryPage: View {
                     } else {
                         statsCard
                         searchBar
+                        rangeChips
                         if filtered.isEmpty {
                             noMatchCard
                         } else {
@@ -147,6 +163,7 @@ struct TrainingHistoryPage: View {
             openDemoDetailIfNeeded()
         }
         .onChange(of: query) { _, _ in refreshExport() }
+        .onChange(of: range) { _, _ in refreshExport() }
         .onChange(of: store.sessions.count) { _, _ in
             refreshExport()
             openDemoDetailIfNeeded()
@@ -182,7 +199,7 @@ struct TrainingHistoryPage: View {
             Text("没有匹配的训练记录")
                 .font(.tw(13.5, .bold))
                 .foregroundStyle(TWColor.ink)
-            Text("换个方案名、动作名或备注关键词再试。")
+            Text("换个时间范围、方案名、动作名或备注关键词再试。")
                 .font(.tw(11))
                 .foregroundStyle(TWColor.ink3)
         }
@@ -293,6 +310,30 @@ struct TrainingHistoryPage: View {
         .background {
             RoundedRectangle(cornerRadius: 13, style: .continuous)
                 .fill(TWColor.glass(0.55))
+        }
+    }
+
+    private var rangeChips: some View {
+        HStack(spacing: 7) {
+            ForEach(TWHistoryRange.allCases) { r in
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    range = r
+                } label: {
+                    Text(r.title)
+                        .font(.tw(11.5, .bold))
+                        .foregroundStyle(range == r ? .white : TWColor.ink2)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background {
+                            Capsule().fill(range == r ? TWColor.purple : TWColor.glass(0.5))
+                        }
+                }
+                .buttonStyle(.twQuiet)
+                .accessibilityIdentifier("historyRange-\(r.id)")
+                .accessibilityAddTraits(range == r ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
         }
     }
 

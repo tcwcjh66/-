@@ -4,7 +4,7 @@ Persist 是一个完全原生的 SwiftUI 工程：iPhone 主 App + Apple Watch A
 
 - Bundle ID：`com.tiancaiwei.app`
 - 平台：iOS 17.0+ / watchOS 10.0+
-- 当前版本：**3.108**（见 `VERSION` 与 `App/Pages/ChangeLogSheet.swift`）
+- 当前版本：**3.109**（见 `VERSION` 与 `App/Pages/ChangeLogSheet.swift`）
 - 工程生成：[XcodeGen](https://github.com/yonaskolb/XcodeGen)，配置在 `project.yml`，不提交 `.xcodeproj` 手改冲突
 
 ---
@@ -15,7 +15,7 @@ Persist 是一个完全原生的 SwiftUI 工程：iPhone 主 App + Apple Watch A
 | --- | --- | --- |
 | 今天 | `App/Pages/TodayPage.swift` | 首页主环、情绪卡、今日记录、饮水、周进度、备份提醒 |
 | 训练 | `App/Pages/FlowPage.swift` | 计划训练日、逐组记录、片重微调、休息倒计时、Live Activity、手表联动、练后结算 |
-| 训练历史 | `App/Pages/TrainingHistoryPage.swift`、`SessionDetailSheet.swift`、`App/Services/TWTrainingLog.swift` | 全部记录按月归档与搜索、动作小结、历史备注、成绩单长图、训练专项 CSV |
+| 训练历史 | `App/Pages/TrainingHistoryPage.swift`、`SessionDetailSheet.swift`、`App/Services/TWTrainingLog.swift` | 全部记录按月归档与搜索、时间范围筛选、动作小结、历史对比、历史备注、成绩单长图、训练专项 CSV |
 | 训练自动进阶 | `App/Services/TWProgression.swift` + `SessionSummarySheet.swift` | 结算页按完成组数 / 次数上限 / RIR 给出 +2.5/+5 kg、保持或减载建议，一键采纳后下次自动带入 |
 | 动作库 | `App/Pages/LibraryPage.swift`、`App/Data/MovePack*.swift` | 245 个动作、88 个精讲、实拍双帧、3D 姿态、搜索筛选 |
 | 饮食 | `App/Pages/DietPage.swift`、`App/Services/Food*.swift` | 拍照识别、条码、常吃、速记 chips、营养拆分 |
@@ -59,10 +59,11 @@ VERSION           当前版本号（MARKETING_VERSION 同步）
    - `tests_only`：跑单测 + UI 测试（失败即红）
    - `focus107`：构建后只拍 3.107 新页面（提醒中心、备份卡、结算自动进阶）
    - `focus108`：构建后只拍 3.108 新页面（全部训练记录、历史详情动作小结/备注/成绩单）
+   - `focus109`：构建后只拍 3.109 新页面（训练记录时间范围筛选、详情与上次训练对比）
    - `screenshots`：拍主要页面；`nightglass_only` / `focus105` / `focus106` 为历史验收分支
 4. 产物在运行页 **Artifacts**：`TianCaiWei-unsigned-ipa`（未签名 IPA，需自签工具安装）、`screenshots`、`test-log`、`build-log`
 
-版本号由 workflow 注入：`MARKETING_VERSION=3.108`，`CURRENT_PROJECT_VERSION = 300 + run_number`，commit 前 7 位写入 `TWCommit`。
+版本号由 workflow 注入：`MARKETING_VERSION=3.109`，`CURRENT_PROJECT_VERSION = 300 + run_number`，commit 前 7 位写入 `TWCommit`。
 
 ### 本地构建（macOS + Xcode）
 

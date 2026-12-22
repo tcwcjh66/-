@@ -117,6 +117,19 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
     exit 0
   fi
 
+  if [ "${FOCUS109:-0}" = "1" ]; then
+    # 3.109 新页面验收：训练记录时间范围筛选、详情与上次训练对比（浅色/夜琉璃）。
+    SNAP_SLEEP=24
+    snap "$IPHONE" /tmp/focus109-warmup.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" /tmp/focus109-warmup2.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" screenshots/14-training-history-range-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" screenshots/14b-training-history-range-nightglass.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" screenshots/15-training-compare-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twOpenTrainingDetail
+    snap "$IPHONE" screenshots/15b-training-compare-nightglass.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twOpenTrainingDetail
+    ls -lh screenshots
+    exit 0
+  fi
+
   if [ "${FOCUS108:-0}" = "1" ]; then
     # 3.108 新页面验收：全部训练记录（浅色/夜琉璃）、历史训练详情（动作小结/备注/成绩单）。
     # 慢 runner 首拉/冷启动会晚几秒，多等一会并先热身一次，避免截到启动前黑屏或弹层还没出来。
