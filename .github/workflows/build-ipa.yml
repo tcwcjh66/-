@@ -73,7 +73,7 @@ on:
       runner:
         description: "构建 runner（默认 intel；队列慢时可试其他 macOS 标签）"
         type: choice
-        options: [macos-15-intel, macos-15, macos-26, macos-14]
+        options: [macos-15-intel, macos-15, macos-26, macos-26-intel, macos-14]
         default: macos-15-intel
 
 jobs:
