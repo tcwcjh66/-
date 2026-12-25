@@ -3226,8 +3226,9 @@ final class TWStore: ObservableObject {
                             warmupSets: 1)
 
         let r2: [SetRecord] = [
-            rec("杠铃平板卧推", 37.5, 6, d2, rir: 2),
-            rec("杠铃平板卧推", 37.5, 6, d2, rir: 1),
+            // 3.110 验收样例：上一次卧推 35×6，本次 37.5×6，让动作进步榜有真实可算的涨幅。
+            rec("杠铃平板卧推", 35, 6, d2, rir: 2),
+            rec("杠铃平板卧推", 35, 6, d2, rir: 1),
             rec("杠铃推举", 25, 8, d2, rir: 2),
             rec("杠铃推举", 25, 8, d2, rir: 2),
             rec("杠铃推举", 27.5, 6, d2, rir: 1)

@@ -117,6 +117,18 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
     exit 0
   fi
 
+  if [ "${FOCUS110:-0}" = "1" ]; then
+    # 3.110 新页面验收：全部训练记录里的动作进步榜（浅色/夜琉璃）。
+    # 先热身两次，避免首次冷启动还停在主屏；带近 30 天筛选，确保卧推两次记录都在范围内。
+    SNAP_SLEEP=25
+    snap "$IPHONE" /tmp/focus110-warmup.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" /tmp/focus110-warmup2.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" screenshots/16-training-insights-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" screenshots/16b-training-insights-nightglass.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    ls -lh screenshots
+    exit 0
+  fi
+
   if [ "${FOCUS109:-0}" = "1" ]; then
     # 3.109 新页面验收：训练记录时间范围筛选、详情与上次训练对比（浅色/夜琉璃）。
     SNAP_SLEEP=24

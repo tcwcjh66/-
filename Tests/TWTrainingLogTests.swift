@@ -211,4 +211,72 @@ final class TWTrainingLogTests: XCTestCase {
         XCTAssertEqual(downReps.deltaText, "−2 次")
         XCTAssertEqual(downReps.trend, -1)
     }
+
+    // MARK: - 3.110 动作进步榜
+
+    private func insight(_ move: String, _ weight: Double, _ reps: Int) -> TWMovementDigest {
+        TWMovementDigest(move: move, sets: 3, bestWeight: weight, bestReps: reps,
+                         tonnage: weight * Double(reps) * 3)
+    }
+
+    func testInsightMoversCompareEarliestAndLatestByE1RM() {
+        let a = compareInput(UUID(), "2026-12-01", plan: "PPL", day: "推 A",
+                             movements: [insight("杠铃平板卧推", 35, 6)])
+        let b = compareInput(UUID(), "2026-12-10", plan: "PPL", day: "推 A",
+                             movements: [insight("杠铃平板卧推", 37.5, 6),
+                                         insight("杠铃深蹲", 40, 8)])
+        let c = compareInput(UUID(), "2026-12-20", plan: "5×5", day: "训练 A",
+                             movements: [insight("杠铃平板卧推", 40, 6),
+                                         insight("杠铃深蹲", 45, 6)])
+        let out = TWTrainingInsight.movers(in: [c, a, b])
+        XCTAssertEqual(out.map { $0.move }, ["杠铃平板卧推", "杠铃深蹲"])
+        let bench = out[0]
+        XCTAssertEqual(bench.sessions, 3)
+        XCTAssertEqual(bench.firstWeight, 35, accuracy: 0.001)
+        XCTAssertEqual(bench.firstReps, 6)
+        XCTAssertEqual(bench.lastWeight, 40, accuracy: 0.001)
+        XCTAssertEqual(bench.lastReps, 6)
+        XCTAssertEqual(bench.firstShort, "12/01")
+        XCTAssertEqual(bench.lastShort, "12/20")
+        XCTAssertEqual(bench.deltaE1RM, 6, accuracy: 0.001) // 35×1.2=42 → 40×1.2=48
+        XCTAssertEqual(bench.deltaText, "+6 kg") // fmtKg 整数不带小数
+        XCTAssertEqual(bench.percentText, "+14%")
+        let squat = out[1]
+        XCTAssertEqual(squat.deltaE1RM, 3.333, accuracy: 0.01) // 40×1.2667 → 45×1.2=54
+        XCTAssertEqual(squat.deltaText, "+3.3 kg")
+    }
+
+    func testInsightMoversSkipsFlatRegressionAndSingleDate() {
+        let a = compareInput(UUID(), "2026-12-01", plan: "PPL", day: "推 A",
+                             movements: [insight("杠铃平板卧推", 37.5, 6),
+                                         insight("杠铃深蹲", 45, 6),
+                                         insight("俯卧撑", 0, 15)])
+        let b = compareInput(UUID(), "2026-12-20", plan: "PPL", day: "推 A",
+                             movements: [insight("杠铃平板卧推", 37.5, 6),
+                                         insight("杠铃深蹲", 42.5, 6),
+                                         insight("俯卧撑", 0, 20)])
+        let c = compareInput(UUID(), "2026-12-21", plan: "5×5", day: "训练 A",
+                             movements: [insight("杠铃推举", 30, 6)])
+        XCTAssertTrue(TWTrainingInsight.movers(in: [a, b, c]).isEmpty)
+        XCTAssertTrue(TWTrainingInsight.movers(in: [a, b, c], limit: 0).isEmpty)
+    }
+
+    func testInsightMoversLimitAndSameDayBestPick() {
+        let early = compareInput(UUID(), "2026-12-01", plan: "PPL", day: "推 A",
+                                 movements: [insight("杠铃划船", 40, 10)])
+        let sameDayWorse = compareInput(UUID(), "2026-12-10", plan: "PPL", day: "推 A",
+                                        movements: [insight("杠铃划船", 40, 8)])
+        let sameDayBest = compareInput(UUID(), "2026-12-10", plan: "5×5", day: "训练 A",
+                                       movements: [insight("杠铃划船", 45, 10),
+                                                   insight("杠铃推举", 20, 8)])
+        let earlyPress = compareInput(UUID(), "2026-12-02", plan: "PPL", day: "推 A",
+                                      movements: [insight("杠铃推举", 20, 8)])
+        let out = TWTrainingInsight.movers(in: [early, sameDayWorse, sameDayBest, earlyPress], limit: 1)
+        XCTAssertEqual(out.count, 1)
+        XCTAssertEqual(out[0].move, "杠铃划船")
+        XCTAssertEqual(out[0].sessions, 2)
+        XCTAssertEqual(out[0].lastWeight, 45, accuracy: 0.001)
+        XCTAssertEqual(out[0].lastReps, 10)
+        XCTAssertEqual(TWTrainingInsight.shortDate("bad"), "bad")
+    }
 }

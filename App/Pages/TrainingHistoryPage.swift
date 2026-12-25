@@ -3,6 +3,7 @@ import UIKit
 
 /// 3.108：全部训练记录。按月份归档，支持搜方案/训练日/动作/备注，并能把当前筛选结果导出成专项 CSV。
 /// 3.109：新增全部 / 近 30 天 / 近 90 天 / 今年 时间范围筛选，统计、列表和导出同步跟随。
+/// 3.110：新增动作进步榜，按当前筛选结果比较同一动作最早与最近最佳组的估算 1RM。
 struct TrainingHistoryPage: View {
     @EnvironmentObject private var store: TWStore
     @Environment(\.dismiss) private var dismiss
@@ -77,6 +78,23 @@ struct TrainingHistoryPage: View {
             .reduce(0) { $0 + $1.weight * Double($1.reps) }
     }
 
+    private func digests(of s: SessionLog) -> [TWMovementDigest] {
+        TWTrainingDigest.movements(from: (s.records ?? []).map {
+            TWTrainingSetIn(move: $0.move, weight: $0.weight, reps: $0.reps,
+                            warmup: $0.warmup == true)
+        })
+    }
+
+    /// 只统计当前时间范围与搜索词命中的训练；旧记录没有逐组明细时不会凭空造进步。
+    private var insightMoves: [TWInsightMove] {
+        let inputs = filtered.map { s in
+            TWTrainingCompareInput(id: s.id, date: s.date, plan: s.plan, day: s.day,
+                                   sets: s.sets, minutes: s.minutes, tonnage: tonnage(of: s),
+                                   movements: digests(of: s))
+        }
+        return TWTrainingInsight.movers(in: inputs)
+    }
+
     private func refreshExport() {
         exportURL = filtered.isEmpty ? nil : store.exportTrainingCSVFile(filtered: filtered)
     }
@@ -134,6 +152,7 @@ struct TrainingHistoryPage: View {
                         statsCard
                         searchBar
                         rangeChips
+                        insightSection
                         if filtered.isEmpty {
                             noMatchCard
                         } else {
@@ -335,6 +354,96 @@ struct TrainingHistoryPage: View {
             }
             Spacer(minLength: 0)
         }
+    }
+
+    @ViewBuilder
+    private var insightSection: some View {
+        let moves = insightMoves
+        if !moves.isEmpty {
+            insightCard(moves)
+        }
+    }
+
+    private func insightCard(_ moves: [TWInsightMove]) -> some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 8) {
+                ZStack {
+                    Circle()
+                        .fill(TWColor.mint.opacity(0.14))
+                        .frame(width: 28, height: 28)
+                    Image(systemName: "chart.line.uptrend.xyaxis")
+                        .font(.tw(12, .bold))
+                        .foregroundStyle(TWColor.mint)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("动作进步榜")
+                        .font(.tw(14.5, .bold))
+                        .foregroundStyle(TWColor.ink)
+                    Text("\(range.title) · 最早 → 最近最佳组 · 按估算 1RM")
+                        .font(.tw(9.5))
+                        .foregroundStyle(TWColor.ink3)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 4)
+                Text("\(moves.count) 项提升")
+                    .font(.tw(10, .bold))
+                    .foregroundStyle(TWColor.mint)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background { Capsule().fill(TWColor.mint.opacity(0.11)) }
+            }
+
+            VStack(spacing: 0) {
+                ForEach(Array(moves.enumerated()), id: \.element.id) { pair in
+                    insightRow(pair.element)
+                    if pair.offset < moves.count - 1 {
+                        Rectangle()
+                            .fill(TWColor.ink3.opacity(0.12))
+                            .frame(height: 0.7)
+                            .padding(.vertical, 8)
+                    }
+                }
+            }
+        }
+        .padding(13)
+        .twGlass(radius: 18)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("trainingInsightCard")
+    }
+
+    private func insightRow(_ m: TWInsightMove) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(m.move)
+                    .font(.tw(12.5, .semibold))
+                    .foregroundStyle(TWColor.ink)
+                    .lineLimit(1)
+                Text("\(m.firstShort) \(m.firstText) → \(m.lastShort) \(m.lastText)")
+                    .font(.tw(10))
+                    .foregroundStyle(TWColor.ink3)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+            }
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(m.deltaText)
+                    .font(.tw(11.5, .bold))
+                    .foregroundStyle(TWColor.mint)
+                    .monospacedDigit()
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background { Capsule().fill(TWColor.mint.opacity(0.11)) }
+                Text("\(m.percentText) 估算 1RM")
+                    .font(.tw(8.5, .semibold))
+                    .foregroundStyle(TWColor.ink3)
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("insightMove-\(m.move)")
     }
 
     private func monthSection(_ title: String, items: [SessionLog]) -> some View {

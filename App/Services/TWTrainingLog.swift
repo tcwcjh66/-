@@ -255,6 +255,95 @@ enum TWTrainingCompare {
     }
 }
 
+/// 3.110：训练洞察。按筛选范围内的历史记录，比较同一动作最早与最近一次最佳组的估算 1RM。
+struct TWInsightMove: Identifiable, Hashable {
+    var id: String { move }
+    let move: String
+    let sessions: Int
+    let firstDate: String
+    let lastDate: String
+    let firstWeight: Double
+    let firstReps: Int
+    let lastWeight: Double
+    let lastReps: Int
+    let deltaE1RM: Double
+    let percent: Double
+
+    var deltaText: String {
+        "\(deltaE1RM > 0 ? "+" : "−")\(TWTrainingDigest.fmtKg(abs(deltaE1RM))) kg"
+    }
+
+    var percentText: String {
+        String(format: "%+.0f%%", percent)
+    }
+
+    var firstText: String { "\(TWTrainingDigest.fmtKg(firstWeight)) kg × \(firstReps)" }
+    var lastText: String { "\(TWTrainingDigest.fmtKg(lastWeight)) kg × \(lastReps)" }
+    var firstShort: String { TWTrainingInsight.shortDate(firstDate) }
+    var lastShort: String { TWTrainingInsight.shortDate(lastDate) }
+}
+
+enum TWTrainingInsight {
+    /// Epley 估算 1RM，和力量曲线 / PR 共用同一口径。
+    static func e1rm(_ weight: Double, _ reps: Int) -> Double {
+        weight * (1 + Double(reps) / 30)
+    }
+
+    /// "2026-12-18" → "12/18"；解析失败时原样返回。
+    static func shortDate(_ date: String) -> String {
+        let p = date.split(separator: "-")
+        guard p.count == 3 else { return date }
+        return "\(p[1])/\(p[2])"
+    }
+
+    /// 只保留真正有提升的负重动作：同一动作至少跨两个日期，最近一次最佳组 e1RM 高于最早一次。
+    /// 排序按 e1RM 增长公斤数降序；同涨幅时练得次数多的靠前，再按动作名稳定排序。
+    static func movers(in inputs: [TWTrainingCompareInput], limit: Int = 3) -> [TWInsightMove] {
+        guard limit > 0 else { return [] }
+        // 动作 → 日期 → 当天最佳组（同一天多条记录只留 e1RM 最高的）
+        var byMove: [String: [String: TWMovementDigest]] = [:]
+        for s in inputs {
+            for m in s.movements where m.bestWeight > 0 && m.bestReps > 0 {
+                var dates = byMove[m.move] ?? [:]
+                if let old = dates[s.date] {
+                    if e1rm(m.bestWeight, m.bestReps) > e1rm(old.bestWeight, old.bestReps) + 0.001 {
+                        dates[s.date] = m
+                    }
+                } else {
+                    dates[s.date] = m
+                }
+                byMove[m.move] = dates
+            }
+        }
+
+        var out: [TWInsightMove] = []
+        for (move, dates) in byMove {
+            let keys = dates.keys.sorted()
+            guard keys.count >= 2,
+                  let first = dates[keys[0]],
+                  let last = dates[keys[keys.count - 1]] else { continue }
+            let start = e1rm(first.bestWeight, first.bestReps)
+            let end = e1rm(last.bestWeight, last.bestReps)
+            let delta = end - start
+            guard delta > 0.05 else { continue }
+            out.append(TWInsightMove(move: move,
+                                     sessions: keys.count,
+                                     firstDate: keys[0],
+                                     lastDate: keys[keys.count - 1],
+                                     firstWeight: first.bestWeight, firstReps: first.bestReps,
+                                     lastWeight: last.bestWeight, lastReps: last.bestReps,
+                                     deltaE1RM: delta,
+                                     percent: start > 0 ? delta / start * 100 : 0))
+        }
+        out.sort {
+            if abs($0.deltaE1RM - $1.deltaE1RM) > 0.001 { return $0.deltaE1RM > $1.deltaE1RM }
+            if $0.sessions != $1.sessions { return $0.sessions > $1.sessions }
+            return $0.move < $1.move
+        }
+        return Array(out.prefix(limit))
+    }
+}
+
 /// 训练记录专项 CSV：训练汇总 + 每组明细。带 UTF-8 BOM，Excel 打开中文不乱码。
 struct TWTrainingCSVSet: Hashable {
     var date: String
