@@ -118,7 +118,7 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
   fi
 
   if [ "${FOCUS110:-0}" = "1" ]; then
-    # 3.110 新页面验收：全部训练记录里的动作进步榜（浅色/夜琉璃）。
+    # 3.110 新页面验收：全部训练记录里的近 6 周节奏与动作进步榜（浅色/夜琉璃）。
     # 先热身两次，避免首次冷启动还停在主屏；带近 30 天筛选，确保卧推两次记录都在范围内。
     SNAP_SLEEP=25
     snap "$IPHONE" /tmp/focus110-warmup.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30

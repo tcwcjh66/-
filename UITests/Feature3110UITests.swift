@@ -13,6 +13,13 @@ final class Feature3110UITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["PPL 六日分化 · 推 A"].waitForExistence(timeout: 75),
                       "演示历史记录未加载")
 
+        let trendCard = app.descendants(matching: .any)
+            .matching(identifier: "trainingTrendCard").firstMatch
+        XCTAssertTrue(trendCard.waitForExistence(timeout: 15), "近 30 天训练历史缺少近 6 周训练节奏")
+        let summary = app.staticTexts["trainingTrendSummary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 10), "周趋势缺少节奏总结")
+        XCTAssertEqual(summary.label, "6 周里 2 周在练 · 共 13 组 · 本周比上周多 3 组")
+
         let card = app.descendants(matching: .any)
             .matching(identifier: "trainingInsightCard").firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 15), "近 30 天训练历史缺少动作进步榜")

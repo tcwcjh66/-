@@ -71,7 +71,7 @@ on:
         type: boolean
         default: false
       focus110:
-        description: "只拍 3.110 新页面：全部训练记录里的动作进步榜（浅色/夜琉璃）"
+        description: "只拍 3.110 新页面：全部训练记录里的近 6 周节奏与动作进步榜（浅色/夜琉璃）"
         type: boolean
         default: false
       shots_only:

@@ -3,7 +3,7 @@ import UIKit
 
 /// 3.108：全部训练记录。按月份归档，支持搜方案/训练日/动作/备注，并能把当前筛选结果导出成专项 CSV。
 /// 3.109：新增全部 / 近 30 天 / 近 90 天 / 今年 时间范围筛选，统计、列表和导出同步跟随。
-/// 3.110：新增动作进步榜，按当前筛选结果比较同一动作最早与最近最佳组的估算 1RM。
+/// 3.110：新增近 6 周训练节奏与动作进步榜，跟随时间范围和搜索条件即时重算。
 struct TrainingHistoryPage: View {
     @EnvironmentObject private var store: TWStore
     @Environment(\.dismiss) private var dismiss
@@ -86,13 +86,21 @@ struct TrainingHistoryPage: View {
     }
 
     /// 只统计当前时间范围与搜索词命中的训练；旧记录没有逐组明细时不会凭空造进步。
-    private var insightMoves: [TWInsightMove] {
-        let inputs = filtered.map { s in
+    private var insightInputs: [TWTrainingCompareInput] {
+        filtered.map { s in
             TWTrainingCompareInput(id: s.id, date: s.date, plan: s.plan, day: s.day,
                                    sets: s.sets, minutes: s.minutes, tonnage: tonnage(of: s),
                                    movements: digests(of: s))
         }
-        return TWTrainingInsight.movers(in: inputs)
+    }
+
+    private var insightMoves: [TWInsightMove] {
+        TWTrainingInsight.movers(in: insightInputs)
+    }
+
+    private var trendPoints: [TWWeekTrend] {
+        let today = DateFormatter.twDay.string(from: Date())
+        return TWTrainingTrend.points(in: insightInputs, weeks: 6, today: today)
     }
 
     private func refreshExport() {
@@ -152,6 +160,7 @@ struct TrainingHistoryPage: View {
                         statsCard
                         searchBar
                         rangeChips
+                        trendSection
                         insightSection
                         if filtered.isEmpty {
                             noMatchCard
@@ -354,6 +363,91 @@ struct TrainingHistoryPage: View {
             }
             Spacer(minLength: 0)
         }
+    }
+
+    @ViewBuilder
+    private var trendSection: some View {
+        let pts = trendPoints
+        if pts.contains(where: { $0.sessions > 0 }) {
+            trendCard(pts)
+        }
+    }
+
+    private func trendCard(_ pts: [TWWeekTrend]) -> some View {
+        let peak = max(1, pts.map { $0.sets }.max() ?? 1)
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
+                ZStack {
+                    Circle()
+                        .fill(TWColor.blue.opacity(0.14))
+                        .frame(width: 28, height: 28)
+                    Image(systemName: "chart.bar.fill")
+                        .font(.tw(12, .bold))
+                        .foregroundStyle(TWColor.blue)
+                }
+                Text("近 6 周训练节奏")
+                    .font(.tw(14.5, .bold))
+                    .foregroundStyle(TWColor.ink)
+                Spacer(minLength: 4)
+                if let last = pts.last {
+                    Text("本周 \(last.sets) 组")
+                        .font(.tw(10, .bold))
+                        .foregroundStyle(TWColor.blue)
+                        .monospacedDigit()
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background { Capsule().fill(TWColor.blue.opacity(0.11)) }
+                }
+            }
+
+            Text(TWTrainingTrend.recencyText(points: pts))
+                .font(.tw(10.5))
+                .foregroundStyle(TWColor.ink3)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
+                .accessibilityIdentifier("trainingTrendSummary")
+
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(Array(pts.enumerated()), id: \.element.id) { pair in
+                    let p = pair.element
+                    let isCurrent = pair.offset == pts.count - 1
+                    let h = p.sets > 0 ? max(8, CGFloat(p.sets) / CGFloat(peak) * 52) : 0
+                    VStack(spacing: 3) {
+                        Text(p.sets > 0 ? "\(p.sets)" : "")
+                            .font(.tw(9.5, .bold))
+                            .foregroundStyle(isCurrent ? TWColor.mint : TWColor.blue)
+                            .monospacedDigit()
+                            .frame(height: 13)
+                        ZStack(alignment: .bottom) {
+                            Capsule()
+                                .fill(TWColor.ink3.opacity(0.09))
+                                .frame(width: 15, height: 52)
+                            Capsule()
+                                .fill(LinearGradient(
+                                    colors: isCurrent
+                                        ? [TWColor.mint, TWColor.blue.opacity(0.78)]
+                                        : [TWColor.blue.opacity(0.78), TWColor.purple.opacity(0.62)],
+                                    startPoint: .bottom, endPoint: .top))
+                                .frame(width: 15, height: h)
+                        }
+                        .frame(height: 52)
+                        Text(p.label)
+                            .font(.tw(8.5, isCurrent ? .bold : .medium))
+                            .foregroundStyle(isCurrent ? TWColor.blue : TWColor.ink3)
+                            .monospacedDigit()
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("trendWeek-\(p.startDate)")
+                }
+            }
+            .padding(.top, 1)
+        }
+        .padding(13)
+        .twGlass(radius: 18)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("trainingTrendCard")
     }
 
     @ViewBuilder

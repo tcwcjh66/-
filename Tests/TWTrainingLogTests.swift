@@ -279,4 +279,76 @@ final class TWTrainingLogTests: XCTestCase {
         XCTAssertEqual(out[0].lastReps, 10)
         XCTAssertEqual(TWTrainingInsight.shortDate("bad"), "bad")
     }
+
+    // MARK: - 3.110 近 6 周训练节奏
+
+    func testTrendBucketsByMondayAndAggregatesSets() {
+        let inputs = [
+            compareInput(UUID(), "2026-12-24", plan: "5×5", day: "训练 A", sets: 8, tonnage: 2415),
+            compareInput(UUID(), "2026-12-21", plan: "PPL", day: "推 A", sets: 5, tonnage: 985),
+            compareInput(UUID(), "2026-12-20", plan: "PPL", day: "推 B", sets: 4, tonnage: 600),
+            compareInput(UUID(), "2026-12-14", plan: "PPL", day: "推 A", sets: 3, tonnage: 500),
+            compareInput(UUID(), "2026-12-08", plan: "PPL", day: "拉 A", sets: 2, tonnage: 300),
+            compareInput(UUID(), "2026-11-01", plan: "旧记录", day: "全身", sets: 9, tonnage: 999)
+        ]
+        let out = TWTrainingTrend.points(in: inputs, weeks: 6, today: "2026-12-25")
+        XCTAssertEqual(out.map { $0.startDate },
+                       ["2026-11-16", "2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"])
+        XCTAssertEqual(out.map { $0.label },
+                       ["11/16", "11/23", "11/30", "12/7", "12/14", "12/21"])
+        XCTAssertEqual(out.map { $0.sessions }, [0, 0, 0, 1, 2, 2])
+        XCTAssertEqual(out.map { $0.sets }, [0, 0, 0, 2, 7, 13])
+        XCTAssertEqual(out.last?.tonnage ?? 0, 3400, accuracy: 0.01)
+        XCTAssertEqual(TWTrainingTrend.recencyText(points: out),
+                       "6 周里 3 周在练 · 共 22 组 · 本周比上周多 6 组")
+    }
+
+    func testTrendSundayBelongsToPreviousWeekAndInvalidDatesSkipped() {
+        let inputs = [
+            compareInput(UUID(), "2026-12-20", plan: "PPL", day: "推 A", sets: 4),
+            compareInput(UUID(), "2026-12-25", plan: "PPL", day: "推 A", sets: 1),
+            compareInput(UUID(), "2026-13-99", plan: "bad", day: "bad", sets: 99),
+            compareInput(UUID(), "bad", plan: "bad", day: "bad", sets: 88)
+        ]
+        let one = TWTrainingTrend.points(in: inputs, weeks: 1, today: "2026-12-25")
+        XCTAssertEqual(one.count, 1)
+        XCTAssertEqual(one[0].startDate, "2026-12-21")
+        XCTAssertEqual(one[0].sessions, 1)
+        XCTAssertEqual(one[0].sets, 1)
+
+        let two = TWTrainingTrend.points(in: inputs, weeks: 2, today: "2026-12-25")
+        XCTAssertEqual(two.map { $0.startDate }, ["2026-12-14", "2026-12-21"])
+        XCTAssertEqual(two.map { $0.sets }, [4, 1])
+        XCTAssertNil(TWTrainingTrend.parseDate("2026-02-30"))
+        XCTAssertNil(TWTrainingTrend.parseDate("2026-12"))
+        XCTAssertTrue(TWTrainingTrend.points(in: inputs, weeks: 0, today: "2026-12-25").isEmpty)
+        XCTAssertTrue(TWTrainingTrend.points(in: inputs, weeks: 6, today: "bad").isEmpty)
+    }
+
+    func testTrendRecencyTextHandlesQuietAndEqualWeeks() {
+        let quiet = (0..<2).map { i in
+            TWWeekTrend(startDate: "2026-12-0\(i + 1)", label: "12/\(i + 1)",
+                        sessions: 0, sets: 0, tonnage: 0)
+        }
+        XCTAssertEqual(TWTrainingTrend.recencyText(points: quiet), "2 周里 0 周在练 · 共 0 组")
+        let started = [
+            TWWeekTrend(startDate: "2026-12-01", label: "12/1", sessions: 0, sets: 0, tonnage: 0),
+            TWWeekTrend(startDate: "2026-12-08", label: "12/8", sessions: 1, sets: 6, tonnage: 300)
+        ]
+        XCTAssertEqual(TWTrainingTrend.recencyText(points: started),
+                       "2 周里 1 周在练 · 共 6 组 · 本周已练 6 组")
+        let flat = [
+            TWWeekTrend(startDate: "2026-12-01", label: "12/1", sessions: 1, sets: 6, tonnage: 300),
+            TWWeekTrend(startDate: "2026-12-08", label: "12/8", sessions: 1, sets: 6, tonnage: 350)
+        ]
+        XCTAssertEqual(TWTrainingTrend.recencyText(points: flat),
+                       "2 周里 2 周在练 · 共 12 组 · 本周与上周持平")
+        let less = [
+            TWWeekTrend(startDate: "2026-12-01", label: "12/1", sessions: 1, sets: 9, tonnage: 500),
+            TWWeekTrend(startDate: "2026-12-08", label: "12/8", sessions: 1, sets: 4, tonnage: 300)
+        ]
+        XCTAssertEqual(TWTrainingTrend.recencyText(points: less),
+                       "2 周里 2 周在练 · 共 13 组 · 本周比上周少 5 组")
+        XCTAssertEqual(TWTrainingTrend.recencyText(points: []), "")
+    }
 }

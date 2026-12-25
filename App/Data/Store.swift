@@ -3196,7 +3196,7 @@ final class TWStore: ObservableObject {
             return f.string(from: d)
         }
         let d1 = day(1)
-        let d2 = day(4)
+        let d2 = day(9) // 放到上一自然周，让 3.110 近 6 周节奏能看到本周与上周对比
         let d3 = day(38)
 
         func rec(_ move: String, _ kg: Double, _ reps: Int, _ date: String,

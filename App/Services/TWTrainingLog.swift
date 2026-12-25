@@ -344,6 +344,105 @@ enum TWTrainingInsight {
     }
 }
 
+/// 3.110：近 N 周训练节奏。按自然周（周一到周日）汇总筛选后的训练次数、组数与吨位。
+struct TWWeekTrend: Identifiable, Hashable {
+    var id: String { startDate }
+    let startDate: String   // 周一，yyyy-MM-dd
+    let label: String       // M/d
+    let sessions: Int
+    let sets: Int
+    let tonnage: Double
+}
+
+enum TWTrainingTrend {
+    private static var utcCalendar: Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        return cal
+    }
+
+    /// 严格解析 yyyy-MM-dd；非法日期返回 nil，不把脏数据算进周趋势。
+    static func parseDate(_ raw: String) -> Date? {
+        let p = raw.split(separator: "-")
+        guard p.count == 3,
+              let y = Int(p[0]), let m = Int(p[1]), let d = Int(p[2]),
+              (1...12).contains(m), (1...31).contains(d) else { return nil }
+        var comps = DateComponents()
+        comps.year = y; comps.month = m; comps.day = d; comps.hour = 12
+        let cal = utcCalendar
+        guard let date = cal.date(from: comps) else { return nil }
+        let back = cal.dateComponents([.year, .month, .day], from: date)
+        guard back.year == y, back.month == m, back.day == d else { return nil }
+        return date
+    }
+
+    static func dateString(_ date: Date) -> String {
+        let c = utcCalendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// 所在自然周的周一（周一为一周起点，周日归上一周）。
+    static func monday(of date: Date) -> Date {
+        let cal = utcCalendar
+        let weekday = cal.component(.weekday, from: date) // 周日 1，周一 2 … 周六 7
+        let back = (weekday + 5) % 7
+        return cal.date(byAdding: .day, value: -back, to: date) ?? date
+    }
+
+    /// 以 today 所在周为最后一周，往前返回 weeks 个自然周（时间正序）。
+    static func points(in inputs: [TWTrainingCompareInput], weeks: Int = 6, today: String) -> [TWWeekTrend] {
+        guard weeks > 0, let todayDate = parseDate(today) else { return [] }
+        let cal = utcCalendar
+        let currentMonday = monday(of: todayDate)
+
+        var bucket: [String: (sessions: Int, sets: Int, tonnage: Double)] = [:]
+        for s in inputs {
+            guard let d = parseDate(s.date) else { continue }
+            let key = dateString(monday(of: d))
+            var acc = bucket[key] ?? (0, 0, 0)
+            acc.sessions += 1
+            acc.sets += s.sets
+            acc.tonnage += s.tonnage
+            bucket[key] = acc
+        }
+
+        var out: [TWWeekTrend] = []
+        for i in stride(from: weeks - 1, through: 0, by: -1) {
+            guard let m = cal.date(byAdding: .day, value: -7 * i, to: currentMonday) else { continue }
+            let key = dateString(m)
+            let acc = bucket[key] ?? (0, 0, 0)
+            out.append(TWWeekTrend(startDate: key,
+                                   label: TWTrainingInsight.shortDate(key),
+                                   sessions: acc.sessions,
+                                   sets: acc.sets,
+                                   tonnage: acc.tonnage))
+        }
+        return out
+    }
+
+    /// 一句话节奏总结：活跃周数、总组数、本周与上周对比。
+    static func recencyText(points: [TWWeekTrend]) -> String {
+        guard !points.isEmpty else { return "" }
+        let active = points.filter { $0.sessions > 0 }.count
+        let totalSets = points.reduce(0) { $0 + $1.sets }
+        var parts = ["\(points.count) 周里 \(active) 周在练", "共 \(totalSets) 组"]
+        if let cur = points.last, let prev = points.dropLast().last {
+            if cur.sets == 0 && prev.sets == 0 {
+                // 两周都没练就不硬写环比，避免制造压力
+            } else if prev.sets == 0 {
+                parts.append("本周已练 \(cur.sets) 组")
+            } else if cur.sets > prev.sets {
+                parts.append("本周比上周多 \(cur.sets - prev.sets) 组")
+            } else if cur.sets < prev.sets {
+                parts.append("本周比上周少 \(prev.sets - cur.sets) 组")
+            } else {
+                parts.append("本周与上周持平")
+            }
+        }
+        return parts.joined(separator: " · ")
+    }
+}
+
 /// 训练记录专项 CSV：训练汇总 + 每组明细。带 UTF-8 BOM，Excel 打开中文不乱码。
 struct TWTrainingCSVSet: Hashable {
     var date: String
