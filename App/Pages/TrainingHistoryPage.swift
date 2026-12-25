@@ -4,13 +4,17 @@ import UIKit
 /// 3.108：全部训练记录。按月份归档，支持搜方案/训练日/动作/备注，并能把当前筛选结果导出成专项 CSV。
 /// 3.109：新增全部 / 近 30 天 / 近 90 天 / 今年 时间范围筛选，统计、列表和导出同步跟随。
 /// 3.110：新增近 6 周训练节奏与动作进步榜，跟随时间范围和搜索条件即时重算。
+/// 3.111：支持按动作筛选、点进步榜看单动作历史、删除记录并撤销（联动重算 PR）。
 struct TrainingHistoryPage: View {
     @EnvironmentObject private var store: TWStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var query: String
     @State private var range: TWHistoryRange
+    @State private var moveFilter: String
     @State private var detail: SessionLog?
+    @State private var moveDetail: MoveHistoryTarget?
+    @State private var deletedBackup: SessionLog?
     @State private var exportURL: URL?
 
     init() {
@@ -32,12 +36,55 @@ struct TrainingHistoryPage: View {
             }
         }
         _range = State(initialValue: initialRange)
+        // UI 验收可用 -twHistoryMove 预置动作筛选；正常启动为全部动作。
+        if let i = args.firstIndex(of: "-twHistoryMove"), i + 1 < args.count,
+           !args[i + 1].isEmpty {
+            _moveFilter = State(initialValue: args[i + 1])
+        } else {
+            _moveFilter = State(initialValue: "")
+        }
+    }
+
+    private func sessionContainsMove(_ s: SessionLog, _ move: String) -> Bool {
+        guard !move.isEmpty else { return true }
+        let code = store.moveCode(forName: move)
+        let names = (s.moveNames ?? []) + (s.records ?? []).map { $0.move }
+        if names.contains(move) { return true }
+        return (s.records ?? []).contains { r in
+            (r.moveCode ?? store.moveCode(forName: r.move)) == code
+        }
+    }
+
+    /// 当前时间范围里练过的动作；按出现次数从多到少，方便常练动作排在前面。
+    private var availableMoves: [String] {
+        let today = DateFormatter.twDay.string(from: Date())
+        var count: [String: Int] = [:]
+        for s in store.sessions where range.includes(date: s.date, today: today) {
+            var seen = Set<String>()
+            let records = (s.records ?? []).filter { $0.warmup != true }
+            if records.isEmpty {
+                for m in (s.moveNames ?? []) {
+                    let key = m.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !key.isEmpty, seen.insert(key).inserted { count[key, default: 0] += 1 }
+                }
+            } else {
+                for r in records {
+                    let key = r.move.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !key.isEmpty, seen.insert(key).inserted { count[key, default: 0] += 1 }
+                }
+            }
+        }
+        return count.keys.sorted { a, b in
+            let ca = count[a] ?? 0, cb = count[b] ?? 0
+            return ca != cb ? ca > cb : a < b
+        }
     }
 
     private var filtered: [SessionLog] {
         let today = DateFormatter.twDay.string(from: Date())
         return store.sessions.filter { s in
             guard range.includes(date: s.date, today: today) else { return false }
+            guard moveFilter.isEmpty || sessionContainsMove(s, moveFilter) else { return false }
             let records = s.records ?? []
             let moves = (s.moveNames ?? []) + records.map { $0.move }
             return TWTrainingDigest.matches(query: query,
@@ -116,6 +163,16 @@ struct TrainingHistoryPage: View {
         }
     }
 
+    private func openDemoMoveHistoryIfNeeded() {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-twOpenMoveHistory"), i + 1 < args.count,
+              moveDetail == nil else { return }
+        let target = args[i + 1]
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            if moveDetail == nil { moveDetail = MoveHistoryTarget(name: target) }
+        }
+    }
+
     var body: some View {
         ZStack {
             AuroraBG()
@@ -160,6 +217,9 @@ struct TrainingHistoryPage: View {
                         statsCard
                         searchBar
                         rangeChips
+                        if !availableMoves.isEmpty {
+                            moveFilterChips
+                        }
                         trendSection
                         insightSection
                         if filtered.isEmpty {
@@ -180,8 +240,24 @@ struct TrainingHistoryPage: View {
             }
             .scrollDismissesKeyboard(.immediately)
         }
+        .overlay(alignment: .bottom) {
+            if let removed = deletedBackup {
+                undoBar(removed)
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 12)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
         .sheet(item: $detail) { s in
-            SessionDetailSheet(session: s)
+            SessionDetailSheet(session: s, onDelete: {
+                deleteSession(s)
+            })
+            .environmentObject(store)
+            .presentationDetents([.large])
+            .presentationCornerRadius(28)
+        }
+        .sheet(item: $moveDetail) { target in
+            MoveHistorySheet(move: target.name)
                 .environmentObject(store)
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
@@ -189,14 +265,76 @@ struct TrainingHistoryPage: View {
         .onAppear {
             refreshExport()
             openDemoDetailIfNeeded()
+            openDemoMoveHistoryIfNeeded()
         }
         .onChange(of: query) { _, _ in refreshExport() }
-        .onChange(of: range) { _, _ in refreshExport() }
+        .onChange(of: moveFilter) { _, _ in refreshExport() }
+        .onChange(of: range) { _, _ in
+            moveFilter = ""
+            refreshExport()
+        }
         .onChange(of: store.sessions.count) { _, _ in
             refreshExport()
             openDemoDetailIfNeeded()
         }
         .onChange(of: store.sessions.map { $0.note ?? "" }) { _, _ in refreshExport() }
+        .task(id: deletedBackup?.id) {
+            guard deletedBackup != nil else { return }
+            try? await Task<Never, Never>.sleep(nanoseconds: 8_000_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) { deletedBackup = nil }
+        }
+    }
+
+    private func deleteSession(_ s: SessionLog) {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        detail = nil
+        withAnimation(.snappy(duration: 0.2)) {
+            if let removed = store.deleteSession(id: s.id) {
+                deletedBackup = removed
+            }
+        }
+        refreshExport()
+    }
+
+    private func undoDelete() {
+        guard let removed = deletedBackup else { return }
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        if store.restoreSession(removed) {
+            withAnimation(.snappy(duration: 0.2)) { deletedBackup = nil }
+            refreshExport()
+        }
+    }
+
+    private func undoBar(_ removed: SessionLog) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: "trash.fill")
+                .font(.tw(12, .bold))
+                .foregroundStyle(TWColor.coral)
+            Text("已删除 \(removed.date) 的记录")
+                .font(.tw(12, .semibold))
+                .foregroundStyle(TWColor.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 4)
+            Button {
+                undoDelete()
+            } label: {
+                Text("撤销")
+                    .font(.tw(12, .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 6)
+                    .background { Capsule().fill(TWColor.purple) }
+            }
+            .buttonStyle(.twQuiet)
+            .accessibilityIdentifier("sessionUndoButton")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .twGlass(radius: 16)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sessionUndoBar")
     }
 
     private var emptyCard: some View {
@@ -227,7 +365,7 @@ struct TrainingHistoryPage: View {
             Text("没有匹配的训练记录")
                 .font(.tw(13.5, .bold))
                 .foregroundStyle(TWColor.ink)
-            Text("换个时间范围、方案名、动作名或备注关键词再试。")
+            Text("换个时间范围、动作筛选、方案名或备注关键词再试。")
                 .font(.tw(11))
                 .foregroundStyle(TWColor.ink3)
         }
@@ -363,6 +501,68 @@ struct TrainingHistoryPage: View {
             }
             Spacer(minLength: 0)
         }
+    }
+
+    private var moveFilterChips: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: "figure.strengthtraining.traditional")
+                    .font(.tw(9.5, .bold))
+                Text("按动作筛选")
+                    .font(.tw(10, .semibold))
+                Spacer(minLength: 0)
+                if !moveFilter.isEmpty {
+                    Text("已选 1 个动作")
+                        .font(.tw(9.5, .bold))
+                        .foregroundStyle(TWColor.purple)
+                }
+            }
+            .foregroundStyle(TWColor.ink3)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 7) {
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        moveFilter = ""
+                    } label: {
+                        Text("全部动作")
+                            .font(.tw(11, .bold))
+                            .foregroundStyle(moveFilter.isEmpty ? .white : TWColor.ink2)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6.5)
+                            .background {
+                                Capsule().fill(moveFilter.isEmpty ? TWColor.purple : TWColor.glass(0.5))
+                            }
+                    }
+                    .buttonStyle(.twQuiet)
+                    .accessibilityIdentifier("historyMove-all")
+                    .accessibilityAddTraits(moveFilter.isEmpty ? .isSelected : [])
+
+                    ForEach(availableMoves, id: \.self) { m in
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            moveFilter = (moveFilter == m) ? "" : m
+                        } label: {
+                            Text(m)
+                                .font(.tw(11, .bold))
+                                .foregroundStyle(moveFilter == m ? .white : TWColor.ink2)
+                                .lineLimit(1)
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 6.5)
+                                .background {
+                                    Capsule().fill(moveFilter == m ? TWColor.purple : TWColor.glass(0.5))
+                                }
+                        }
+                        .buttonStyle(.twQuiet)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .accessibilityIdentifier("historyMove-\(m)")
+                        .accessibilityAddTraits(moveFilter == m ? .isSelected : [])
+                    }
+                }
+                .padding(.vertical, 0.5)
+            }
+        }
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder
@@ -507,37 +707,50 @@ struct TrainingHistoryPage: View {
     }
 
     private func insightRow(_ m: TWInsightMove) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(m.move)
-                    .font(.tw(12.5, .semibold))
-                    .foregroundStyle(TWColor.ink)
-                    .lineLimit(1)
-                Text("\(m.firstShort) \(m.firstText) → \(m.lastShort) \(m.lastText)")
-                    .font(.tw(10))
-                    .foregroundStyle(TWColor.ink3)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
+        Button {
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            moveDetail = MoveHistoryTarget(name: m.move)
+        } label: {
+            HStack(alignment: .center, spacing: 7) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(m.move)
+                        .font(.tw(12.5, .semibold))
+                        .foregroundStyle(TWColor.ink)
+                        .lineLimit(1)
+                    Text("\(m.firstShort) \(m.firstText) → \(m.lastShort) \(m.lastText)")
+                        .font(.tw(10))
+                        .foregroundStyle(TWColor.ink3)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                }
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(m.deltaText)
+                        .font(.tw(11.5, .bold))
+                        .foregroundStyle(TWColor.mint)
+                        .monospacedDigit()
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background { Capsule().fill(TWColor.mint.opacity(0.11)) }
+                    Text("\(m.percentText) 估算 1RM")
+                        .font(.tw(8.5, .semibold))
+                        .foregroundStyle(TWColor.ink3)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.tw(9, .bold))
+                    .foregroundStyle(TWColor.ink3.opacity(0.65))
+                    .accessibilityHidden(true)
             }
-            Spacer(minLength: 4)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(m.deltaText)
-                    .font(.tw(11.5, .bold))
-                    .foregroundStyle(TWColor.mint)
-                    .monospacedDigit()
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background { Capsule().fill(TWColor.mint.opacity(0.11)) }
-                Text("\(m.percentText) 估算 1RM")
-                    .font(.tw(8.5, .semibold))
-                    .foregroundStyle(TWColor.ink3)
-                    .monospacedDigit()
-                    .lineLimit(1)
-            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.twQuiet)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(m.move)，\(m.firstShort) \(m.firstText) 到 \(m.lastShort) \(m.lastText)，提升 \(m.deltaText)，\(m.percentText) 估算 1RM")
         .accessibilityIdentifier("insightMove-\(m.move)")
+        .accessibilityHint("查看这个动作的专属历史")
     }
 
     private func monthSection(_ title: String, items: [SessionLog]) -> some View {

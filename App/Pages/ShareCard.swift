@@ -151,12 +151,16 @@ struct WeekSnapshot {
     var steps: Int
     var verdict: String
     var insight: String
+    var trainDays: Int = 0
+    var dayLabels: [String] = []
+    var daySets: [Int] = []
+    var trend: String? = nil
 }
 
 enum TWWeekCard {
     @MainActor
     static func render(_ s: WeekSnapshot) -> UIImage? {
-        let card = WeekCardContent(s: s).frame(width: 340, height: 560)
+        let card = WeekCardContent(s: s).frame(width: 340, height: 640)
         let r = ImageRenderer(content: card)
         r.scale = 3
         return r.uiImage
@@ -210,10 +214,60 @@ struct WeekCardContent: View {
                 }
                 .padding(.top, 20)
 
+                if !s.daySets.isEmpty {
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack {
+                            Text("每天做了几组")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.68))
+                            Spacer()
+                            Text("练了 \(s.trainDays) 天")
+                                .font(.system(size: 9.5, weight: .bold))
+                                .foregroundStyle(.white.opacity(0.78))
+                        }
+                        HStack(alignment: .bottom, spacing: 5) {
+                            ForEach(Array(s.daySets.enumerated()), id: \.offset) { pair in
+                                let v = pair.element
+                                let h = v > 0 ? max(5, CGFloat(v) / CGFloat(max(1, s.daySets.max() ?? 1)) * 46) : 3
+                                VStack(spacing: 3) {
+                                    Text(v > 0 ? "\(v)" : "")
+                                        .font(.system(size: 8, weight: .bold))
+                                        .foregroundStyle(.white.opacity(0.82))
+                                        .monospacedDigit()
+                                        .frame(height: 10)
+                                    Capsule()
+                                        .fill(LinearGradient(colors: [.white.opacity(0.95), .white.opacity(0.48)],
+                                                             startPoint: .bottom, endPoint: .top))
+                                        .frame(width: 8, height: h)
+                                    Text(pair.offset < s.dayLabels.count ? s.dayLabels[pair.offset] : "")
+                                        .font(.system(size: 8, weight: .medium))
+                                        .foregroundStyle(.white.opacity(0.55))
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                        }
+                        .frame(height: 73, alignment: .bottom)
+                    }
+                    .padding(.top, 18)
+                }
+
+                if let trend = s.trend, !trend.isEmpty {
+                    HStack(alignment: .top, spacing: 5) {
+                        Image(systemName: "arrow.left.arrow.right")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .padding(.top, 1.5)
+                        Text("比上周 \(trend)")
+                            .font(.system(size: 10, weight: .medium))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(.white.opacity(0.76))
+                    .padding(.top, 13)
+                }
+
                 Rectangle()
                     .fill(.white.opacity(0.18))
                     .frame(height: 0.7)
-                    .padding(.vertical, 18)
+                    .padding(.vertical, 16)
 
                 Text(s.insight)
                     .font(.system(size: 12))

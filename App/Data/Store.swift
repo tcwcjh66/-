@@ -334,6 +334,13 @@ struct CustomDay: Identifiable, Codable, Hashable {
     var sets: [CustomSet] = []
 }
 
+/// 3.111：下周计划微调落地到方案里的值（key = plan|day|move）。
+struct TWWeeklyAdjustment: Codable, Hashable {
+    var weightKg: Double
+    var sets: Int
+    var weekKey: String
+}
+
 struct CustomPlan: Identifiable, Codable, Hashable {
     var id = UUID()
     var name: String = "我的方案"
@@ -568,6 +575,8 @@ final class TWStore: ObservableObject {
     @Published var restByMove: [String: Int] = [:]
     /// 练后采纳的进阶目标：key = plan|day|move，value = 下次该用的重量
     @Published var progressionOverrides: [String: Double] = [:]
+    /// 3.111：下周计划整体微调：key = plan|day|move，value = 下周重量与组数
+    @Published var weeklyAdjustments: [String: TWWeeklyAdjustment] = [:]
     /// 跨天游标（yyyy-MM-dd），用于每日自动归零
     @Published var lastDayKey: String = ""
 
@@ -626,6 +635,7 @@ final class TWStore: ObservableObject {
         static let restOv = "tw.restOv.v3"
         static let restByMove = "tw.restByMove.v1"
         static let progression = "tw.progressionOverrides.v1"
+        static let weeklyAdjust = "tw.weeklyAdjustments.v1"
         static let dayKey = "tw.dayKey.v3"
         static let wextra = "tw.wextra.v2"
         static let cupsize = "tw.cupsize.v2"
@@ -732,8 +742,95 @@ final class TWStore: ObservableObject {
     /// 采纳建议：下一次同方案同训练日选中这个动作时，自动带入建议重量。
     func acceptProgression(plan: String, day: String, move: String, kg: Double) {
         guard kg > 0 else { return }
-        progressionOverrides[TWProgression.key(plan: plan, day: day, move: move)] = kg
+        let key = TWProgression.key(plan: plan, day: day, move: move)
+        progressionOverrides[key] = kg
+        // 单次训练后新采纳的进阶意见优先于之前一键应用的下周计划，避免旧周调整把新建议压住。
+        weeklyAdjustments.removeValue(forKey: key)
         persist()
+    }
+
+    // MARK: - 3.111 下周计划微调
+
+    func weeklyAdjustment(plan: String, day: String, move: String) -> TWWeeklyAdjustment? {
+        weeklyAdjustments[TWProgression.key(plan: plan, day: day, move: move)]
+    }
+
+    /// 一次把整套方案的下周重量 / 组数写进覆盖表；没有历史记录的动作不写入。
+    func applyWeeklyAdjustments(plan: String, items: [TWWeeklyAdjustItem]) {
+        let prefix = plan + "|"
+        for key in weeklyAdjustments.keys.filter({ $0.hasPrefix(prefix) }) {
+            weeklyAdjustments.removeValue(forKey: key)
+        }
+        let wk = weekKeyNow
+        for item in items {
+            guard let kg = item.nextKg, kg > 0 else { continue }
+            let key = TWProgression.key(plan: plan, day: item.day, move: item.move)
+            weeklyAdjustments[key] = TWWeeklyAdjustment(weightKg: kg,
+                                                         sets: max(1, item.setsAfter),
+                                                         weekKey: wk)
+        }
+        persist()
+    }
+
+    func clearWeeklyAdjustments(plan: String) {
+        let prefix = plan + "|"
+        for key in weeklyAdjustments.keys.filter({ $0.hasPrefix(prefix) }) {
+            weeklyAdjustments.removeValue(forKey: key)
+        }
+        persist()
+    }
+
+    func weeklyAdjustmentCount(plan: String) -> Int {
+        let prefix = plan + "|"
+        return weeklyAdjustments.keys.filter { $0.hasPrefix(prefix) }.count
+    }
+
+    // MARK: - 3.111 删除记录与重算 PR
+
+    /// 删除一条已完成训练；返回被删记录方便撤销。受影响动作的 PR 按剩余记录重算。
+    @discardableResult
+    func deleteSession(id: UUID) -> SessionLog? {
+        guard let idx = sessions.firstIndex(where: { $0.id == id }) else { return nil }
+        let removed = sessions.remove(at: idx)
+        rebuildPRs(affectedBy: removed)
+        persist()
+        return removed
+    }
+
+    /// 撤销删除：按原日期放回时间线，并重新把这条记录算进 PR。
+    @discardableResult
+    func restoreSession(_ session: SessionLog) -> Bool {
+        guard !sessions.contains(where: { $0.id == session.id }) else { return false }
+        let idx = sessions.firstIndex(where: { $0.date <= session.date }) ?? sessions.endIndex
+        sessions.insert(session, at: idx)
+        rebuildPRs(affectedBy: session)
+        persist()
+        return true
+    }
+
+    private func rebuildPRs(affectedBy session: SessionLog) {
+        let codes = Set((session.records ?? []).filter { $0.warmup != true }.map {
+            $0.moveCode ?? moveCode(forName: $0.move)
+        })
+        guard !codes.isEmpty else { return }
+        var inputs: [TWPRSetInput] = []
+        for s in sessions {
+            for r in (s.records ?? []) {
+                inputs.append(TWPRSetInput(code: r.moveCode ?? moveCode(forName: r.move),
+                                           weight: r.weight, reps: r.reps,
+                                           warmup: r.warmup == true))
+            }
+        }
+        let best = TWTrainingPR.best(in: inputs, codes: codes)
+        for code in codes {
+            if let b = best[code] {
+                prBestByCode[code] = b.e1rm
+                prsByCode[code] = TWTrainingPR.text(weight: b.weight, reps: b.reps)
+            } else {
+                prBestByCode.removeValue(forKey: code)
+                prsByCode.removeValue(forKey: code)
+            }
+        }
     }
 
 
@@ -1855,6 +1952,10 @@ final class TWStore: ObservableObject {
         root["prBestByCode"] = prBestByCode
         root["hiddenMoves"] = hiddenMoves
         root["progressionOverrides"] = progressionOverrides
+        if let data = try? JSONEncoder().encode(weeklyAdjustments),
+           let obj = try? JSONSerialization.jsonObject(with: data) {
+            root["weeklyAdjustments"] = obj
+        }
 
         if let data = try? JSONEncoder().encode(meals),
            let obj = try? JSONSerialization.jsonObject(with: data) {
@@ -1953,6 +2054,7 @@ final class TWStore: ObservableObject {
         }
         if let v = root["hiddenMoves"] as? [String] { hiddenMoves = v }
         if let v = dec("progressionOverrides", [String: Double].self) { progressionOverrides = v }
+        if let v = dec("weeklyAdjustments", [String: TWWeeklyAdjustment].self) { weeklyAdjustments = v }
 
         if let v = dec("meals", [MealEntry].self) { meals = v; restored += v.count }
         if let v = dec("dailyLogs", [DayLog].self) { logs = v }
@@ -1974,6 +2076,7 @@ final class TWStore: ObservableObject {
         }
 
         progressionOverrides = [:]
+        weeklyAdjustments = [:]
         moveKcal = 0
         exerciseMin = 0
         standHours = 0
@@ -2917,6 +3020,9 @@ final class TWStore: ObservableObject {
         if let v = try? JSONEncoder().encode(progressionOverrides) {
             d.set(v, forKey: Key.progression)
         }
+        if let v = try? JSONEncoder().encode(weeklyAdjustments) {
+            d.set(v, forKey: Key.weeklyAdjust)
+        }
         d.set(lastDayKey, forKey: Key.dayKey)
         if let v = try? JSONEncoder().encode(mealHistory) {
             d.set(v, forKey: Key.mhist)
@@ -3093,6 +3199,10 @@ final class TWStore: ObservableObject {
            let decoded = try? JSONDecoder().decode([String: Double].self, from: v) {
             progressionOverrides = decoded
         }
+        if let v = d.data(forKey: Key.weeklyAdjust),
+           let decoded = try? JSONDecoder().decode([String: TWWeeklyAdjustment].self, from: v) {
+            weeklyAdjustments = decoded
+        }
         lastDayKey = d.string(forKey: Key.dayKey) ?? ""
         mindfulMin = d.integer(forKey: Key.mindmin)
         let mindTs = d.double(forKey: Key.mindat)
@@ -3174,6 +3284,10 @@ final class TWStore: ObservableObject {
             // 强制覆盖：模拟器可能留有前序用例保存的记录，不能因此跳过演示数据。
             if ProcessInfo.processInfo.arguments.contains("-twDemoHistory") {
                 self.sessions = Self.demoHistorySessions()
+                // 验收数据固定用默认方案与干净覆盖，避免模拟器前一次运行留下的计划微调干扰截图/断言。
+                self.planPick = 0
+                self.weeklyAdjustments = [:]
+                self.progressionOverrides = [:]
             }
             self.heavyLoaded = true
             TWLog.add("store", "大数组就绪 · 饮食 \(newMeals?.count ?? 0) 条 · 训练 \(newSessions?.count ?? 0) 场"
@@ -3213,7 +3327,7 @@ final class TWStore: ObservableObject {
             rec("杠铃深蹲", 42.5, 6, d1, rir: 1),
             rec("杠铃平板卧推", 35, 8, d1, rir: 2),
             rec("杠铃平板卧推", 35, 8, d1, rir: 2),
-            rec("杠铃平板卧推", 37.5, 6, d1, rir: 1),
+            rec("杠铃平板卧推", 37.5, 6, d1, rir: 2),
             rec("杠铃划船", 40, 10, d1, rir: 2),
             rec("杠铃划船", 40, 10, d1, rir: 2)
         ]

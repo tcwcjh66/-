@@ -36,6 +36,7 @@ struct FlowPage: View {
     @State private var showPlanEditor = false
     @State private var editPlanIndex: Int?
     @State private var showSmartPlan = false
+    @State private var showWeeklyAdjust = false
     @State private var showRestSet = false
     @State private var showSessionSets = false
     /// 本次训练替换过的动作：key 是计划里的原名，value 是实际练的动作。
@@ -73,7 +74,26 @@ struct FlowPage: View {
 
     /// 今天计划的总组数，和已经记下来的计划内组数
     private var planTotalSets: Int {
-        max(1, day.items.reduce(0) { $0 + max(1, firstInt($1.sets)) })
+        max(1, day.items.reduce(0) { $0 + effectiveSets(for: $1) })
+    }
+
+    /// 3.111：下周计划调整优先于单次采纳的进阶重量，最后才回落到上次训练重量。
+    private func effectiveKg(move: String) -> Double? {
+        if let adj = store.weeklyAdjustment(plan: plan.name, day: day.title, move: move),
+           adj.weightKg > 0 {
+            return adj.weightKg
+        }
+        if let kg = store.progressionOverride(plan: plan.name, day: day.title, move: move), kg > 0 {
+            return kg
+        }
+        return nil
+    }
+
+    private func effectiveSets(for item: PlanItem) -> Int {
+        if let adj = store.weeklyAdjustment(plan: plan.name, day: day.title, move: item.name) {
+            return max(1, adj.sets)
+        }
+        return max(1, firstInt(item.sets))
     }
 
     private var planDoneSets: Int {
@@ -191,13 +211,18 @@ struct FlowPage: View {
         .onAppear {
             // 模拟器截图专用：直接开练并补两组，验收训练中逐组卡。
             let args = ProcessInfo.processInfo.arguments
+            if args.contains("-twOpenWeeklyAdjust"), !showWeeklyAdjust {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
+                    if !showWeeklyAdjust { showWeeklyAdjust = true }
+                }
+            }
             // 模拟器截图专用：按计划目标补满前两个动作并直接结束，验收「下次怎么练」建议卡。
             if args.contains("-twAutoAdvice"), store.sessionStart == nil {
                 startTraining()
                 for item in day.items.prefix(2) {
                     let nm = swapped[item.name] ?? item.name
                     let rep = TWProgression.parseReps(item.reps)
-                    let sets = max(1, firstInt(item.sets))
+                    let sets = effectiveSets(for: item)
                     let kg = store.lastRecord(move: nm)?.weight ?? 20
                     for _ in 0..<sets {
                         store.addSet(weight: kg, reps: rep.high, move: nm, rir: 2)
@@ -261,14 +286,17 @@ struct FlowPage: View {
             // 0 打字训练台：换动作自动带入上次重量/次数，不用键盘
             guard !name.isEmpty else { return }
             // 练后采纳过进阶目标：下次优先带入建议重量
-            if let adviceKg = store.progressionOverride(plan: plan.name, day: day.title, move: name),
-               adviceKg > 0 {
+            if let adviceKg = effectiveKg(move: name), adviceKg > 0 {
                 setWeight = adviceKg
                 if let last = store.lastRecord(move: name) {
                     setReps = last.reps
                     if let r = last.rir { rir = r }
                 }
-                weightNote = "已采纳进阶建议 \(fmtKg(adviceKg))kg · 自动带入"
+                if store.weeklyAdjustment(plan: plan.name, day: day.title, move: name) != nil {
+                    weightNote = "下周计划已调整 \(fmtKg(adviceKg))kg · 自动带入"
+                } else {
+                    weightNote = "已采纳进阶建议 \(fmtKg(adviceKg))kg · 自动带入"
+                }
                 return
             }
             guard let last = store.lastRecord(move: name), last.weight > 0 else { return }
@@ -371,6 +399,12 @@ struct FlowPage: View {
         .sheet(isPresented: $showSmartPlan) {
             SmartPlanSheet()
                 .environmentObject(store)
+        }
+        .sheet(isPresented: $showWeeklyAdjust) {
+            WeeklyPlanAdjustSheet(plan: plan)
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
         }
         .sheet(isPresented: $showRestSet) {
             RestSettingSheet(move: activeMove)
@@ -1117,7 +1151,7 @@ struct FlowPage: View {
     /// 锁屏卡上的「预计重量」：下一个动作上次练到的重量，没有就返回 0 不显示
     private func progressKg(for move: String) -> Double {
         guard !move.isEmpty else { return 0 }
-        if let kg = store.progressionOverride(plan: plan.name, day: day.title, move: move), kg > 0 {
+        if let kg = effectiveKg(move: move), kg > 0 {
             return kg
         }
         return store.lastRecord(move: move)?.weight ?? 0
@@ -1128,7 +1162,7 @@ struct FlowPage: View {
         guard store.sessionStart != nil, !restNext.isEmpty, restNext != activeMove,
               !restFrom.isEmpty, activeMove == restFrom,
               let item = planItem(for: restFrom) else { return }
-        let target = max(1, firstInt(item.sets))
+        let target = effectiveSets(for: item)
         let done = store.sessionRecords.filter { $0.move == restFrom && $0.warmup != true }.count
         guard done >= target else { return }
         let next = restNext
@@ -1495,7 +1529,7 @@ struct FlowPage: View {
         if let r = store.sessionRecords.last(where: { $0.move == name && $0.warmup != true }) {
             return (r.weight, r.reps, r.rir)
         }
-        if let kg = store.progressionOverride(plan: plan.name, day: day.title, move: name), kg > 0 {
+        if let kg = effectiveKg(move: name), kg > 0 {
             let last = store.lastRecord(move: name)
             let targetLow = TWProgression.parseReps(planItem(for: name)?.reps ?? "").low
             return (kg, last?.reps ?? targetLow, last?.rir)
@@ -1742,7 +1776,7 @@ struct FlowPage: View {
                         .buttonStyle(.twQuiet)
                         .accessibilityLabel(swapped[pair.element.name] == nil ? "换一个动作" : "已换动作")
 
-                        Text("\(pair.element.sets) × \(pair.element.reps)")
+                        Text("\(effectiveSets(for: pair.element)) × \(pair.element.reps)")
                             .font(.tw(12.5, .bold))
                             .foregroundStyle(done ? TWColor.ink3 : TWColor.purple)
                             .lineLimit(1)
@@ -2479,7 +2513,65 @@ struct FlowPage: View {
                 .foregroundStyle(TWColor.ink2)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
-        }
+
+                let adjusted = store.weeklyAdjustmentCount(plan: plan.name)
+                if adjusted > 0 {
+                    HStack(spacing: 7) {
+                        Image(systemName: "calendar.badge.checkmark")
+                            .font(.tw(11, .bold))
+                            .foregroundStyle(TWColor.mint)
+                        Text("下周调整已应用 · \(adjusted) 个动作")
+                            .font(.tw(10.5, .semibold))
+                            .foregroundStyle(TWColor.ink2)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .accessibilityIdentifier("weeklyAdjustAppliedText")
+                        Spacer(minLength: 4)
+                        Button("撤销") {
+                            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                            store.clearWeeklyAdjustments(plan: plan.name)
+                        }
+                        .font(.tw(10.5, .bold))
+                        .foregroundStyle(TWColor.coral)
+                        .buttonStyle(.twQuiet)
+                        .accessibilityIdentifier("weeklyUndoButton")
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background {
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(TWColor.mint.opacity(0.09))
+                    }
+                }
+
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    showWeeklyAdjust = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "calendar.badge.clock")
+                            .font(.tw(11.5, .bold))
+                        Text(adjusted > 0 ? "查看或重新调整下周计划" : "按近 6 周节奏调整下周计划")
+                            .font(.tw(11.5, .bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Spacer(minLength: 2)
+                        Image(systemName: "chevron.right")
+                            .font(.tw(9.5, .bold))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(TWColor.purple)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 9)
+                    .background {
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(TWColor.purple.opacity(0.10))
+                    }
+                }
+                .buttonStyle(.twQuiet)
+                .accessibilityIdentifier("openWeeklyAdjustButton")
+                .accessibilityLabel(adjusted > 0 ? "查看或重新调整下周计划" : "按近 6 周节奏调整下周计划")
+            }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .twGlass()

@@ -114,7 +114,14 @@ struct BioPage: View {
             .presentationDetents([.height(320)])
             .presentationCornerRadius(26)
         }
-        .onAppear { loadSteps() }
+        .onAppear {
+            loadSteps()
+            if ProcessInfo.processInfo.arguments.contains("-twOpenWeeklyReport"), !showWeekly {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
+                    if !showWeekly { showWeekly = true }
+                }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .twDeepLink)) { note in
             if (note.object as? String) == "bio:weight" { showBody = true }
             if (note.object as? String) == "bio:weekly" { showWeekly = true }

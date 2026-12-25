@@ -3,9 +3,12 @@ import UIKit
 
 struct SessionDetailSheet: View {
     let session: SessionLog
+    /// 历史页传入：确认删除后回调，由列表页统一做撤销条和 PR 重算。
+    var onDelete: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: TWStore
     @State private var showSets = false
+    @State private var showDeleteConfirm = false
     @State private var noteText = ""
     @State private var noteMsg: String? = nil
     @State private var shareImg: UIImage? = nil
@@ -379,10 +382,43 @@ struct SessionDetailSheet: View {
                             }
                     }
                     .buttonStyle(.twQuiet)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, onDelete == nil ? 24 : 10)
+
+                    if onDelete != nil {
+                        Button(role: .destructive) {
+                            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                            showDeleteConfirm = true
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "trash")
+                                    .font(.tw(12.5, .bold))
+                                Text("删除这次记录")
+                                    .font(.tw(13.5, .bold))
+                            }
+                            .foregroundStyle(TWColor.coral)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(TWColor.coral.opacity(0.10))
+                            }
+                        }
+                        .buttonStyle(.twQuiet)
+                        .accessibilityIdentifier("deleteSessionButton")
+                        .padding(.bottom, 24)
+                    }
                 }
                 .padding(.horizontal, 18)
             }
+        }
+        .alert("删除这次训练记录？", isPresented: $showDeleteConfirm) {
+            Button("取消", role: .cancel) {}
+            Button("删除", role: .destructive) {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                onDelete?()
+            }
+        } message: {
+            Text("删除后 8 秒内可在历史页撤销；相关动作的 PR 会按剩余记录重算。")
         }
         .onAppear {
             noteText = current.note ?? ""

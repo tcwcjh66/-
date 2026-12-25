@@ -6,6 +6,7 @@ struct WeeklyReportPage: View {
     @Environment(\.dismiss) private var dismiss
     @State private var appeared = false
     @State private var cardMsg: String? = nil
+    @State private var shareImg: UIImage? = nil
 
     private var dayFormatter: DateFormatter {
         let f = DateFormatter()
@@ -259,23 +260,51 @@ struct WeeklyReportPage: View {
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 28)
 
-                    Button { saveWeekCard() } label: {
-                        HStack(spacing: 7) {
-                            Image(systemName: cardMsg == nil ? "square.and.arrow.down" : "checkmark.circle.fill")
-                                .font(.tw(13, .bold))
-                            Text(cardMsg ?? "存一张周报长图")
-                                .font(TWFont.body.weight(.bold))
+                    HStack(spacing: 10) {
+                        Button { saveWeekCard() } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: cardMsg == nil ? "square.and.arrow.down" : "checkmark.circle.fill")
+                                    .font(.tw(12.5, .bold))
+                                Text(cardMsg ?? "存到相册")
+                                    .font(.tw(14, .bold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+                            }
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .background {
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .fill(LinearGradient(colors: [TWColor.purple, TWColor.violet],
+                                                         startPoint: .leading, endPoint: .trailing))
+                            }
                         }
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
-                        .background {
-                            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                .fill(LinearGradient(colors: [TWColor.purple, TWColor.violet],
-                                                     startPoint: .leading, endPoint: .trailing))
+                        .buttonStyle(.twQuiet)
+                        .accessibilityIdentifier("weeklySaveCardButton")
+
+                        if let img = shareImg {
+                            ShareLink(item: Image(uiImage: img),
+                                      preview: SharePreview("Persist 周报", image: Image(uiImage: img))) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "square.and.arrow.up")
+                                        .font(.tw(12.5, .bold))
+                                    Text("分享长图")
+                                        .font(.tw(14, .bold))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.75)
+                                }
+                                .foregroundStyle(TWColor.purple)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 13)
+                                .background {
+                                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                        .fill(TWColor.purple.opacity(0.12))
+                                }
+                            }
+                            .buttonStyle(.twQuiet)
+                            .accessibilityIdentifier("weeklyShareCard")
                         }
                     }
-                    .buttonStyle(.twQuiet)
                     .padding(.horizontal, 18)
 
                     Button {
@@ -298,27 +327,47 @@ struct WeeklyReportPage: View {
                 }
             }
         }
-        .onAppear { withAnimation(.easeOut(duration: 0.35)) { appeared = true } }
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.35)) { appeared = true }
+            if shareImg == nil {
+                DispatchQueue.main.async { shareImg = renderWeekCard() }
+            }
+        }
     }
 
-    @MainActor
-    private func saveWeekCard() {
-        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-        guard cardMsg == nil else { return }
-        let snap = WeekSnapshot(
+    private var weekSnapshot: WeekSnapshot {
+        let labels = days.map { weekName($0) }
+        let values = days.map { sets(on: dayFormatter.string(from: $0)) }
+        return WeekSnapshot(
             range: "\(keys.first ?? "") 至 \(keys.last ?? "")",
             sets: totalSets,
             mins: totalMins,
             tonnage: totalTonnage,
             steps: avgSteps,
             verdict: verdict,
-            insight: insight
+            insight: insight,
+            trainDays: trainDays,
+            dayLabels: labels,
+            daySets: values,
+            trend: vsLastWeek
         )
-        guard let img = TWWeekCard.render(snap) else {
+    }
+
+    @MainActor
+    private func renderWeekCard() -> UIImage? {
+        TWWeekCard.render(weekSnapshot)
+    }
+
+    @MainActor
+    private func saveWeekCard() {
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        guard cardMsg == nil else { return }
+        guard let img = renderWeekCard() else {
             cardMsg = "渲染失败"
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { cardMsg = nil }
             return
         }
+        shareImg = img
         TWShareCard.save(img) { ok in
             cardMsg = ok ? "已存进相簿" : "没存成，去设置给相册权限"
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { cardMsg = nil }

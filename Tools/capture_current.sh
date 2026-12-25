@@ -117,6 +117,20 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
     exit 0
   fi
 
+  if [ "${FOCUS111:-0}" = "1" ]; then
+    # 3.111 新页面验收：动作筛选、单动作历史、下周计划调整（浅色/夜琉璃）。
+    SNAP_SLEEP=25
+    snap "$IPHONE" /tmp/focus111-warmup.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twHistoryMove 杠铃划船
+    snap "$IPHONE" /tmp/focus111-warmup2.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twHistoryMove 杠铃划船
+    snap "$IPHONE" screenshots/17-training-history-move-filter-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twHistoryMove 杠铃划船
+    snap "$IPHONE" screenshots/17b-training-move-history-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twOpenMoveHistory 杠铃平板卧推
+    snap "$IPHONE" screenshots/17c-training-move-history-nightglass.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twOpenMoveHistory 杠铃平板卧推
+    snap "$IPHONE" screenshots/18-weekly-adjust-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenWeeklyAdjust
+    snap "$IPHONE" screenshots/18b-weekly-adjust-nightglass.png -twTheme nightglass -twTab train -twDemoHistory -twOpenWeeklyAdjust
+    ls -lh screenshots
+    exit 0
+  fi
+
   if [ "${FOCUS110:-0}" = "1" ]; then
     # 3.110 新页面验收：全部训练记录里的近 6 周节奏与动作进步榜（浅色/夜琉璃）。
     # 先热身两次，避免首次冷启动还停在主屏；带近 30 天筛选，确保卧推两次记录都在范围内。
