@@ -36,6 +36,8 @@ struct FlowPage: View {
     @State private var showPlanEditor = false
     @State private var editPlanIndex: Int?
     @State private var showSmartPlan = false
+    @State private var showPlanImport = false
+    @State private var shareTarget: FlowPlanShareTarget?
     @State private var showWeeklyAdjust = false
     @State private var showRestSet = false
     @State private var showSessionSets = false
@@ -271,6 +273,22 @@ struct FlowPage: View {
                     restNext = PhoneLink.shared.liveNext
                 }
             }
+            // 3.112 截图/UI 验收：打开导入方案页，或按方案下标打开分享口令页。
+            if args.contains("-twOpenPlanImport") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                    if !showPlanImport { showPlanImport = true }
+                }
+            }
+            if let si = args.firstIndex(of: "-twSharePlanIndex"), si + 1 < args.count {
+                let idx = Int(args[si + 1]) ?? 0
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                    if idx >= 0, idx < store.allPlans.count, shareTarget == nil {
+                        let tpl = store.allPlans[idx]
+                        shareTarget = FlowPlanShareTarget(plan: tpl,
+                                                          code: store.shareCode(forPlanAt: idx))
+                    }
+                }
+            }
             // Siri「换个动作」先记名字，页面出现时再接走
             let pick = store.pendingMovePick
             guard !pick.isEmpty else { return }
@@ -395,6 +413,18 @@ struct FlowPage: View {
         .sheet(isPresented: $showPlanEditor) {
             PlanEditorSheet(editIndex: editPlanIndex)
                 .environmentObject(store)
+        }
+        .sheet(isPresented: $showPlanImport) {
+            PlanImportSheet()
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
+        }
+        .sheet(item: $shareTarget) { target in
+            PlanShareSheet(plan: target.plan, code: target.code)
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
         }
         .sheet(isPresented: $showSmartPlan) {
             SmartPlanSheet()
@@ -656,6 +686,13 @@ struct FlowPage: View {
                         } label: {
                             Label("复制为新方案", systemImage: "plus.square.on.square")
                         }
+                        Button {
+                            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                            shareTarget = FlowPlanShareTarget(plan: pair.element,
+                                                              code: store.shareCode(forPlanAt: pair.offset))
+                        } label: {
+                            Label("分享方案", systemImage: "square.and.arrow.up")
+                        }
                         if pair.offset != planIndex {
                             Button {
                                 withAnimation(.snappy(duration: 0.2)) {
@@ -680,6 +717,34 @@ struct FlowPage: View {
                         }
                     }
                 }
+
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    showPlanImport = true
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: "square.and.arrow.down")
+                            .font(.tw(13, .bold))
+                            .foregroundStyle(TWColor.purple)
+                        Text("导入方案")
+                            .font(.tw(10.5, .bold))
+                            .foregroundStyle(TWColor.ink2)
+                            .lineLimit(1)
+                    }
+                    .frame(width: 76, height: 48)
+                    .background {
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(TWColor.glass(0.50))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .strokeBorder(TWColor.purple.opacity(0.25), lineWidth: 0.8)
+                            }
+                    }
+                    .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                }
+                .buttonStyle(.twQuiet)
+                .accessibilityLabel("导入方案")
+                .accessibilityIdentifier("planImportButton")
             }
             .padding(.vertical, 2)
         }
@@ -2576,4 +2641,11 @@ struct FlowPage: View {
         .padding(16)
         .twGlass()
     }
+}
+
+
+private struct FlowPlanShareTarget: Identifiable {
+    let id = UUID()
+    let plan: PlanTemplate
+    let code: String
 }

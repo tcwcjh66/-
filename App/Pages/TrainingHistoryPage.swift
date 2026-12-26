@@ -16,6 +16,7 @@ struct TrainingHistoryPage: View {
     @State private var moveDetail: MoveHistoryTarget?
     @State private var deletedBackup: SessionLog?
     @State private var exportURL: URL?
+    @State private var showRecycle = false
 
     init() {
         // UI 验收可用 -twHistoryQuery 预置筛选词；正常启动为空。
@@ -200,6 +201,30 @@ struct TrainingHistoryPage: View {
                         }
                         Spacer(minLength: 8)
                         Button {
+                            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                            showRecycle = true
+                        } label: {
+                            ZStack(alignment: .topTrailing) {
+                                Image(systemName: "clock.arrow.circlepath")
+                                    .font(.tw(13, .semibold))
+                                    .foregroundStyle(TWColor.ink2)
+                                    .frame(width: 34, height: 34)
+                                    .background { Circle().fill(TWColor.glass(0.5)) }
+                                if !store.deletedSessions.isEmpty {
+                                    Text("\(min(store.deletedSessions.count, 99))")
+                                        .font(.tw(8.5, .heavy))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 4)
+                                        .padding(.vertical, 1)
+                                        .background { Capsule().fill(TWColor.coral) }
+                                        .offset(x: 3, y: -2)
+                                }
+                            }
+                        }
+                        .buttonStyle(.twQuiet)
+                        .accessibilityLabel("最近删除，\(store.deletedSessions.count) 条")
+                        .accessibilityIdentifier("historyRecycleButton")
+                        Button {
                             dismiss()
                         } label: {
                             Image(systemName: "xmark")
@@ -262,10 +287,21 @@ struct TrainingHistoryPage: View {
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
         }
+        .sheet(isPresented: $showRecycle) {
+            RecycleBinSheet()
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
+        }
         .onAppear {
             refreshExport()
             openDemoDetailIfNeeded()
             openDemoMoveHistoryIfNeeded()
+            if ProcessInfo.processInfo.arguments.contains("-twOpenRecycle") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                    if !showRecycle { showRecycle = true }
+                }
+            }
         }
         .onChange(of: query) { _, _ in refreshExport() }
         .onChange(of: moveFilter) { _, _ in refreshExport() }
@@ -651,10 +687,118 @@ struct TrainingHistoryPage: View {
     }
 
     @ViewBuilder
+    @ViewBuilder
     private var insightSection: some View {
+        muscleWeekCard
         let moves = insightMoves
         if !moves.isEmpty {
             insightCard(moves)
+        }
+    }
+
+    /// 3.112：历史页也直接给出本周各肌群容量周目标与最该补的一块。
+    private var muscleWeekCard: some View {
+        let done = Dictionary(uniqueKeysWithValues: store.weeklyGroupSets().map { ($0.group, $0.sets) })
+        var days: [String: Int] = [:]
+        for g in TWMuscleBalance.order {
+            if let d = store.daysSinceTrain(group: g) { days[g] = d }
+        }
+        let rows = TWMuscleBalance.rows(done: done, days: days)
+        let weak = TWMuscleBalance.weakPoints(done: done, days: days, limit: 1).first
+        let total = rows.reduce(0) { $0 + $1.sets }
+        let target = rows.reduce(0) { $0 + $1.target }
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 8) {
+                ZStack {
+                    Circle()
+                        .fill(TWColor.blue.opacity(0.14))
+                        .frame(width: 28, height: 28)
+                    Image(systemName: "figure.strengthtraining.traditional")
+                        .font(.tw(12, .bold))
+                        .foregroundStyle(TWColor.blue)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("本周肌群容量")
+                        .font(.tw(14.5, .bold))
+                        .foregroundStyle(TWColor.ink)
+                    Text("近 7 天正式组 · 对照每周目标")
+                        .font(.tw(9.5))
+                        .foregroundStyle(TWColor.ink3)
+                }
+                Spacer(minLength: 4)
+                Text("\(total)/\(target) 组")
+                    .font(.tw(10, .bold))
+                    .foregroundStyle(TWColor.blue)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background { Capsule().fill(TWColor.blue.opacity(0.11)) }
+                    .accessibilityIdentifier("historyMuscleWeekTotal")
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10),
+                                GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(rows) { row in
+                    let tint = muscleTint(row)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 4) {
+                            Text(row.group)
+                                .font(.tw(11.5, .bold))
+                                .foregroundStyle(TWColor.ink)
+                            Spacer(minLength: 2)
+                            Text("\(row.sets)/\(row.target)")
+                                .font(.tw(10, .heavy))
+                                .foregroundStyle(tint)
+                                .monospacedDigit()
+                            Text(row.status.rawValue)
+                                .font(.tw(8.5, .semibold))
+                                .foregroundStyle(tint)
+                        }
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(TWColor.ink3.opacity(0.12))
+                                Capsule().fill(tint)
+                                    .frame(width: geo.size.width * min(1, row.progress))
+                            }
+                        }
+                        .frame(height: 5)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 7)
+                    .background { RoundedRectangle(cornerRadius: 10).fill(TWColor.glass(0.40)) }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("muscleWeek-\(row.group)")
+                }
+            }
+
+            if let weak {
+                HStack(spacing: 5) {
+                    Image(systemName: "target")
+                        .font(.tw(9.5, .bold))
+                        .foregroundStyle(TWColor.coral)
+                    Text(weak.line)
+                        .font(.tw(10.5, .semibold))
+                        .foregroundStyle(TWColor.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("historyMuscleWeakLine")
+            } else {
+                Text("本周各肌群都摸到目标了，保持节奏。")
+                    .font(.tw(10.5, .semibold))
+                    .foregroundStyle(TWColor.mint)
+                    .accessibilityIdentifier("historyMuscleWeakLine")
+            }
+        }
+        .padding(14)
+        .twGlass(radius: 18)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("historyMuscleWeekCard")
+    }
+
+    private func muscleTint(_ row: TWMuscleBalanceRow) -> Color {
+        switch row.status {
+        case .empty, .low: return TWColor.coral
+        case .onTarget: return TWColor.mint
+        case .over: return TWColor.amber
         }
     }
 

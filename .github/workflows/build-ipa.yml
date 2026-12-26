@@ -78,6 +78,10 @@ on:
         description: "只拍 3.111 新页面：单动作历史、动作筛选、下周计划调整（浅色/夜琉璃）"
         type: boolean
         default: false
+      focus112:
+        description: "只拍 3.112 新页面：历史肌群容量、动作 PR 时间线、最近删除回收站、方案分享/导入（浅色/夜琉璃）"
+        type: boolean
+        default: false
       shots_only:
         description: "跳过正式 IPA 构建，只跑模拟器截图（补拍时用）"
         type: boolean
@@ -94,6 +98,9 @@ jobs:
     timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
+
+      - name: Offline quality gate
+        run: python3 Tools/offline_quality_gate.py
 
       - name: Cache build outputs
         uses: actions/cache@v4
@@ -196,7 +203,7 @@ jobs:
             -sdk watchos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.111 \
+            MARKETING_VERSION=3.112 \
             CURRENT_PROJECT_VERSION=$((300 + ${{ github.run_number }})) \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -224,7 +231,7 @@ jobs:
             -sdk iphoneos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.111 \
+            MARKETING_VERSION=3.112 \
             CURRENT_PROJECT_VERSION=$((300 + ${{ github.run_number }})) \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -278,7 +285,7 @@ jobs:
 
       - name: Capture simulator screenshots
         # push 跑完整主题矩阵；手动构建只拍当前主要页面，避免 40 分钟全量截图。
-        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots || inputs.nightglass_only || inputs.focus105 || inputs.focus106 || inputs.focus107 || inputs.focus108 || inputs.focus109 || inputs.focus109_retake || inputs.focus110 || inputs.focus111) }}
+        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots || inputs.nightglass_only || inputs.focus105 || inputs.focus106 || inputs.focus107 || inputs.focus108 || inputs.focus109 || inputs.focus109_retake || inputs.focus110 || inputs.focus111 || inputs.focus112) }}
         continue-on-error: true
         env:
           DUO_ONLY: ${{ inputs.duo_only && '1' || '0' }}
@@ -292,8 +299,11 @@ jobs:
           FOCUS109_RETAKE: ${{ inputs.focus109_retake && '1' || '0' }}
           FOCUS110: ${{ inputs.focus110 && '1' || '0' }}
           FOCUS111: ${{ inputs.focus111 && '1' || '0' }}
+          FOCUS112: ${{ inputs.focus112 && '1' || '0' }}
         run: |
-          if [ "${{ inputs.focus111 }}" = "true" ]; then
+          if [ "${{ inputs.focus112 }}" = "true" ]; then
+            perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
+          elif [ "${{ inputs.focus111 }}" = "true" ]; then
             perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
           elif [ "${{ inputs.focus110 }}" = "true" ]; then
             perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh

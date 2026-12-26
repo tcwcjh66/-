@@ -115,6 +115,13 @@ struct TWPendingSession: Codable {
     var records: [SetRecord]
 }
 
+/// 3.112：最近删除的训练记录（保留 7 天，可恢复）。
+struct TWDeletedSession: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var session: SessionLog
+    var deletedAt: Date
+}
+
 /// 某动作某天的最好 e1RM（Epley 估算），用来画力量曲线。
 struct E1RMPoint: Identifiable, Hashable {
     var id: String { date }
@@ -530,6 +537,8 @@ final class TWStore: ObservableObject {
 
     // 训练历史
     @Published var sessions: [SessionLog] = []
+    /// 3.112：最近删除的训练记录回收站（保留 7 天）
+    @Published var deletedSessions: [TWDeletedSession] = []
     @Published var girthLogs: [GirthLog] = []
 
     // 方案选择记忆
@@ -636,6 +645,7 @@ final class TWStore: ObservableObject {
         static let restByMove = "tw.restByMove.v1"
         static let progression = "tw.progressionOverrides.v1"
         static let weeklyAdjust = "tw.weeklyAdjustments.v1"
+        static let deletedSessions = "tw.deletedSessions.v1"
         static let dayKey = "tw.dayKey.v3"
         static let wextra = "tw.wextra.v2"
         static let cupsize = "tw.cupsize.v2"
@@ -788,22 +798,35 @@ final class TWStore: ObservableObject {
         return weeklyAdjustments.filter { $0.key.hasPrefix(prefix) && $0.value.weekKey >= now }.count
     }
 
-    // MARK: - 3.111 删除记录与重算 PR
+    // MARK: - 3.111 / 3.112 删除、回收站、历史编辑与重算 PR
 
-    /// 删除一条已完成训练；返回被删记录方便撤销。受影响动作的 PR 按剩余记录重算。
+    private static let deletedRetention: TimeInterval = 7 * 24 * 60 * 60
+
+    /// 清掉超过 7 天的回收站记录。
+    private func pruneDeletedSessions() {
+        let cutoff = Date().addingTimeInterval(-Self.deletedRetention)
+        deletedSessions = deletedSessions.filter { $0.deletedAt >= cutoff }
+    }
+
+    /// 删除一条已完成训练；返回被删记录方便撤销，同时存入「最近删除」保留 7 天。
+    /// 受影响动作的 PR 按剩余记录重算。
     @discardableResult
     func deleteSession(id: UUID) -> SessionLog? {
         guard let idx = sessions.firstIndex(where: { $0.id == id }) else { return nil }
         let removed = sessions.remove(at: idx)
+        pruneDeletedSessions()
+        deletedSessions.removeAll { $0.session.id == removed.id }
+        deletedSessions.insert(TWDeletedSession(session: removed, deletedAt: Date()), at: 0)
         rebuildPRs(affectedBy: removed)
         persist()
         return removed
     }
 
-    /// 撤销删除：按原日期放回时间线，并重新把这条记录算进 PR。
+    /// 撤销删除：按原日期放回时间线，从回收站移除，并重新把这条记录算进 PR。
     @discardableResult
     func restoreSession(_ session: SessionLog) -> Bool {
         guard !sessions.contains(where: { $0.id == session.id }) else { return false }
+        deletedSessions.removeAll { $0.session.id == session.id }
         let idx = sessions.firstIndex(where: { $0.date <= session.date }) ?? sessions.endIndex
         sessions.insert(session, at: idx)
         rebuildPRs(affectedBy: session)
@@ -811,10 +834,38 @@ final class TWStore: ObservableObject {
         return true
     }
 
+    /// 从「最近删除」恢复一条记录。
+    @discardableResult
+    func restoreDeletedSession(id: UUID) -> Bool {
+        pruneDeletedSessions()
+        guard let i = deletedSessions.firstIndex(where: { $0.id == id }) else { return false }
+        let s = deletedSessions[i].session
+        guard !sessions.contains(where: { $0.id == s.id }) else {
+            deletedSessions.remove(at: i)
+            persist()
+            return false
+        }
+        deletedSessions.remove(at: i)
+        let idx = sessions.firstIndex(where: { $0.date <= s.date }) ?? sessions.endIndex
+        sessions.insert(s, at: idx)
+        rebuildPRs(affectedBy: s)
+        persist()
+        return true
+    }
+
+    func clearDeletedSessions() {
+        deletedSessions.removeAll()
+        persist()
+    }
+
     private func rebuildPRs(affectedBy session: SessionLog) {
         let codes = Set((session.records ?? []).filter { $0.warmup != true }.map {
             $0.moveCode ?? moveCode(forName: $0.move)
         })
+        rebuildPRs(codes: codes)
+    }
+
+    private func rebuildPRs(codes: Set<String>) {
         guard !codes.isEmpty else { return }
         var inputs: [TWPRSetInput] = []
         for s in sessions {
@@ -836,6 +887,134 @@ final class TWStore: ObservableObject {
         }
     }
 
+    // MARK: - 3.112 历史训练逐组编辑
+
+    /// 按当前逐组明细重算一场历史训练的正式组、热身组、吨位和动作列表。
+    private func recomputeSessionDerived(at si: Int) {
+        guard sessions.indices.contains(si) else { return }
+        let recs = sessions[si].records ?? []
+        let d = TWSessionMath.derived(from: recs.map {
+            TWSessionSetInput(move: $0.move, weight: $0.weight,
+                              reps: $0.reps, warmup: $0.warmup == true)
+        })
+        sessions[si].sets = d.sets
+        sessions[si].tonnage = d.tonnage > 0 ? d.tonnage : nil
+        sessions[si].warmupSets = d.warmupSets > 0 ? d.warmupSets : nil
+        if d.moves > 0 {
+            sessions[si].moves = d.moves
+            sessions[si].moveNames = d.moveNames
+        }
+    }
+
+    /// 修正一条历史训练里的某一组；返回是否成功。组数、吨量和该动作 PR 一起重算。
+    @discardableResult
+    func updateHistoricalRecord(sessionID: UUID, recordIndex: Int,
+                                weight: Double, reps: Int, rir: Int?, warmup: Bool) -> Bool {
+        guard weight > 0, reps > 0,
+              let si = sessions.firstIndex(where: { $0.id == sessionID }),
+              var recs = sessions[si].records, recs.indices.contains(recordIndex) else { return false }
+        let old = recs[recordIndex]
+        let candidate = SetRecord(move: old.move, weight: weight, reps: reps,
+                                  date: old.date, rir: rir,
+                                  warmup: warmup ? true : nil,
+                                  moveCode: old.moveCode ?? moveCode(forName: old.move))
+        let formalAfter = recs.enumerated().filter { $0.offset != recordIndex && $0.element.warmup != true }.count
+            + (warmup ? 0 : 1)
+        guard formalAfter > 0 else { return false }
+        recs[recordIndex] = candidate
+        sessions[si].records = recs
+        recomputeSessionDerived(at: si)
+        rebuildPRs(codes: [candidate.moveCode ?? moveCode(forName: candidate.move)])
+        persist()
+        return true
+    }
+
+    /// 删除一条历史训练里的某一组。最后 1 个正式组不允许删（整场移除请走详情页删除）。
+    @discardableResult
+    func deleteHistoricalRecord(sessionID: UUID, recordIndex: Int) -> Bool {
+        guard let si = sessions.firstIndex(where: { $0.id == sessionID }),
+              var recs = sessions[si].records, recs.indices.contains(recordIndex) else { return false }
+        let old = recs[recordIndex]
+        let formalAfter = recs.enumerated().filter { $0.offset != recordIndex && $0.element.warmup != true }.count
+        guard formalAfter > 0 else { return false }
+        recs.remove(at: recordIndex)
+        sessions[si].records = recs
+        recomputeSessionDerived(at: si)
+        rebuildPRs(codes: [old.moveCode ?? moveCode(forName: old.move)])
+        persist()
+        return true
+    }
+
+    /// 给有逐组明细的历史训练补记一组，沿用该场日期。
+    @discardableResult
+    func addHistoricalRecord(sessionID: UUID, move: String, weight: Double,
+                             reps: Int, rir: Int?, warmup: Bool) -> Bool {
+        guard !move.isEmpty, weight > 0, reps > 0,
+              let si = sessions.firstIndex(where: { $0.id == sessionID }) else { return false }
+        let oldRecs = sessions[si].records ?? []
+        let date = sessions[si].date
+        let rec = SetRecord(move: move, weight: weight, reps: reps, date: date,
+                            rir: rir, warmup: warmup ? true : nil,
+                            moveCode: MoveMediaLibrary.code(for: move) ?? moveCode(forName: move))
+        sessions[si].records = oldRecs + [rec]
+        recomputeSessionDerived(at: si)
+        rebuildPRs(codes: [rec.moveCode ?? moveCode(forName: move)])
+        persist()
+        return true
+    }
+
+    /// 单动作 PR 突破时间线（按天取最佳组，允许公开给动作历史页）。
+    func prTimeline(move: String) -> [TWPRTimelineEvent] {
+        guard !move.isEmpty else { return [] }
+        let code = moveCode(forName: move)
+        var inputs: [TWPRTimelineInput] = []
+        for s in sessions {
+            for r in (s.records ?? []) where r.move == move || (r.moveCode ?? "") == code {
+                inputs.append(TWPRTimelineInput(date: r.date.isEmpty ? s.date : r.date,
+                                                weight: r.weight, reps: r.reps,
+                                                warmup: r.warmup == true))
+            }
+        }
+        return TWPRTimeline.events(in: inputs)
+    }
+
+    // MARK: - 3.112 方案分享 / 导入
+
+    /// 生成方案分享口令。自定义方案会把重量一起带上。
+    func shareCode(forPlanAt index: Int) -> String {
+        guard index >= 0, index < allPlans.count else { return "" }
+        let plan = allPlans[index]
+        let ci = index - planTemplates.count
+        if ci >= 0, ci < customPlans.count {
+            let weights = customPlans[ci].days.map { $0.sets.map(\.weight) }
+            return TWPlanShare.encode(TWPlanShare.payload(from: plan, weights: weights))
+        }
+        return TWPlanShare.encode(plan)
+    }
+
+    /// 把解析后的分享方案转成自定义方案并启用，返回新方案下标。
+    @discardableResult
+    func importSharedPlan(_ shared: TWSharedPlan) -> Int {
+        var plan = CustomPlan()
+        var nm = shared.name
+        if allPlans.contains(where: { $0.name == nm }) { nm += " · 导入" }
+        plan.name = nm
+        plan.tag = "导入"
+        plan.cycle = shared.cycle
+        plan.days = shared.days.map { d in
+            CustomDay(title: d.title,
+                      sets: d.items.map { it in
+                          CustomSet(name: it.name, sets: it.sets, reps: it.reps,
+                                    weight: it.weight, restSec: it.restSec)
+                      })
+        }
+        if plan.days.isEmpty { plan.days = [CustomDay(title: "第 1 天")] }
+        customPlans.append(plan)
+        planPick = planTemplates.count + customPlans.count - 1
+        dayPick = 0
+        persist()
+        return planPick
+    }
 
     // MARK: - 肌群恢复
 
@@ -1984,6 +2163,10 @@ final class TWStore: ObservableObject {
            let obj = try? JSONSerialization.jsonObject(with: data) {
             root["customFoods"] = obj
         }
+        if let data = try? JSONEncoder().encode(deletedSessions),
+           let obj = try? JSONSerialization.jsonObject(with: data) {
+            root["deletedSessions"] = obj
+        }
         if let sum = TWBackup.digest(root) { root["checksum"] = sum }
 
         guard let data = try? JSONSerialization.data(withJSONObject: root,
@@ -2065,6 +2248,8 @@ final class TWStore: ObservableObject {
         if let v = dec("girthLogs", [GirthLog].self) { girthLogs = v }
         if let v = dec("sessions", [SessionLog].self) { sessions = v }
         if let v = dec("customFoods", [CustomFood].self) { customFoods = v }
+        if let v = dec("deletedSessions", [TWDeletedSession].self) { deletedSessions = v }
+        pruneDeletedSessions()
 
         lastDayKey = DateFormatter.twDay.string(from: Date())
         persist()
@@ -2122,6 +2307,7 @@ final class TWStore: ObservableObject {
         weightGoal = 0
         weightLogs = []
         sessions = []
+        deletedSessions = []
         girthLogs = []
         waterCups = 0
         waterExtraML = 0
@@ -3016,6 +3202,9 @@ final class TWStore: ObservableObject {
         if let v = try? JSONEncoder().encode(customPlans) {
             d.set(v, forKey: Key.cplans)
         }
+        if let v = try? JSONEncoder().encode(deletedSessions) {
+            d.set(v, forKey: Key.deletedSessions)
+        }
         d.set(restOverride, forKey: Key.restOv)
         if let v = try? JSONEncoder().encode(restByMove) {
             d.set(v, forKey: Key.restByMove)
@@ -3193,6 +3382,11 @@ final class TWStore: ObservableObject {
            let decoded = try? JSONDecoder().decode([CustomPlan].self, from: v) {
             customPlans = decoded
         }
+        if let v = d.data(forKey: Key.deletedSessions),
+           let decoded = try? JSONDecoder().decode([TWDeletedSession].self, from: v) {
+            let cutoff = Date().addingTimeInterval(-Self.deletedRetention)
+            deletedSessions = decoded.filter { $0.deletedAt >= cutoff }
+        }
         restOverride = d.integer(forKey: Key.restOv)
         if let v = d.data(forKey: Key.restByMove),
            let decoded = try? JSONDecoder().decode([String: Int].self, from: v) {
@@ -3293,6 +3487,18 @@ final class TWStore: ObservableObject {
                 self.planPick = 0
                 self.weeklyAdjustments = [:]
                 self.progressionOverrides = [:]
+                // 3.112 回收站截图：给一条演示删除项，仅存在内存不落盘。
+                if ProcessInfo.processInfo.arguments.contains("-twDemoRecycle"),
+                   var sample = self.sessions.first {
+                    let f = DateFormatter()
+                    f.dateFormat = "yyyy-MM-dd"
+                    sample.id = UUID()
+                    sample.date = f.string(from: Calendar.current.date(byAdding: .day, value: -2, to: Date()) ?? Date())
+                    sample.note = "演示回收站样例"
+                    self.deletedSessions = [TWDeletedSession(session: sample, deletedAt: Date().addingTimeInterval(-3600))]
+                } else {
+                    self.deletedSessions = []
+                }
             }
             self.heavyLoaded = true
             TWLog.add("store", "大数组就绪 · 饮食 \(newMeals?.count ?? 0) 条 · 训练 \(newSessions?.count ?? 0) 场"

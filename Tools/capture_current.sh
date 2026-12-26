@@ -117,6 +117,22 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
     exit 0
   fi
 
+  if [ "${FOCUS112:-0}" = "1" ]; then
+    # 3.112 新页面验收：历史肌群容量、动作 PR 时间线、最近删除回收站、方案分享/导入（浅色/夜琉璃）。
+    SNAP_SLEEP=24
+    snap "$IPHONE" /tmp/focus112-warmup.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" /tmp/focus112-warmup2.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" screenshots/19-history-muscle-week-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" screenshots/19b-history-muscle-week-nightglass.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" screenshots/20-move-history-pr-timeline-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twOpenMoveHistory 杠铃平板卧推
+    snap "$IPHONE" screenshots/20b-move-history-pr-timeline-nightglass.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twOpenMoveHistory 杠铃平板卧推
+    snap "$IPHONE" screenshots/21-recycle-bin-mist.png -twTheme mist -twTab train -twDemoHistory -twDemoRecycle -twOpenTrainingHistory -twOpenRecycle -twHistoryRange 30
+    snap "$IPHONE" screenshots/22-plan-share-mist.png -twTheme mist -twTab train -twDemoData -twSharePlanIndex 0
+    snap "$IPHONE" screenshots/22b-plan-import-nightglass.png -twTheme nightglass -twTab train -twDemoData -twOpenPlanImport -twPlanImportDemo
+    ls -lh screenshots
+    exit 0
+  fi
+
   if [ "${FOCUS111:-0}" = "1" ]; then
     # 3.111 新页面验收：动作筛选、单动作历史、下周计划调整（浅色/夜琉璃）。
     SNAP_SLEEP=25

@@ -1,0 +1,20 @@
+{
+  "app": "Persist 2.0",
+  "build": "120",
+  "dailyLogs": [],
+  "exportedAt": "2025-01-01 10:00",
+  "meals": [],
+  "schemaVersion": 1,
+  "sessions": [
+    {
+      "date": "2025-01-01",
+      "day": "Push A",
+      "id": "11111111-1111-1111-1111-111111111111",
+      "minutes": 40,
+      "moves": 1,
+      "plan": "PPL",
+      "sets": 3
+    }
+  ],
+  "weightLogs": []
+}

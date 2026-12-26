@@ -1119,33 +1119,42 @@ struct BioPage: View {
         }
     }
 
-    /// 本周每个肌群做了多少组。常用区间 10–20 组/周，超了过量、欠了该补。
+    /// 3.112：本周每个肌群容量对照周目标（胸12/背14/腿16/肩10/手臂8/核心8），欠了该补、超了提示恢复。
     private var groupVolumeCard: some View {
-        let rows = store.weeklyGroupSets()
+        let done = Dictionary(uniqueKeysWithValues: store.weeklyGroupSets().map { ($0.group, $0.sets) })
+        var days: [String: Int] = [:]
+        for g in TWMuscleBalance.order {
+            if let d = store.daysSinceTrain(group: g) { days[g] = d }
+        }
+        let rows = TWMuscleBalance.rows(done: done, days: days)
         let total = rows.reduce(0) { $0 + $1.sets }
+        let target = rows.reduce(0) { $0 + $1.target }
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 7) {
                 Image(systemName: "figure.strengthtraining.traditional")
                     .font(TWFont.body.weight(.semibold))
                     .foregroundStyle(TWColor.blue)
-                Text("本周肌群分布")
+                Text("本周肌群容量")
                     .font(.tw(15, .bold))
                     .foregroundStyle(TWColor.ink)
                 Spacer()
-                GlassPill(text: rows.isEmpty ? "近 7 天" : "\(total) 组", tint: TWColor.blue)
+                GlassPill(text: total == 0 ? "目标 \(target) 组" : "\(total)/\(target) 组", tint: TWColor.blue)
             }
 
-            if rows.isEmpty {
-                Text("这七天还没有训练记录。练完回来，这里会按胸、背、腿分开算组数。")
-                    .font(TWFont.caption)
-                    .foregroundStyle(TWColor.ink3)
-                    .fixedSize(horizontal: false, vertical: true)
+            if total == 0 {
+                HStack(spacing: 8) {
+                    Image(systemName: "chart.bar.xaxis")
+                        .font(TWFont.caption.weight(.semibold))
+                        .foregroundStyle(TWColor.blue.opacity(0.8))
+                    Text("这七天还没有训练记录。练完回来，这里会按胸、背、腿对照每周目标算组数。")
+                        .font(TWFont.caption)
+                        .foregroundStyle(TWColor.ink3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             } else {
                 VStack(spacing: 9) {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { pair in
-                        let g = pair.element.group
-                        let n = pair.element.sets
-                        groupBar(g, sets: n)
+                    ForEach(rows) { row in
+                        groupBar(row)
                     }
                 }
                 Text(volumeAdvice)
@@ -1156,6 +1165,8 @@ struct BioPage: View {
         }
         .padding(16)
         .twGlass()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("bioMuscleVolumeCard")
     }
 
     /// 不只画分布，直接给出「哪块最该补、补几个动作、怎么补」。
@@ -1230,38 +1241,48 @@ struct BioPage: View {
         .twGlass()
     }
 
-    private func groupBar(_ g: String, sets n: Int) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+    private func groupBar(_ row: TWMuscleBalanceRow) -> some View {
+        let tint = muscleRowTint(row)
+        return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                Text(g)
+                Text(row.group)
                     .font(.tw(12.5, .semibold))
                     .foregroundStyle(TWColor.ink)
+                if row.isStale {
+                    Text(row.daysSince.map { "\($0) 天没练" } ?? "本周未练")
+                        .font(.tw(8.5, .semibold))
+                        .foregroundStyle(TWColor.coral)
+                }
                 Spacer(minLength: 4)
-                Text("\(n) 组")
+                Text("\(row.sets)/\(row.target) 组")
                     .font(TWFont.caption.weight(.bold))
-                    .foregroundStyle(volumeTint(n))
+                    .foregroundStyle(tint)
                     .monospacedDigit()
-                Text(n > 20 ? "偏多" : (n < 10 ? "偏少" : "合适"))
+                Text(row.status.rawValue)
                     .font(.tw(10, .medium))
-                    .foregroundStyle(volumeTint(n))
+                    .foregroundStyle(tint)
                     .frame(width: 30, alignment: .trailing)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(TWColor.ink3.opacity(0.12))
                     Capsule()
-                        .fill(volumeTint(n))
-                        .frame(width: geo.size.width * min(1, Double(n) / 20))
+                        .fill(tint)
+                        .frame(width: geo.size.width * min(1, row.progress))
                 }
             }
             .frame(height: 6)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("bioMuscle-\(row.group)")
     }
 
-    private func volumeTint(_ n: Int) -> Color {
-        if n > 20 { return TWColor.coral }
-        if n < 10 { return TWColor.ink3 }
-        return TWColor.mint
+    private func muscleRowTint(_ row: TWMuscleBalanceRow) -> Color {
+        switch row.status {
+        case .empty, .low: return row.sets == 0 ? TWColor.ink3 : TWColor.coral
+        case .onTarget: return TWColor.mint
+        case .over: return TWColor.amber
+        }
     }
 
     /// 最久没练的那块，直接点名，省得自己翻记录

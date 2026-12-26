@@ -10,6 +10,8 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
 
     @Published var hr = 0
     @Published var hrv = 0
+    /// 3.112：手机最近一次心情打卡，用于腕上恢复卡
+    @Published var mood = "ok"
     @Published var phoneSteps = 0
     @Published var plan = ""
     @Published var day = ""
@@ -422,6 +424,7 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
         DispatchQueue.main.async {
             if let v = d["hr"] as? Int { self.hr = v }
             if let v = d["hrv"] as? Int { self.hrv = v }
+            if let v = d["mood"] as? String { self.mood = v }
             if let v = d["steps"] as? Int { self.phoneSteps = v }
             if let v = d["plan"] as? String { self.plan = v }
             if let v = d["day"] as? String { self.day = v }

@@ -64,6 +64,10 @@ struct MoveHistorySheet: View {
         rows.reduce(0) { $0 + $1.sets }
     }
 
+    private var prEvents: [TWPRTimelineEvent] {
+        store.prTimeline(move: move)
+    }
+
     var body: some View {
         ZStack {
             AuroraBG()
@@ -111,6 +115,7 @@ struct MoveHistorySheet: View {
                         emptyCard
                     } else {
                         summaryCard
+                        prTimelineCard
                         StrengthCurveCard(points: points)
                             .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("moveHistoryCurve")
@@ -203,6 +208,76 @@ struct MoveHistorySheet: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// 3.112：只有刷新历史最好 e1RM 的那一天才记一次突破，最新在上。
+    private var prTimelineCard: some View {
+        let events = prEvents
+        let shown = Array(events.reversed().prefix(6))
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("PR 突破时间线")
+                    .font(.tw(14.5, .bold))
+                    .foregroundStyle(TWColor.ink)
+                Spacer()
+                Text(events.isEmpty ? "等待首次记录" : "共 \(events.count) 次突破")
+                    .font(.tw(9.5, .semibold))
+                    .foregroundStyle(events.isEmpty ? TWColor.ink3 : TWColor.coral)
+            }
+
+            if shown.isEmpty {
+                Text("记下一组正式成绩后，这里会标出每一次刷新估算 1RM 的时间点。")
+                    .font(.tw(11))
+                    .foregroundStyle(TWColor.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { pair in
+                        let e = pair.element
+                        HStack(alignment: .center, spacing: 10) {
+                            VStack(spacing: 0) {
+                                Circle()
+                                    .fill(pair.offset == 0 ? TWColor.coral : TWColor.purple)
+                                    .frame(width: 8, height: 8)
+                                Rectangle()
+                                    .fill(TWColor.ink3.opacity(0.18))
+                                    .frame(width: 1.2, height: 26)
+                                    .opacity(pair.offset == shown.count - 1 ? 0 : 1)
+                            }
+                            .frame(width: 12)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(short(e.date)) · \(fmt(e.weight)) kg × \(e.reps)")
+                                    .font(.tw(12.5, .bold))
+                                    .foregroundStyle(TWColor.ink)
+                                    .monospacedDigit()
+                                Text("e1RM \(fmt(e.e1rm)) kg")
+                                    .font(.tw(9.5))
+                                    .foregroundStyle(TWColor.ink3)
+                                    .monospacedDigit()
+                            }
+                            Spacer(minLength: 4)
+                            Text(e.isFirst ? "首次记录" : "+\(fmt(e.delta)) kg")
+                                .font(.tw(10.5, .heavy))
+                                .foregroundStyle(e.isFirst ? TWColor.mint : TWColor.coral)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background {
+                                    Capsule().fill((e.isFirst ? TWColor.mint : TWColor.coral).opacity(0.11))
+                                }
+                                .monospacedDigit()
+                        }
+                        .padding(.vertical, 3)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("prTimelineRow-\(pair.offset)")
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .twGlass(radius: 18)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("moveHistoryPRTimeline")
     }
 
     private var recentCard: some View {

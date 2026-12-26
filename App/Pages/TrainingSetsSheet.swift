@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// 本次训练的逐组明细：记错重量、次数、RIR 或热身标记时，不用重新开一场训练。
-/// 历史训练也复用这张表，只读展示逐组记录。
+/// 本次训练与历史训练的逐组明细：记错重量、次数、RIR 或热身标记时，
+/// 不用重新开一场训练；历史记录修正后自动重算组数、吨量与相关动作 PR。
 struct TrainingSetsSheet: View {
     var live: Bool = false
     var session: SessionLog? = nil
@@ -12,26 +12,40 @@ struct TrainingSetsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var editing: TrainingSetTarget?
 
+    /// 历史明细总是读 Store 里的最新副本，编辑完当前 sheet 立即刷新。
+    private var activeSession: SessionLog? {
+        if live { return nil }
+        guard let s = session else { return nil }
+        return store.sessions.first(where: { $0.id == s.id }) ?? s
+    }
+
     private var records: [SetRecord] {
         if live { return store.sessionRecords }
-        if let s = session, let r = s.records { return r }
-        return []
+        return activeSession?.records ?? []
+    }
+
+    private var canEdit: Bool {
+        live || activeSession?.records != nil
+    }
+
+    private var formalSetCount: Int {
+        records.filter { $0.warmup != true }.count
     }
 
     private var totalSets: Int {
         if live { return store.sessionSets }
-        return session?.sets ?? records.filter { $0.warmup != true }.count
+        return activeSession?.sets ?? formalSetCount
     }
 
     private var warmupSets: Int {
         if live { return store.sessionWarmupSets }
-        if let s = session, let w = s.warmupSets { return w }
+        if let s = activeSession, let w = s.warmupSets { return w }
         return records.filter { $0.warmup == true }.count
     }
 
     private var tonnage: Double {
         if live { return store.sessionTonnage }
-        if let s = session, let t = s.tonnage { return t }
+        if let s = activeSession, let t = s.tonnage { return t }
         return records.filter { $0.warmup != true }
             .reduce(0) { $0 + $1.weight * Double($1.reps) }
     }
@@ -50,7 +64,8 @@ struct TrainingSetsSheet: View {
 
     private var addMove: String {
         if !defaultMove.isEmpty { return defaultMove }
-        return records.last?.move ?? ""
+        if let last = records.last?.move, !last.isEmpty { return last }
+        return activeSession?.moveNames?.first ?? ""
     }
 
     var body: some View {
@@ -70,7 +85,7 @@ struct TrainingSetsSheet: View {
                             Text(live ? "本次明细" : "逐组明细")
                                 .font(.tw(26, .heavy))
                                 .foregroundStyle(TWColor.ink)
-                            Text(live
+                            Text(canEdit
                                  ? "点任意一组修正重量、次数、RIR 或热身标记"
                                  : "这次训练每一组的重量与次数")
                                 .font(.tw(12))
@@ -107,12 +122,15 @@ struct TrainingSetsSheet: View {
                         }
                     }
 
-                    if live {
+                    if canEdit {
                         Button {
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             editing = TrainingSetTarget(index: nil,
                                                         move: addMove,
-                                                        record: nil)
+                                                        record: nil,
+                                                        sessionID: live ? nil : activeSession?.id,
+                                                        canDelete: true,
+                                                        formalCount: formalSetCount)
                         } label: {
                             HStack(spacing: 7) {
                                 Image(systemName: "plus.circle.fill")
@@ -135,7 +153,8 @@ struct TrainingSetsSheet: View {
                         }
                         .buttonStyle(.twQuiet)
                         .disabled(addMove.isEmpty)
-                    } else if session?.records == nil {
+                        .accessibilityIdentifier("setsAddButton")
+                    } else if !live && session?.records == nil {
                         Text("这次训练来自旧版本，只留下总组数，没有逐组明细。")
                             .font(.tw(11.5))
                             .foregroundStyle(TWColor.ink3)
@@ -144,7 +163,9 @@ struct TrainingSetsSheet: View {
 
                     Text(live
                          ? "修正只影响这一组；已经产生的 PR 不会回退，避免误删历史最好成绩。"
-                         : "历史明细只读，不会改动已经结束的训练。")
+                         : (canEdit
+                            ? "修正后会重算组数、吨量与相关动作 PR；训练时长保持不变。"
+                            : "这次训练来自旧版本，没有逐组明细可改。"))
                         .font(.tw(10.5))
                         .foregroundStyle(TWColor.ink3.opacity(0.85))
                         .fixedSize(horizontal: false, vertical: true)
@@ -154,7 +175,12 @@ struct TrainingSetsSheet: View {
             }
         }
         .sheet(item: $editing) { target in
-            TrainingSetEditSheet(move: target.move, index: target.index, initial: target.record)
+            TrainingSetEditSheet(move: target.move,
+                                 index: target.index,
+                                 initial: target.record,
+                                 sessionID: target.sessionID,
+                                 canDelete: target.canDelete,
+                                 formalSetCount: target.formalCount)
                 .environmentObject(store)
         }
     }
@@ -217,14 +243,20 @@ struct TrainingSetsSheet: View {
             .padding(.bottom, 8)
 
             ForEach(group.rows) { row in
-                if live {
+                if canEdit {
                     Button {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        editing = TrainingSetTarget(index: row.id, move: group.move, record: row.record)
+                        editing = TrainingSetTarget(index: row.id,
+                                                    move: group.move,
+                                                    record: row.record,
+                                                    sessionID: live ? nil : activeSession?.id,
+                                                    canDelete: row.record.warmup == true || formalSetCount > 1,
+                                                    formalCount: formalSetCount)
                     } label: {
                         rowView(row, editable: true)
                     }
                     .buttonStyle(.twQuiet)
+                    .accessibilityIdentifier("trainingSetRow-\(row.id)")
                 } else {
                     rowView(row, editable: false)
                 }
@@ -318,6 +350,9 @@ private struct TrainingSetEditSheet: View {
     let move: String
     let index: Int?
     let initial: SetRecord?
+    let sessionID: UUID?
+    let canDelete: Bool
+    let formalSetCount: Int
 
     @EnvironmentObject private var store: TWStore
     @Environment(\.dismiss) private var dismiss
@@ -327,16 +362,25 @@ private struct TrainingSetEditSheet: View {
     @State private var warmup: Bool
     @State private var confirmDelete = false
 
-    init(move: String, index: Int?, initial: SetRecord?) {
+    init(move: String, index: Int?, initial: SetRecord?,
+         sessionID: UUID? = nil, canDelete: Bool = true, formalSetCount: Int = 0) {
         self.move = move
         self.index = index
         self.initial = initial
+        self.sessionID = sessionID
+        self.canDelete = canDelete
+        self.formalSetCount = formalSetCount
         let w = initial?.weight ?? 20
         let r = initial?.reps ?? 8
         _weightText = State(initialValue: Self.fmt(w))
         _repsText = State(initialValue: "\(r)")
         _rir = State(initialValue: initial?.rir ?? 2)
         _warmup = State(initialValue: initial?.warmup == true)
+    }
+
+    private var isHistoryEdit: Bool { sessionID != nil }
+    private var locksWarmup: Bool {
+        isHistoryEdit && index != nil && initial?.warmup != true && formalSetCount <= 1
     }
 
     private var weight: Double {
@@ -443,12 +487,15 @@ private struct TrainingSetEditSheet: View {
                             Text("热身组")
                                 .font(.tw(13.5, .semibold))
                                 .foregroundStyle(TWColor.ink)
-                            Text("热身只进明细，不计正式组数、吨位和 PR")
+                            Text(locksWarmup
+                                 ? "最后 1 个正式组不能改成热身；要删整场请回详情页"
+                                 : "热身只进明细，不计正式组数、吨位和 PR")
                                 .font(.tw(10.5))
-                                .foregroundStyle(TWColor.ink3)
+                                .foregroundStyle(locksWarmup ? TWColor.coral : TWColor.ink3)
                         }
                     }
                     .tint(TWColor.amber)
+                    .disabled(locksWarmup)
                     .padding(14)
                     .twGlass(radius: 16)
 
@@ -472,13 +519,13 @@ private struct TrainingSetEditSheet: View {
                     .buttonStyle(.twQuiet)
                     .disabled(!canSave)
 
-                    if let index {
+                    if let index, canDelete {
                         Button(role: .destructive) {
                             confirmDelete = true
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "trash")
-                                Text("删除第 \(index + 1) 组")
+                                Text("删除这一组")
                             }
                             .font(.tw(12.5, .semibold))
                             .foregroundStyle(TWColor.coral)
@@ -498,12 +545,20 @@ private struct TrainingSetEditSheet: View {
         }
         .confirmationDialog("删除这一组？", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("删除", role: .destructive) {
-                if let index { store.deleteSessionRecord(at: index) }
+                if let index {
+                    if let sid = sessionID {
+                        store.deleteHistoricalRecord(sessionID: sid, recordIndex: index)
+                    } else {
+                        store.deleteSessionRecord(at: index)
+                    }
+                }
                 dismiss()
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("组数和吨位会一起减掉；已经产生的 PR 不会回退。")
+            Text(isHistoryEdit
+                 ? "组数、吨量和相关动作 PR 会一起重算。"
+                 : "组数和吨位会一起减掉；已经产生的 PR 不会回退。")
         }
     }
 
@@ -557,14 +612,27 @@ private struct TrainingSetEditSheet: View {
 
     private func save() {
         guard canSave else { return }
-        if let index {
+        var ok = true
+        if let sid = sessionID {
+            if let index {
+                ok = store.updateHistoricalRecord(sessionID: sid, recordIndex: index,
+                                                  weight: weight, reps: reps,
+                                                  rir: rir, warmup: warmup)
+            } else {
+                ok = store.addHistoricalRecord(sessionID: sid, move: move,
+                                               weight: weight, reps: reps,
+                                               rir: rir, warmup: warmup)
+            }
+        } else if let index {
             store.updateSessionRecord(at: index, weight: weight, reps: reps,
                                       rir: rir, warmup: warmup)
         } else {
             store.addSet(weight: weight, reps: reps, move: move,
                          rir: rir, warmup: warmup)
         }
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        if ok {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        }
         dismiss()
     }
 
@@ -580,11 +648,18 @@ private struct TrainingSetTarget: Identifiable {
     let index: Int?
     let move: String
     let record: SetRecord?
+    let sessionID: UUID?
+    let canDelete: Bool
+    let formalCount: Int
 
-    init(index: Int?, move: String, record: SetRecord?) {
+    init(index: Int?, move: String, record: SetRecord?,
+         sessionID: UUID? = nil, canDelete: Bool = true, formalCount: Int = 0) {
         self.index = index
         self.move = move
         self.record = record
+        self.sessionID = sessionID
+        self.canDelete = canDelete
+        self.formalCount = formalCount
     }
 }
 

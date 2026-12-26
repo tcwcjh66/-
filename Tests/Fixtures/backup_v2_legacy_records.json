@@ -1,0 +1,41 @@
+{
+  "app": "Persist 3.0",
+  "build": "420",
+  "customFoods": [],
+  "dailyLogs": [],
+  "exportedAt": "2025-06-01 08:30",
+  "schemaVersion": 2,
+  "sessions": [
+    {
+      "date": "2025-05-30",
+      "day": "Pull B",
+      "id": "22222222-2222-2222-2222-222222222222",
+      "minutes": 52,
+      "moves": 2,
+      "plan": "PPL",
+      "records": [
+        {
+          "date": "2025-05-30",
+          "move": "Bench Press",
+          "reps": 8,
+          "rir": 2,
+          "weight": 40
+        },
+        {
+          "date": "2025-05-30",
+          "move": "Barbell Row",
+          "reps": 10,
+          "weight": 35
+        }
+      ],
+      "sets": 6,
+      "tonnage": 670
+    }
+  ],
+  "weightLogs": [
+    {
+      "id": "2025-05-30",
+      "kg": 70.5
+    }
+  ]
+}

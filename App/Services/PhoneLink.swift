@@ -70,6 +70,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
         let payload: [String: Any] = [
             "hr": store.measuredHR,
             "hrv": store.measuredHRV,
+            "mood": store.mood,
             "steps": store.pedometerSteps,
             "plan": tpl.name,
             "day": day.title,

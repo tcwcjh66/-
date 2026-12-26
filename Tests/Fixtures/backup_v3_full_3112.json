@@ -1,0 +1,75 @@
+{
+  "app": "Persist 3.0",
+  "build": "630",
+  "checksum": "434b84b0c202baa669c65828a7acc285d88182c55ad20b6b73519687cd5061cb",
+  "customPlans": [],
+  "deletedSessions": [],
+  "deletedSessionsNoteV1": "kept empty for forward compatibility test",
+  "exportedAt": "2026-12-26 09:00",
+  "hrv": 62,
+  "mood": "calm",
+  "progressionOverrides": {},
+  "schemaVersion": 3,
+  "sessions": [
+    {
+      "date": "2026-12-24",
+      "day": "Push A",
+      "id": "33333333-3333-3333-3333-333333333333",
+      "minutes": 35,
+      "moveNames": [
+        "Bench Press"
+      ],
+      "moves": 1,
+      "plan": "PPL",
+      "records": [
+        {
+          "date": "2026-12-24",
+          "move": "Bench Press",
+          "moveCode": "mv_001",
+          "reps": 8,
+          "rir": 2,
+          "weight": 40
+        },
+        {
+          "date": "2026-12-24",
+          "move": "Bench Press",
+          "moveCode": "mv_001",
+          "reps": 8,
+          "weight": 40
+        }
+      ],
+      "sets": 2,
+      "tonnage": 640,
+      "warmupSets": 1
+    },
+    {
+      "date": "2026-12-20",
+      "day": "Pull B",
+      "id": "44444444-4444-4444-4444-444444444444",
+      "minutes": 30,
+      "moveNames": [
+        "Barbell Row"
+      ],
+      "moves": 1,
+      "plan": "PPL",
+      "records": [
+        {
+          "date": "2026-12-20",
+          "move": "Barbell Row",
+          "moveCode": "mv_002",
+          "reps": 10,
+          "weight": 35
+        }
+      ],
+      "sets": 1,
+      "tonnage": 350
+    }
+  ],
+  "weeklyAdjustments": {
+    "PPL|Push A|Bench Press": {
+      "sets": 4,
+      "weekKey": "2026-W53",
+      "weightKg": 42.5
+    }
+  }
+}

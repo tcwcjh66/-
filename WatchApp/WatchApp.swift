@@ -15,6 +15,7 @@ struct TianCaiWeiWatchApp: App {
 struct WatchHome: View {
     @StateObject private var link = WatchLink.shared
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isLuminanceReduced) private var luminanceReduced
     @State private var now = Date()
     @State private var steps = 0
     @State private var showMemory = false
@@ -40,6 +41,7 @@ struct WatchHome: View {
                     .font(.system(size: 30, weight: .heavy))
                     .foregroundStyle(.white)
                     .monospacedDigit()
+                    .opacity(luminanceReduced ? 0 : 1)
 
                 HStack(spacing: 6) {
                     tile(value: link.hr > 0 ? "\(link.hr)" : "--",
@@ -79,6 +81,9 @@ struct WatchHome: View {
                         .fill(Color.white.opacity(0.08))
                 }
                 .padding(.horizontal, 6)
+
+                // 3.112：腕上恢复卡 —— 手机 60 秒测的 HRV + 最近心情打卡
+                recoveryCard
 
                 if link.active {
                     phoneTrainingCard
@@ -131,6 +136,9 @@ struct WatchHome: View {
             }
         }
         .onReceive(tick) { now = $0 }
+        .overlay(alignment: .top) {
+            if luminanceReduced { aodIsland }
+        }
         .onAppear {
             loadSteps()
             autoStartMemory()
@@ -140,6 +148,121 @@ struct WatchHome: View {
         }
         .sheet(isPresented: $showMemory) {
             WatchMemoryView()
+        }
+    }
+
+    /// 3.112：暗夜紫琉璃 1Hz 息屏岛，抬腕常亮时也能一眼看时间/心率/组数。
+    private var aodIsland: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(link.faceStyle.accent2)
+                    .frame(width: 5, height: 5)
+                Text(timeText(ctx.date))
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                if link.hr > 0 {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.52))
+                    Text("\(link.hr)")
+                        .font(.system(size: 11, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                }
+                Spacer(minLength: 0)
+                Text(link.active ? "\(link.sets) 组" : "待机")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(link.active ? Color(red: 1.0, green: 0.62, blue: 0.36) : .white.opacity(0.55))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color(red: 0.030, green: 0.022, blue: 0.085).opacity(0.97))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(link.faceStyle.accent2.opacity(0.42), lineWidth: 0.7)
+                    }
+            }
+            .padding(.horizontal, 6)
+            .padding(.top, 2)
+            .accessibilityIdentifier("watchAODIsland")
+        }
+    }
+
+    private func timeText(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return f.string(from: date)
+    }
+
+    /// 3.112：腕上恢复卡。HRV 来自手机实测，心情来自首页最近一次打卡。
+    @ViewBuilder
+    private var recoveryCard: some View {
+        if link.hrv > 0 || !link.mood.isEmpty {
+            let m = moodInfo(link.mood)
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("恢复")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.58))
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(link.hrv > 0 ? "\(link.hrv)" : "--")
+                            .font(.system(size: 15, weight: .heavy, design: .rounded))
+                            .foregroundStyle(Color(red: 0.40, green: 0.95, blue: 0.90))
+                            .monospacedDigit()
+                        Text("ms")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.5))
+                    }
+                }
+                Rectangle()
+                    .fill(Color.white.opacity(0.12))
+                    .frame(width: 0.8, height: 28)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("心情")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.58))
+                    Text("\(m.emoji) \(m.name)")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                Spacer(minLength: 0)
+                Text("HRV")
+                    .font(.system(size: 8, weight: .heavy))
+                    .foregroundStyle(link.faceStyle.accent2.opacity(0.9))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background { Capsule().fill(link.faceStyle.accent2.opacity(0.13)) }
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 5)
+            .background {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.white.opacity(0.075))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.6)
+                    }
+            }
+            .padding(.horizontal, 6)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("恢复，HRV \(link.hrv > 0 ? "\(link.hrv)" : "未测") 毫秒，心情 \(m.name)")
+            .accessibilityIdentifier("watchRecoveryCard")
+        }
+    }
+
+    private func moodInfo(_ id: String) -> (emoji: String, name: String) {
+        switch id {
+        case "win": return ("😄", "充沛")
+        case "calm": return ("😌", "平静")
+        case "tired": return ("🥲", "疲惫")
+        case "sleep": return ("😴", "缺觉")
+        case "train": return ("💪", "训练中")
+        default: return ("🙂", "还行")
         }
     }
 

@@ -10,10 +10,8 @@ struct MovePick: Identifiable, Hashable {
 }
 
 enum TrainingEcosystem {
-    /// 每个肌群的周组数目标（接近 10–20 组/周的训练量分配）
-    static let weeklyTargets: [String: Int] = [
-        "胸": 12, "背": 14, "腿": 16, "肩": 10, "手臂": 8, "核心": 8
-    ]
+    /// 每个肌群的周组数目标（接近 10–20 组/周的训练量分配），与 TWMuscleBalance 共用同一份。
+    static let weeklyTargets: [String: Int] = TWMuscleBalance.targets
 
     static func todayPicks(store: TWStore, limit: Int = 3, offset: Int = 0) -> [MovePick] {
         guard limit > 0 else { return [] }
