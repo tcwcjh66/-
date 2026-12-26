@@ -101,6 +101,19 @@ struct TWWeeklyPlanResult: Equatable {
 }
 
 enum TWWeeklyPlanAdjust {
+    /// 自然周键（周一为一周起点，形如 2026-W52），用于「下周计划」的生效期。
+    static func weekKey(for date: Date, calendar: Calendar = .current) -> String {
+        let y = calendar.component(.yearForWeekOfYear, from: date)
+        let w = calendar.component(.weekOfYear, from: date)
+        return String(format: "%d-W%02d", y, w)
+    }
+
+    /// 下周的计划键：应用后覆盖「下周」整周，再下一周自然失效。
+    static func nextWeekKey(from date: Date = Date(), calendar: Calendar = .current) -> String {
+        let next = calendar.date(byAdding: .day, value: 7, to: date) ?? date
+        return weekKey(for: next, calendar: calendar)
+    }
+
     /// 最近 4 周（含 today 往前 27 天）的窗口起点。
     static func windowStart(today: String) -> String? {
         guard let d = TWTrainingTrend.parseDate(today) else { return nil }
@@ -243,7 +256,7 @@ enum TWWeeklyPlanAdjust {
         switch mode {
         case .deload:
             title = "整体减载一周"
-            detail = base + "：下周重量减约 10%、组数减 1，先把恢复补回来。"
+            detail = base + "：有记录的动作下周重量减约 10%、组数减 1，没记录的先按原计划，把恢复补回来。"
         case .progress:
             title = "推进一周"
             detail = base + "：做满次数的动作加重量；余力充足的动作再加 1 组。"

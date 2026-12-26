@@ -37,10 +37,12 @@ struct MoveHistorySheet: View {
                 a.weight != b.weight ? a.weight < b.weight : a.reps < b.reps
             } ?? recs[0]
             let volume = recs.reduce(0) { $0 + $1.weight * Double($1.reps) }
+            // 单日 e1RM 取当天所有正式组里的最高值，不能只看重量最大的那组（轻重量高次数可能更高）。
+            let bestE1RM = recs.map { $0.weight * (1 + Double($0.reps) / 30.0) }.max() ?? 0
             out.append(Row(id: s.id, date: s.date,
                            weight: best.weight, reps: best.reps,
                            sets: recs.count, tonnage: volume,
-                           e1rm: best.weight * (1 + Double(best.reps) / 30.0)))
+                           e1rm: bestE1RM))
         }
         return out.sorted { $0.date > $1.date }
     }
@@ -50,7 +52,8 @@ struct MoveHistorySheet: View {
     }
 
     private var bestE1RM: Double {
-        points.map(\.kg).max() ?? rows.map(\.e1rm).max() ?? 0
+        // 全部历史正式组的最高 e1RM；曲线只展示最近 60 天，不能拿曲线最大值代替全历史最好成绩。
+        rows.map(\.e1rm).max() ?? 0
     }
 
     private var totalTonnage: Double {

@@ -136,6 +136,32 @@ final class Feature3111Tests: XCTestCase {
         XCTAssertNil(bench.nextKg)
     }
 
+    func testWeeklyAdjustNextWeekKeyRollsOverYearBoundary() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
+        cal.firstWeekday = 2
+        cal.minimumDaysInFirstWeek = 4
+        // 2026 是 ISO 53 周年：2026-12-25 周五属于 2026-W52，下周（12/28 起）是 2026-W53。
+        guard let fri = cal.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 12)) else {
+            return XCTFail("测试日期构造失败")
+        }
+        XCTAssertEqual(TWWeeklyPlanAdjust.weekKey(for: fri, calendar: cal), "2026-W52")
+        XCTAssertEqual(TWWeeklyPlanAdjust.nextWeekKey(from: fri, calendar: cal), "2026-W53")
+
+        // 周日晚上应用，同样落在下一周整周生效，而不是被周日当成同一周覆盖。
+        guard let sun = cal.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 22)) else {
+            return XCTFail("测试日期构造失败")
+        }
+        XCTAssertEqual(TWWeeklyPlanAdjust.nextWeekKey(from: sun, calendar: cal), "2026-W53")
+
+        // 到 2027-W01（1/4 周一）时，保存的 2026-W53 计划键已经过期，Store 读取时会忽略并清理。
+        guard let nextMon = cal.date(from: DateComponents(year: 2027, month: 1, day: 4, hour: 9)) else {
+            return XCTFail("测试日期构造失败")
+        }
+        XCTAssertEqual(TWWeeklyPlanAdjust.weekKey(for: nextMon, calendar: cal), "2027-W01")
+        XCTAssertLessThan("2026-W53", "2027-W01")
+    }
+
     func testWeeklyAdjustIgnoresRecordsOutsideFourWeekWindow() {
         let target = TWPlanAdjustTarget(day: "训练 A", move: "硬拉", sets: 3, repsLow: 5, repsHigh: 5)
         let stale = [

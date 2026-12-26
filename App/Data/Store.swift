@@ -752,7 +752,9 @@ final class TWStore: ObservableObject {
     // MARK: - 3.111 下周计划微调
 
     func weeklyAdjustment(plan: String, day: String, move: String) -> TWWeeklyAdjustment? {
-        weeklyAdjustments[TWProgression.key(plan: plan, day: day, move: move)]
+        guard let adj = weeklyAdjustments[TWProgression.key(plan: plan, day: day, move: move)],
+              adj.weekKey >= weekKeyNow else { return nil }
+        return adj
     }
 
     /// 一次把整套方案的下周重量 / 组数写进覆盖表；没有历史记录的动作不写入。
@@ -761,7 +763,7 @@ final class TWStore: ObservableObject {
         for key in weeklyAdjustments.keys.filter({ $0.hasPrefix(prefix) }) {
             weeklyAdjustments.removeValue(forKey: key)
         }
-        let wk = weekKeyNow
+        let wk = TWWeeklyPlanAdjust.nextWeekKey()
         for item in items {
             guard let kg = item.nextKg, kg > 0 else { continue }
             let key = TWProgression.key(plan: plan, day: item.day, move: item.move)
@@ -782,7 +784,8 @@ final class TWStore: ObservableObject {
 
     func weeklyAdjustmentCount(plan: String) -> Int {
         let prefix = plan + "|"
-        return weeklyAdjustments.keys.filter { $0.hasPrefix(prefix) }.count
+        let now = weekKeyNow
+        return weeklyAdjustments.filter { $0.key.hasPrefix(prefix) && $0.value.weekKey >= now }.count
     }
 
     // MARK: - 3.111 删除记录与重算 PR
@@ -3201,7 +3204,9 @@ final class TWStore: ObservableObject {
         }
         if let v = d.data(forKey: Key.weeklyAdjust),
            let decoded = try? JSONDecoder().decode([String: TWWeeklyAdjustment].self, from: v) {
-            weeklyAdjustments = decoded
+            // 只保留下周及以后的计划覆盖；跨过生效周后自动退回过期覆盖，不把旧重量永久压在新建议上。
+            let now = weekKeyNow
+            weeklyAdjustments = decoded.filter { $0.value.weekKey >= now }
         }
         lastDayKey = d.string(forKey: Key.dayKey) ?? ""
         mindfulMin = d.integer(forKey: Key.mindmin)
