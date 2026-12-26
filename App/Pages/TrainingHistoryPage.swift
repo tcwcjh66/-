@@ -17,6 +17,9 @@ struct TrainingHistoryPage: View {
     @State private var deletedBackup: SessionLog?
     @State private var exportURL: URL?
     @State private var showRecycle = false
+    @State private var showPRBoard = false
+    @State private var showMonthlyReport = false
+    @State private var didScrollToCalendar = false
 
     init() {
         // UI 验收可用 -twHistoryQuery 预置筛选词；正常启动为空。
@@ -178,6 +181,7 @@ struct TrainingHistoryPage: View {
         ZStack {
             AuroraBG()
 
+            ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
                 // 搜索时一滑就收起键盘，结果列表不被挡住
 
@@ -199,7 +203,20 @@ struct TrainingHistoryPage: View {
                                 .font(.tw(12))
                                 .foregroundStyle(TWColor.ink3)
                         }
-                        Spacer(minLength: 8)
+                        Spacer(minLength: 6)
+                        Button {
+                            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                            showPRBoard = true
+                        } label: {
+                            Image(systemName: "trophy.fill")
+                                .font(.tw(13, .semibold))
+                                .foregroundStyle(TWColor.amber)
+                                .frame(width: 34, height: 34)
+                                .background { Circle().fill(TWColor.glass(0.5)) }
+                        }
+                        .buttonStyle(.twQuiet)
+                        .accessibilityLabel("个人纪录榜")
+                        .accessibilityIdentifier("historyPRBoardButton")
                         Button {
                             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                             showRecycle = true
@@ -264,6 +281,9 @@ struct TrainingHistoryPage: View {
                 .padding(.horizontal, 18)
             }
             .scrollDismissesKeyboard(.immediately)
+            .onAppear { scrollToCalendarIfNeeded(proxy) }
+            .onChange(of: store.sessions.count) { _, _ in scrollToCalendarIfNeeded(proxy) }
+            }
         }
         .overlay(alignment: .bottom) {
             if let removed = deletedBackup {
@@ -293,13 +313,36 @@ struct TrainingHistoryPage: View {
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
         }
+        .sheet(isPresented: $showPRBoard) {
+            PRBoardSheet()
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
+        }
+        .sheet(isPresented: $showMonthlyReport) {
+            MonthlyReportSheet()
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
+        }
         .onAppear {
             refreshExport()
             openDemoDetailIfNeeded()
             openDemoMoveHistoryIfNeeded()
-            if ProcessInfo.processInfo.arguments.contains("-twOpenRecycle") {
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-twOpenRecycle") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
                     if !showRecycle { showRecycle = true }
+                }
+            }
+            if args.contains("-twOpenPRBoard") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                    if !showPRBoard { showPRBoard = true }
+                }
+            }
+            if args.contains("-twOpenMonthlyReport") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                    if !showMonthlyReport { showMonthlyReport = true }
                 }
             }
         }
@@ -319,6 +362,18 @@ struct TrainingHistoryPage: View {
             try? await Task<Never, Never>.sleep(nanoseconds: 8_000_000_000)
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.2)) { deletedBackup = nil }
+        }
+    }
+
+    /// 截图验收用：带 -twScrollToCalendar 时在演示记录到位后把日历卡滚到视口顶部。
+    private func scrollToCalendarIfNeeded(_ proxy: ScrollViewProxy) {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("-twScrollToCalendar"), !didScrollToCalendar, !store.sessions.isEmpty else { return }
+        didScrollToCalendar = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                proxy.scrollTo("historyCalendarAnchor", anchor: .top)
+            }
         }
     }
 
@@ -687,13 +742,164 @@ struct TrainingHistoryPage: View {
     }
 
     @ViewBuilder
-    @ViewBuilder
     private var insightSection: some View {
+        calendarCard
         muscleWeekCard
         let moves = insightMoves
         if !moves.isEmpty {
             insightCard(moves)
         }
+    }
+
+    /// 3.113：近 12 周训练日历热图 + 连续天数 + 本月月报入口。
+    private var calendarCard: some View {
+        let today = DateFormatter.twDay.string(from: Date())
+        let cells = TWTrainingCalendar.cells(sessions: store.trainingCalendarInputs(), today: today)
+        let labels = TWTrainingCalendar.monthLabels(for: cells)
+        let activeDates = TWTrainingCalendar.activeDates(in: cells)
+        let activeDays = activeDates.count
+        let current = TWTrainingCalendar.currentStreak(activeDates: activeDates, today: today)
+        let longest = TWTrainingCalendar.longestStreak(activeDates: activeDates)
+        let monthKey = String(today.prefix(7))
+        let report = TWMonthlyReportBuilder.build(from: store.trainingCompareInputs(), monthKey: monthKey)
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .center, spacing: 8) {
+                ZStack {
+                    Circle()
+                        .fill(TWColor.purple.opacity(0.14))
+                        .frame(width: 28, height: 28)
+                    Image(systemName: "calendar")
+                        .font(.tw(12, .bold))
+                        .foregroundStyle(TWColor.purple)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("近 12 周训练日历")
+                        .font(.tw(14.5, .bold))
+                        .foregroundStyle(TWColor.ink)
+                    Text("\(activeDays) 天有训练 · 连续 \(current) 天 · 最长 \(longest) 天")
+                        .font(.tw(9.5))
+                        .foregroundStyle(TWColor.ink3)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityIdentifier("historyCalendarStreak")
+                }
+                Spacer(minLength: 4)
+                Text(current > 0 ? "连续 \(current) 天" : "最长 \(longest) 天")
+                    .font(.tw(10, .bold))
+                    .foregroundStyle(current > 0 ? TWColor.coral : TWColor.ink3)
+                    .monospacedDigit()
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background { Capsule().fill((current > 0 ? TWColor.coral : TWColor.ink3).opacity(0.11)) }
+                    .accessibilityIdentifier("historyCalendarActiveDays")
+            }
+
+            if cells.count >= TWTrainingCalendar.weeks * 7 {
+                HStack(alignment: .top, spacing: 3) {
+                    ForEach(0..<TWTrainingCalendar.weeks, id: \.self) { w in
+                        VStack(spacing: 3) {
+                            Text(labels.indices.contains(w) ? labels[w] : "")
+                                .font(.tw(7.5, .semibold))
+                                .foregroundStyle(TWColor.ink3)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .frame(height: 9)
+                            VStack(spacing: 3) {
+                                ForEach(cells.filter { $0.week == w }) { cell in
+                                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                        .fill(calendarColor(cell))
+                                        .overlay {
+                                            if cell.date == today {
+                                                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                                    .strokeBorder(TWColor.amber.opacity(0.9), lineWidth: 1)
+                                            }
+                                        }
+                                        .aspectRatio(1, contentMode: .fit)
+                                        .frame(maxWidth: .infinity)
+                                        .accessibilityElement(children: .ignore)
+                                        .accessibilityLabel(cell.isFuture
+                                                            ? "\(cell.date)，未到"
+                                                            : "\(cell.date)，\(cell.sessions) 次训练，\(cell.sets) 组")
+                                        .accessibilityIdentifier("calendarCell-\(cell.index)")
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("historyCalendarHeatmap")
+
+                HStack(spacing: 4) {
+                    Text("少")
+                        .font(.tw(8.5))
+                        .foregroundStyle(TWColor.ink3)
+                    ForEach(0..<5, id: \.self) { lv in
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(calendarLevelColor(lv))
+                            .frame(width: 8, height: 8)
+                    }
+                    Text("多")
+                        .font(.tw(8.5))
+                        .foregroundStyle(TWColor.ink3)
+                    Spacer(minLength: 0)
+                    Text("周一在上 · 近 12 周")
+                        .font(.tw(8.5))
+                        .foregroundStyle(TWColor.ink3)
+                }
+            }
+
+            Button {
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                showMonthlyReport = true
+            } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(report.title)训练月报")
+                            .font(.tw(12, .bold))
+                            .foregroundStyle(TWColor.ink)
+                        Text("\(report.sessions) 次 · \(report.sets) 组 · \(report.tonnageTextShort) · \(report.tonnageDeltaText)")
+                            .font(.tw(10))
+                            .foregroundStyle(TWColor.ink3)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.72)
+                            .monospacedDigit()
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .font(.tw(10, .bold))
+                        .foregroundStyle(TWColor.ink3)
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 9)
+                .background {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(TWColor.glass(0.42))
+                }
+            }
+            .buttonStyle(.twQuiet)
+            .accessibilityIdentifier("historyCalendarMonthlyButton")
+        }
+        .padding(14)
+        .twGlass(radius: 18)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("historyCalendarCard")
+        .id("historyCalendarAnchor")
+    }
+
+    private func calendarLevelColor(_ level: Int) -> Color {
+        switch level {
+        case 0: return TWColor.ink3.opacity(0.12)
+        case 1: return TWColor.purple.opacity(0.28)
+        case 2: return TWColor.purple.opacity(0.48)
+        case 3: return TWColor.purple.opacity(0.68)
+        default: return TWColor.purple
+        }
+    }
+
+    private func calendarColor(_ cell: TWCalendarCell) -> Color {
+        if cell.isFuture { return TWColor.ink3.opacity(0.05) }
+        return calendarLevelColor(cell.level)
     }
 
     /// 3.112：历史页也直接给出本周各肌群容量周目标与最该补的一块。

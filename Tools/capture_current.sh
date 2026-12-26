@@ -117,6 +117,21 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
     exit 0
   fi
 
+  if [ "${FOCUS113:-0}" = "1" ]; then
+    # 3.113 新页面验收：近 12 周训练日历热图、个人纪录榜、月度训练报告（浅色/夜琉璃）。
+    SNAP_SLEEP=24
+    snap "$IPHONE" /tmp/focus113-warmup.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" /tmp/focus113-warmup2.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" screenshots/23-training-calendar-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twScrollToCalendar
+    snap "$IPHONE" screenshots/23b-training-calendar-nightglass.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twScrollToCalendar
+    snap "$IPHONE" screenshots/24-pr-board-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twOpenPRBoard
+    snap "$IPHONE" screenshots/24b-pr-board-nightglass.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twOpenPRBoard
+    snap "$IPHONE" screenshots/25-monthly-report-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twOpenMonthlyReport
+    snap "$IPHONE" screenshots/25b-monthly-report-nightglass.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twOpenMonthlyReport
+    ls -lh screenshots
+    exit 0
+  fi
+
   if [ "${FOCUS112:-0}" = "1" ]; then
     # 3.112 新页面验收：历史肌群容量、动作 PR 时间线、最近删除回收站、方案分享/导入（浅色/夜琉璃）。
     SNAP_SLEEP=24

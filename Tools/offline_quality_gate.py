@@ -68,6 +68,7 @@ def check_tests_sources(errors):
     project = (ROOT / "project.yml").read_text()
     block = project.split("TianCaiWeiTests:", 1)[-1]
     for rel in ["App/Services/TWMuscleBalance.swift", "App/Services/TWPlanShare.swift",
+                "App/Services/TWTrainingInsights.swift",
                 "App/Services/TWTrainingMaintenance.swift"]:
         if rel not in block:
             fail(f"TianCaiWeiTests 缺少被测源文件: {rel}", errors)
