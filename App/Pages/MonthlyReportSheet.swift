@@ -7,6 +7,9 @@ struct MonthlyReportSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var monthKey: String
+    @State private var moveDetail: MoveHistoryTarget?
+    @State private var shareImg: UIImage?
+    @State private var cardMsg: String?
 
     init() {
         let todayKey = String(DateFormatter.twDay.string(from: Date()).prefix(7))
@@ -60,6 +63,7 @@ struct MonthlyReportSheet: View {
 
                     header
                     monthSwitcher
+                    if report.sessions > 0 { shareRow }
 
                     if report.sessions == 0 {
                         emptyMonthCard
@@ -79,8 +83,91 @@ struct MonthlyReportSheet: View {
                 .padding(.horizontal, 18)
             }
         }
+        .sheet(item: $moveDetail) { target in
+            MoveHistorySheet(move: target.name)
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
+        }
+        .onAppear { refreshShareImage() }
+        .onChange(of: report) { _, _ in refreshShareImage() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("monthlyReportSheet")
+    }
+
+    private var shareRow: some View {
+        HStack(spacing: 10) {
+            Button {
+                saveCard()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: cardMsg == nil ? "square.and.arrow.down" : "checkmark.circle.fill")
+                        .font(.tw(12.5, .bold))
+                    Text(cardMsg ?? "存到相册")
+                        .font(.tw(13.5, .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(LinearGradient(colors: [TWColor.purple, TWColor.violet],
+                                             startPoint: .leading, endPoint: .trailing))
+                }
+            }
+            .buttonStyle(.twQuiet)
+            .accessibilityIdentifier("monthlySaveCard")
+
+            if let img = shareImg {
+                ShareLink(item: Image(uiImage: img),
+                          preview: SharePreview("Persist 训练月报", image: Image(uiImage: img))) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.tw(12.5, .bold))
+                        Text("分享长图")
+                            .font(.tw(13.5, .bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .foregroundStyle(TWColor.purple)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(TWColor.purple.opacity(0.12))
+                    }
+                }
+                .buttonStyle(.twQuiet)
+                .accessibilityIdentifier("monthlyShareCard")
+            }
+        }
+    }
+
+    @MainActor
+    private func refreshShareImage() {
+        guard report.sessions > 0 else {
+            shareImg = nil
+            return
+        }
+        shareImg = TWMonthCard.render(TWInsightShare.month(report))
+    }
+
+    @MainActor
+    private func saveCard() {
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        guard report.sessions > 0 else { return }
+        guard let img = shareImg ?? TWMonthCard.render(TWInsightShare.month(report)) else {
+            cardMsg = "渲染失败"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { cardMsg = nil }
+            return
+        }
+        shareImg = img
+        TWShareCard.save(img) { ok in
+            cardMsg = ok ? "已存进相簿" : "没存成，去设置给相册权限"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { cardMsg = nil }
+        }
     }
 
     private var header: some View {
@@ -297,46 +384,60 @@ struct MonthlyReportSheet: View {
     }
 
     private var topMoveCard: some View {
-        HStack(alignment: .center, spacing: 10) {
-            ZStack {
-                Circle()
-                    .fill(TWColor.purple.opacity(0.14))
-                    .frame(width: 34, height: 34)
-                Image(systemName: "flame.fill")
-                    .font(.tw(14, .bold))
-                    .foregroundStyle(TWColor.coral)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text("本月最常练")
-                    .font(.tw(10.5, .semibold))
-                    .foregroundStyle(TWColor.ink3)
-                if report.topMove.isEmpty {
-                    Text("旧记录没有逐组明细，这个月暂时算不出最常练动作")
-                        .font(.tw(11.5, .semibold))
-                        .foregroundStyle(TWColor.ink2)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text(report.topMove)
-                        .font(.tw(15, .bold))
-                        .foregroundStyle(TWColor.ink)
-                        .lineLimit(1)
+        Button {
+            guard !report.topMove.isEmpty else { return }
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            moveDetail = MoveHistoryTarget(name: report.topMove)
+        } label: {
+            HStack(alignment: .center, spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill(TWColor.purple.opacity(0.14))
+                        .frame(width: 34, height: 34)
+                    Image(systemName: "flame.fill")
+                        .font(.tw(14, .bold))
+                        .foregroundStyle(TWColor.coral)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("本月最常练")
+                        .font(.tw(10.5, .semibold))
+                        .foregroundStyle(TWColor.ink3)
+                    if report.topMove.isEmpty {
+                        Text("旧记录没有逐组明细，这个月暂时算不出最常练动作")
+                            .font(.tw(11.5, .semibold))
+                            .foregroundStyle(TWColor.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text(report.topMove)
+                            .font(.tw(15, .bold))
+                            .foregroundStyle(TWColor.ink)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 4)
+                if !report.topMove.isEmpty {
+                    Text("\(report.topMoveSets) 组")
+                        .font(.tw(11, .heavy))
+                        .foregroundStyle(TWColor.purple)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background { Capsule().fill(TWColor.purple.opacity(0.11)) }
+                        .monospacedDigit()
+                    Image(systemName: "chevron.right")
+                        .font(.tw(10, .bold))
+                        .foregroundStyle(TWColor.ink3.opacity(0.7))
                 }
             }
-            Spacer(minLength: 4)
-            if !report.topMove.isEmpty {
-                Text("\(report.topMoveSets) 组")
-                    .font(.tw(11, .heavy))
-                    .foregroundStyle(TWColor.purple)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background { Capsule().fill(TWColor.purple.opacity(0.11)) }
-                    .monospacedDigit()
-            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .twGlass(radius: 18)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .twGlass(radius: 18)
+        .buttonStyle(.twQuiet)
+        .disabled(report.topMove.isEmpty)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(report.topMove.isEmpty
+                            ? "本月最常练，暂无逐组明细"
+                            : "本月最常练 \(report.topMove)，\(report.topMoveSets) 组，查看动作历史")
         .accessibilityIdentifier("monthlyReportTopMove")
     }
 

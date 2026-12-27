@@ -117,6 +117,23 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
     exit 0
   fi
 
+  if [ "${FOCUS114:-0}" = "1" ]; then
+    # 3.114 新页面验收：日历点开当天训练与里程碑、月报分享、方案对比、身体×训练联动（浅色/夜琉璃）。
+    SNAP_SLEEP=24
+    snap "$IPHONE" /tmp/focus114-warmup.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" /tmp/focus114-warmup2.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
+    snap "$IPHONE" screenshots/26-calendar-day-sheet-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twScrollToCalendar -twOpenDayDemo
+    snap "$IPHONE" screenshots/26b-calendar-day-sheet-nightglass.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twScrollToCalendar -twOpenDayDemo
+    snap "$IPHONE" screenshots/27-monthly-report-share-mist.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twOpenMonthlyReport
+    snap "$IPHONE" screenshots/27b-monthly-report-share-nightglass.png -twTheme nightglass -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30 -twOpenMonthlyReport
+    snap "$IPHONE" screenshots/28-plan-compare-mist.png -twTheme mist -twTab train -twDemoData -twOpenPlanCompare
+    snap "$IPHONE" screenshots/28b-plan-compare-nightglass.png -twTheme nightglass -twTab train -twDemoData -twOpenPlanCompare
+    snap "$IPHONE" screenshots/29-bio-lifestyle-mist.png -twTheme mist -twTab bio -twDemoData -twScrollToBioLifestyle
+    snap "$IPHONE" screenshots/29b-bio-lifestyle-nightglass.png -twTheme nightglass -twTab bio -twDemoData -twScrollToBioLifestyle
+    ls -lh screenshots
+    exit 0
+  fi
+
   if [ "${FOCUS113:-0}" = "1" ]; then
     # 3.113 新页面验收：近 12 周训练日历热图、个人纪录榜、月度训练报告（浅色/夜琉璃）。
     SNAP_SLEEP=24

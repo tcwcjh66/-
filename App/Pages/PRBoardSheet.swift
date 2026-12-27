@@ -9,6 +9,8 @@ struct PRBoardSheet: View {
     @State private var query = ""
     @State private var sort: TWPRBoardSort = .e1rm
     @State private var moveDetail: MoveHistoryTarget?
+    @State private var shareImg: UIImage?
+    @State private var cardMsg: String?
 
     private var allRows: [TWPRBoardRow] {
         TWPRBoard.build(from: store.prBoardInputs())
@@ -37,6 +39,7 @@ struct PRBoardSheet: View {
                     } else {
                         searchBar
                         sortChips
+                        if !rows.isEmpty { shareRow }
                         if rows.isEmpty {
                             noMatchCard
                         } else {
@@ -62,8 +65,85 @@ struct PRBoardSheet: View {
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
         }
+        .onAppear { refreshShareImage() }
+        .onChange(of: rows) { _, _ in refreshShareImage() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("prBoardSheet")
+    }
+
+    private var shareRow: some View {
+        HStack(spacing: 10) {
+            Button {
+                saveCard()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: cardMsg == nil ? "square.and.arrow.down" : "checkmark.circle.fill")
+                        .font(.tw(12.5, .bold))
+                    Text(cardMsg ?? "存到相册")
+                        .font(.tw(13.5, .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 11)
+                .background {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(LinearGradient(colors: [TWColor.purple, TWColor.violet],
+                                             startPoint: .leading, endPoint: .trailing))
+                }
+            }
+            .buttonStyle(.twQuiet)
+            .accessibilityIdentifier("prSaveCard")
+
+            if let img = shareImg {
+                ShareLink(item: Image(uiImage: img),
+                          preview: SharePreview("Persist 个人纪录榜", image: Image(uiImage: img))) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.tw(12.5, .bold))
+                        Text("分享长图")
+                            .font(.tw(13.5, .bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .foregroundStyle(TWColor.purple)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 11)
+                    .background {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(TWColor.purple.opacity(0.12))
+                    }
+                }
+                .buttonStyle(.twQuiet)
+                .accessibilityIdentifier("prShareCard")
+            }
+        }
+    }
+
+    @MainActor
+    private func refreshShareImage() {
+        guard !rows.isEmpty else {
+            shareImg = nil
+            return
+        }
+        shareImg = TWPRCard.render(TWInsightShare.pr(rows, limit: 5))
+    }
+
+    @MainActor
+    private func saveCard() {
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        guard !rows.isEmpty else { return }
+        guard let img = shareImg ?? TWPRCard.render(TWInsightShare.pr(rows, limit: 5)) else {
+            cardMsg = "渲染失败"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { cardMsg = nil }
+            return
+        }
+        shareImg = img
+        TWShareCard.save(img) { ok in
+            cardMsg = ok ? "已存进相簿" : "没存成，去设置给相册权限"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { cardMsg = nil }
+        }
     }
 
     private var header: some View {

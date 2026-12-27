@@ -37,6 +37,7 @@ struct FlowPage: View {
     @State private var editPlanIndex: Int?
     @State private var showSmartPlan = false
     @State private var showPlanImport = false
+    @State private var showPlanCompare = false
     @State private var shareTarget: FlowPlanShareTarget?
     @State private var showWeeklyAdjust = false
     @State private var showRestSet = false
@@ -111,6 +112,23 @@ struct FlowPage: View {
         plan.days[dayIndex]
     }
 
+    /// 3.114：基于最近一次同方案训练给出的节奏建议与跳过动作补回提示。
+    private var planFlow: TWPlanFlowSuggestion? {
+        store.planFlowSuggestion(for: plan)
+    }
+
+    /// 把上次跳过、今天又排到的动作稳定排在最前，其余保持原顺序。
+    private var dayItems: [PlanItem] {
+        guard let f = planFlow, !f.carryoverMoves.isEmpty else { return day.items }
+        let order = f.carryoverMoves
+        return day.items.enumerated().sorted { a, b in
+            let ai = order.firstIndex(of: a.element.name) ?? Int.max
+            let bi = order.firstIndex(of: b.element.name) ?? Int.max
+            if ai != bi { return ai < bi }
+            return a.offset < b.offset
+        }.map(\.element)
+    }
+
     private var progress: Double {
         total > 0 ? Double(remain) / Double(total) : 0
     }
@@ -126,6 +144,7 @@ struct FlowPage: View {
             planPicker
             planTools
             pendingCard
+            flowCard
 
             if plan.days.count > 1 {
                 dayTabs
@@ -216,6 +235,11 @@ struct FlowPage: View {
             if args.contains("-twOpenWeeklyAdjust"), !showWeeklyAdjust {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
                     if !showWeeklyAdjust { showWeeklyAdjust = true }
+                }
+            }
+            if args.contains("-twOpenPlanCompare"), !showPlanCompare {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
+                    if !showPlanCompare { showPlanCompare = true }
                 }
             }
             // 模拟器截图专用：按计划目标补满前两个动作并直接结束，验收「下次怎么练」建议卡。
@@ -436,6 +460,12 @@ struct FlowPage: View {
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
         }
+        .sheet(isPresented: $showPlanCompare) {
+            PlanCompareSheet()
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
+        }
         .sheet(isPresented: $showRestSet) {
             RestSettingSheet(move: activeMove)
                 .environmentObject(store)
@@ -555,6 +585,81 @@ struct FlowPage: View {
             .padding(15)
             .frame(maxWidth: .infinity, alignment: .leading)
             .twGlass()
+        }
+    }
+
+    // MARK: - 3.114 计划闭环卡：错过顺延 / 跳过动作优先补回
+
+    @ViewBuilder
+    private var flowCard: some View {
+        if let f = planFlow, f.isActionable {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 7) {
+                    Image(systemName: f.isOverdue ? "calendar.badge.clock" : "arrow.uturn.backward.circle.fill")
+                        .font(TWFont.body.weight(.semibold))
+                        .foregroundStyle(f.isOverdue ? TWColor.amber : TWColor.purple)
+                    Text(f.headline)
+                        .font(.tw(14.5, .bold))
+                        .foregroundStyle(TWColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                Text(f.detail)
+                    .font(TWFont.caption)
+                    .foregroundStyle(TWColor.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    if f.isOverdue {
+                        Button {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            withAnimation(.snappy(duration: 0.22)) {
+                                store.setPlan(planIndex, day: f.nextDayIndex)
+                                doneMoves.removeAll()
+                                skipped.removeAll()
+                                activeMove = ""
+                            }
+                        } label: {
+                            Text("顺延到今天 · \(f.nextDayTitle)")
+                                .font(.tw(12.5, .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 13)
+                                .padding(.vertical, 8)
+                                .background {
+                                    Capsule().fill(LinearGradient(colors: [TWColor.purple, TWColor.violet],
+                                                                  startPoint: .leading, endPoint: .trailing))
+                                }
+                        }
+                        .buttonStyle(.twQuiet)
+                        .accessibilityIdentifier("flowResumeButton")
+                    }
+                    if f.hasCarryover, let ci = f.carryoverDayIndex {
+                        Button {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            withAnimation(.snappy(duration: 0.22)) {
+                                store.setPlan(planIndex, day: ci)
+                                doneMoves.removeAll()
+                                skipped.removeAll()
+                                activeMove = f.carryoverMoves.first ?? ""
+                            }
+                        } label: {
+                            Text("先补回上次跳过")
+                                .font(.tw(12.5, .bold))
+                                .foregroundStyle(TWColor.purple)
+                                .padding(.horizontal, 13)
+                                .padding(.vertical, 8)
+                                .background { Capsule().fill(TWColor.purple.opacity(0.12)) }
+                        }
+                        .buttonStyle(.twQuiet)
+                        .accessibilityIdentifier("flowCarryoverButton")
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            .padding(15)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .twGlass(radius: 18)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("planFlowCard")
         }
     }
 
@@ -745,6 +850,34 @@ struct FlowPage: View {
                 .buttonStyle(.twQuiet)
                 .accessibilityLabel("导入方案")
                 .accessibilityIdentifier("planImportButton")
+
+                Button {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    showPlanCompare = true
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: "chart.bar.xaxis")
+                            .font(.tw(13, .bold))
+                            .foregroundStyle(TWColor.blue)
+                        Text("方案对比")
+                            .font(.tw(10.5, .bold))
+                            .foregroundStyle(TWColor.ink2)
+                            .lineLimit(1)
+                    }
+                    .frame(width: 76, height: 48)
+                    .background {
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(TWColor.glass(0.50))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .strokeBorder(TWColor.blue.opacity(0.25), lineWidth: 0.8)
+                            }
+                    }
+                    .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                }
+                .buttonStyle(.twQuiet)
+                .accessibilityLabel("对比所有训练方案")
+                .accessibilityIdentifier("planCompareButton")
             }
             .padding(.vertical, 2)
         }
@@ -1061,7 +1194,7 @@ struct FlowPage: View {
             doneMoves.remove(key)
             if store.sessionStart != nil { store.skipMove(name) }
             if activeMove == name {
-                activeMove = day.items.first { !skipped.contains(self.moveKey($0)) }
+                activeMove = dayItems.first { !skipped.contains(self.moveKey($0)) }
                     .map { swapped[$0.name] ?? $0.name } ?? ""
             }
         }
@@ -1072,14 +1205,14 @@ struct FlowPage: View {
     }
 
     private var skippedNames: [String] {
-        day.items.filter { skipped.contains(moveKey($0)) }
+        dayItems.filter { skipped.contains(moveKey($0)) }
             .map { swapped[$0.name] ?? $0.name }
     }
 
     /// 统一开练入口：把本次跳过的动作排除在「已安排」之外，但保留在结算里
     private func startTraining() {
         let skip = skippedNames
-        let moves = day.items.map { swapped[$0.name] ?? $0.name }.filter { !skip.contains($0) }
+        let moves = dayItems.map { swapped[$0.name] ?? $0.name }.filter { !skip.contains($0) }
         store.startSession(moves: moves, skipped: skip)
         doneMoves.removeAll()
         activeMove = moves.first ?? ""
@@ -1730,10 +1863,11 @@ struct FlowPage: View {
             }
 
             VStack(spacing: 0) {
-                ForEach(Array(day.items.enumerated()), id: \.element.id) { pair in
+                ForEach(Array(dayItems.enumerated()), id: \.element.id) { pair in
                     let key = "\(day.title)｜\(pair.element.name)"
                     let done = doneMoves.contains(key)
                     let isSkipped = skipped.contains(key)
+                    let isCarry = planFlow?.carryoverMoves.contains(pair.element.name) == true
                     let nm = swapped[pair.element.name] ?? pair.element.name
                     HStack(spacing: 8) {
                         Button {
@@ -1741,7 +1875,7 @@ struct FlowPage: View {
                             withAnimation(.snappy(duration: 0.2)) {
                                 toggleDone(nm, key: key,
                                            rest: pair.element.rest,
-                                           next: pair.offset + 1 < day.items.count ? day.items[pair.offset + 1].name : "")
+                                           next: pair.offset + 1 < dayItems.count ? dayItems[pair.offset + 1].name : "")
                             }
                         } label: {
                             ZStack {
@@ -1773,6 +1907,15 @@ struct FlowPage: View {
                                 .foregroundStyle(done || isSkipped ? TWColor.ink3 : TWColor.ink)
                                 .strikethrough(done || isSkipped, color: TWColor.ink3)
                                 .lineLimit(1)
+                            if isCarry && !done && !isSkipped {
+                                Text("上次跳过 · 优先补回")
+                                    .font(.tw(9, .bold))
+                                    .foregroundStyle(TWColor.purple)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background { Capsule().fill(TWColor.purple.opacity(0.12)) }
+                                    .accessibilityIdentifier("flowCarryBadge-\(pair.offset)")
+                            }
                             let lastRecs = store.lastSets(move: nm)
                             if !lastRecs.isEmpty {
                                 Text("上次 " + lastRecs.map { "\(fmtKg($0.weight))×\($0.reps)" }.joined(separator: " · "))

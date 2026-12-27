@@ -450,3 +450,164 @@ enum TWMonthlyReportBuilder {
         return "较上月 \(diff > 0 ? "+" : "−")\(abs(diff)) \(unit)"
     }
 }
+// MARK: - 3.114 连续打卡里程碑、月报/纪录榜分享快照与 Watch 看板摘要
+
+struct TWStreakMilestone: Identifiable, Equatable {
+    let days: Int
+    let title: String
+    let unlocked: Bool
+    let remaining: Int
+
+    var id: Int { days }
+}
+
+extension TWTrainingCalendar {
+    static var milestoneDays: [Int] { [7, 30, 100] }
+
+    /// 7 / 30 / 100 天里程碑：是否解锁看历史最长连续，remaining 看当前连续还差几天。
+    static func milestones(current: Int, longest: Int) -> [TWStreakMilestone] {
+        milestoneDays.map { d in
+            TWStreakMilestone(days: d,
+                              title: "连续 \(d) 天",
+                              unlocked: longest >= d,
+                              remaining: longest >= d ? 0 : max(0, d - max(0, current)))
+        }
+    }
+}
+
+struct TWMonthShareSnapshot: Equatable {
+    let title: String
+    let sessions: Int
+    let activeDays: Int
+    let sets: Int
+    let minutes: Int
+    let tonnageText: String
+    let tonnageDelta: String
+    let topMove: String
+    let topMoveSets: Int
+    let verdict: String
+    let weekLabels: [String]
+    let weekSets: [Int]
+}
+
+struct TWPRShareRow: Identifiable, Equatable {
+    let rank: Int
+    let move: String
+    let e1rm: String
+    let best: String
+    let heaviest: String
+    let sets: Int
+
+    var id: Int { rank }
+}
+
+struct TWPRShareSnapshot: Equatable {
+    let title: String
+    let subtitle: String
+    let rows: [TWPRShareRow]
+}
+
+enum TWInsightShare {
+    static func month(_ report: TWMonthlyReport) -> TWMonthShareSnapshot {
+        let verdict: String
+        if report.sessions >= 16 {
+            verdict = "这个月练得很扎实"
+        } else if report.sessions >= 8 {
+            verdict = "这个月节奏保住了"
+        } else if report.sessions > 0 {
+            verdict = "这个月重新找回节奏"
+        } else {
+            verdict = "这个月还没有训练"
+        }
+        return TWMonthShareSnapshot(title: report.title,
+                                    sessions: report.sessions,
+                                    activeDays: report.activeDays,
+                                    sets: report.sets,
+                                    minutes: report.minutes,
+                                    tonnageText: report.tonnageTextShort,
+                                    tonnageDelta: report.tonnageDeltaText,
+                                    topMove: report.topMove,
+                                    topMoveSets: report.topMoveSets,
+                                    verdict: verdict,
+                                    weekLabels: report.weeks.map(\.label),
+                                    weekSets: report.weeks.map(\.sets))
+    }
+
+    static func pr(_ rows: [TWPRBoardRow], limit: Int = 5) -> TWPRShareSnapshot {
+        let top = Array(rows.prefix(max(0, limit)))
+        let items = top.enumerated().map { pair in
+            TWPRShareRow(rank: pair.offset + 1,
+                         move: pair.element.move,
+                         e1rm: pair.element.e1rmText,
+                         best: pair.element.bestText,
+                         heaviest: pair.element.heaviestText,
+                         sets: pair.element.formalSets)
+        }
+        return TWPRShareSnapshot(title: "个人纪录榜",
+                                 subtitle: rows.isEmpty ? "还没有带重量的正式组" : "\(rows.count) 个动作 · 按估算 1RM",
+                                 rows: items)
+    }
+}
+
+struct TWWatchDashboard: Equatable {
+    let hasData: Bool
+    let weekSessions: Int
+    let weekSets: Int
+    let streak: Int
+    let monthSessions: Int
+    let monthTonnage: Double
+    let recentTitle: String
+    let recentDate: String
+    let recentSets: Int
+    let prMove: String
+    let prText: String
+}
+
+enum TWWatchDigest {
+    static func make(inputs: [TWTrainingCompareInput],
+                     today: String,
+                     streak: Int,
+                     bestPR: TWPRBoardRow?) -> TWWatchDashboard {
+        let weekSessions: Int
+        let weekSets: Int
+        if let todayDate = TWTrainingTrend.parseDate(today) {
+            let cal: Calendar = {
+                var c = Calendar(identifier: .gregorian)
+                c.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+                return c
+            }()
+            let monday = TWTrainingTrend.monday(of: todayDate)
+            let end = cal.date(byAdding: .day, value: 6, to: monday) ?? todayDate
+            let ds = TWTrainingTrend.dateString(monday)
+            let de = TWTrainingTrend.dateString(end)
+            let thisWeek = inputs.filter { $0.date >= ds && $0.date <= de }
+            weekSessions = thisWeek.count
+            weekSets = thisWeek.reduce(0) { $0 + max(0, $1.sets) }
+        } else {
+            weekSessions = 0
+            weekSets = 0
+        }
+
+        let month = String(today.prefix(7))
+        let thisMonth = inputs.filter { TWTrainingDigest.monthKey($0.date) == month }
+        let recent = inputs.filter { !$0.date.isEmpty && $0.date <= today }
+            .sorted { $0.date > $1.date }.first
+        let recentTitle: String
+        if let r = recent {
+            recentTitle = r.day.isEmpty ? r.plan : "\(r.plan) · \(r.day)"
+        } else {
+            recentTitle = ""
+        }
+        return TWWatchDashboard(hasData: !inputs.isEmpty,
+                                weekSessions: weekSessions,
+                                weekSets: weekSets,
+                                streak: max(0, streak),
+                                monthSessions: thisMonth.count,
+                                monthTonnage: thisMonth.reduce(0) { $0 + max(0, $1.tonnage) },
+                                recentTitle: recentTitle,
+                                recentDate: TWTrainingInsight.shortDate(recent?.date ?? ""),
+                                recentSets: recent?.sets ?? 0,
+                                prMove: bestPR?.move ?? "",
+                                prText: bestPR?.e1rmText ?? "")
+    }
+}

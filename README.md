@@ -4,7 +4,7 @@ Persist 是一个完全原生的 SwiftUI 工程：iPhone 主 App + Apple Watch A
 
 - Bundle ID：`com.tiancaiwei.app`
 - 平台：iOS 17.0+ / watchOS 10.0+
-- 当前版本：**3.113**（见 `VERSION` 与 `App/Pages/ChangeLogSheet.swift`）
+- 当前版本：**3.114**（见 `VERSION` 与 `App/Pages/ChangeLogSheet.swift`）
 - 工程生成：[XcodeGen](https://github.com/yonaskolb/XcodeGen)，配置在 `project.yml`，不提交 `.xcodeproj` 手改冲突
 
 ---
@@ -19,12 +19,12 @@ Persist 是一个完全原生的 SwiftUI 工程：iPhone 主 App + Apple Watch A
 | 训练自动进阶 | `App/Services/TWProgression.swift`、`TWWeeklyPlanAdjust.swift` + `SessionSummarySheet.swift`、`WeeklyPlanAdjustSheet.swift` | 结算页按完成组数 / 次数上限 / RIR 给出 +2.5/+5 kg、保持或减载建议；训练页可按近 6 周节奏一键调整下周整套方案重量 / 组数并撤销 |
 | 动作库 | `App/Pages/LibraryPage.swift`、`App/Data/MovePack*.swift` | 245 个动作、88 个精讲、实拍双帧、3D 姿态、搜索筛选 |
 | 饮食 | `App/Pages/DietPage.swift`、`App/Services/Food*.swift` | 拍照识别、条码、常吃、速记 chips、营养拆分 |
-| 身体 | `App/Pages/BodyPage.swift`、`App/Data/Memory.swift`、`App/Services/TWMuscleBalance.swift` 等 | 步数、睡眠、饮水、HRV、体重/围度、进度照、周报、本周肌群容量对照周目标（胸12/背14/腿16/肩10/手臂8/核心8）与弱项推荐 |
+| 身体 | `App/Pages/BodyPage.swift`、`App/Data/Memory.swift`、`App/Services/TWMuscleBalance.swift`、`TWLifestyleInsights.swift` 等 | 步数、睡眠、饮水、HRV、体重/围度、进度照、周报、本周肌群容量对照周目标（胸12/背14/腿16/肩10/手臂8/核心8）与弱项推荐；3.114 新增体重×训练吨位、蛋白/饮水达标与 HRV×训练容量联动卡 |
 | 洞悉 | `App/Pages/MemoryPage.swift` 等 | 随身录音、每日复盘、胶囊架、角色图鉴 |
 | 提醒中心 | `App/Pages/ReminderCenterSheet.swift`、`App/Services/TWNotify.swift` | 喝水/久坐/训练/称重/睡前/周报/到期统一配置，暂停今日、训练日单独时间、记水跳过下一次 |
 | 备份 | `App/Data/TWBackup.swift`、`App/Pages/SettingsSheet.swift` | schema v3 + SHA-256 校验，自动备份 7 份、导入快照 3 份，可存「文件」/ iCloud Drive |
 | 小组件 | `Widget/TWWidgets.swift`、`Shared/WidgetSnapshot.swift`、`Shared/QuickIntents.swift` | 今日目标、饮水、锁屏、StandBy、iOS 18 控制中心；App Group 可用时原地记水 |
-| 手表 | `WatchApp/` | 独立训练、表盘、抬腕补水、逐组卡、离线队列补传、数码表冠调重量；3.112 新增 1Hz 暗夜紫琉璃息屏岛与 HRV/心情恢复卡 |
+| 手表 | `WatchApp/` | 独立训练、表盘、抬腕补水、逐组卡、离线队列补传、数码表冠调重量；3.112 新增 1Hz 暗夜紫琉璃息屏岛与 HRV/心情恢复卡；3.114 新增腕上训练看板卡与表盘本周次数 |
 | 主题 | `App/ThemeCatalog.swift`、`App/ThemeTexture.swift` | 9 套主题（含夜琉璃强制深色），统一设计 token |
 
 ---
@@ -63,11 +63,12 @@ VERSION           当前版本号（MARKETING_VERSION 同步）
    - `focus110`：构建后只拍 3.110 新页面（训练记录里的近 6 周节奏与动作进步榜）
    - `focus111`：构建后只拍 3.111 新页面（单动作历史、动作筛选、下周计划调整）
    - `focus113`：构建后只拍 3.113 新页面（近 12 周训练日历热图、个人纪录榜、月度训练报告）
+   - `focus114`：构建后只拍 3.114 新页面（日历点开当天训练与里程碑、月报/PR 分享、方案对比、身体×训练联动）
    - `focus112`：构建后只拍 3.112 新页面（历史肌群容量、PR 突破时间线、最近删除回收站、方案分享/导入）
    - `screenshots`：拍主要页面；`nightglass_only` / `focus105` / `focus106` 为历史验收分支
 4. 产物在运行页 **Artifacts**：`TianCaiWei-unsigned-ipa`（未签名 IPA，需自签工具安装）、`screenshots`、`test-log`、`build-log`
 
-版本号由 workflow 注入：`MARKETING_VERSION=3.113`，`CURRENT_PROJECT_VERSION = 300 + run_number`，commit 前 7 位写入 `TWCommit`。
+版本号由 workflow 注入：`MARKETING_VERSION=3.114`，`CURRENT_PROJECT_VERSION = 300 + run_number`，commit 前 7 位写入 `TWCommit`。
 
 ### 本地构建（macOS + Xcode）
 

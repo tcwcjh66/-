@@ -19,6 +19,7 @@ struct TrainingHistoryPage: View {
     @State private var showRecycle = false
     @State private var showPRBoard = false
     @State private var showMonthlyReport = false
+    @State private var dayDetail: HistoryDayTarget?
     @State private var didScrollToCalendar = false
 
     init() {
@@ -325,10 +326,17 @@ struct TrainingHistoryPage: View {
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
         }
+        .sheet(item: $dayDetail) { target in
+            DaySessionsSheet(target: target)
+                .environmentObject(store)
+                .presentationDetents([.large])
+                .presentationCornerRadius(28)
+        }
         .onAppear {
             refreshExport()
             openDemoDetailIfNeeded()
             openDemoMoveHistoryIfNeeded()
+            openDemoDayIfNeeded()
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-twOpenRecycle") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
@@ -355,6 +363,7 @@ struct TrainingHistoryPage: View {
         .onChange(of: store.sessions.count) { _, _ in
             refreshExport()
             openDemoDetailIfNeeded()
+            openDemoDayIfNeeded()
         }
         .onChange(of: store.sessions.map { $0.note ?? "" }) { _, _ in refreshExport() }
         .task(id: deletedBackup?.id) {
@@ -362,6 +371,17 @@ struct TrainingHistoryPage: View {
             try? await Task<Never, Never>.sleep(nanoseconds: 8_000_000_000)
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.2)) { deletedBackup = nil }
+        }
+    }
+
+    /// 截图验收用：带 -twOpenDayDemo 时打开最近一次训练日期对应的当天训练列表。
+    private func openDemoDayIfNeeded() {
+        guard ProcessInfo.processInfo.arguments.contains("-twOpenDayDemo"), dayDetail == nil,
+              let latest = store.sessions.filter({ !$0.date.isEmpty })
+                .sorted(by: { $0.date > $1.date }).first else { return }
+        let date = latest.date
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+            if dayDetail == nil { dayDetail = HistoryDayTarget(date: date) }
         }
     }
 
@@ -760,6 +780,7 @@ struct TrainingHistoryPage: View {
         let activeDays = activeDates.count
         let current = TWTrainingCalendar.currentStreak(activeDates: activeDates, today: today)
         let longest = TWTrainingCalendar.longestStreak(activeDates: activeDates)
+        let milestones = TWTrainingCalendar.milestones(current: current, longest: longest)
         let monthKey = String(today.prefix(7))
         let report = TWMonthlyReportBuilder.build(from: store.trainingCompareInputs(), monthKey: monthKey)
         return VStack(alignment: .leading, spacing: 11) {
@@ -806,21 +827,29 @@ struct TrainingHistoryPage: View {
                                 .frame(height: 9)
                             VStack(spacing: 3) {
                                 ForEach(cells.filter { $0.week == w }) { cell in
-                                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                        .fill(calendarColor(cell))
-                                        .overlay {
-                                            if cell.date == today {
-                                                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                                    .strokeBorder(TWColor.amber.opacity(0.9), lineWidth: 1)
+                                    Button {
+                                        guard !cell.isFuture else { return }
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        dayDetail = HistoryDayTarget(date: cell.date)
+                                    } label: {
+                                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                            .fill(calendarColor(cell))
+                                            .overlay {
+                                                if cell.date == today {
+                                                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                                        .strokeBorder(TWColor.amber.opacity(0.9), lineWidth: 1)
+                                                }
                                             }
-                                        }
-                                        .aspectRatio(1, contentMode: .fit)
-                                        .frame(maxWidth: .infinity)
-                                        .accessibilityElement(children: .ignore)
-                                        .accessibilityLabel(cell.isFuture
-                                                            ? "\(cell.date)，未到"
-                                                            : "\(cell.date)，\(cell.sessions) 次训练，\(cell.sets) 组")
-                                        .accessibilityIdentifier("calendarCell-\(cell.index)")
+                                            .aspectRatio(1, contentMode: .fit)
+                                            .frame(maxWidth: .infinity)
+                                    }
+                                    .buttonStyle(.twQuiet)
+                                    .disabled(cell.isFuture)
+                                    .accessibilityLabel(cell.isFuture
+                                                        ? "\(cell.date)，未到"
+                                                        : "\(cell.date)，\(cell.sessions) 次训练，\(cell.sets) 组")
+                                    .accessibilityHint(cell.isFuture ? "" : "查看当天训练")
+                                    .accessibilityIdentifier("calendarCell-\(cell.index)")
                                 }
                             }
                         }
@@ -846,6 +875,28 @@ struct TrainingHistoryPage: View {
                     Text("周一在上 · 近 12 周")
                         .font(.tw(8.5))
                         .foregroundStyle(TWColor.ink3)
+                }
+
+                HStack(spacing: 5) {
+                    ForEach(milestones) { m in
+                        HStack(spacing: 3) {
+                            Image(systemName: m.unlocked ? "checkmark.circle.fill" : "lock.circle")
+                                .font(.tw(8.5, .bold))
+                            Text(m.unlocked ? m.title : "\(m.title) · 差 \(m.remaining) 天")
+                                .font(.tw(8.5, .bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.65)
+                        }
+                        .foregroundStyle(m.unlocked ? TWColor.amber : TWColor.ink3)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity)
+                        .background {
+                            Capsule().fill(m.unlocked ? TWColor.amber.opacity(0.12) : TWColor.glass(0.42))
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("historyCalendarMilestone-\(m.days)")
+                    }
                 }
             }
 

@@ -388,6 +388,16 @@ struct RootView: View {
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .onAppear {
+                    // 3.114 截图验收：带 -twScrollToBioLifestyle 时把身体×训练联动卡滚到顶部。
+                    if ProcessInfo.processInfo.arguments.contains("-twScrollToBioLifestyle") {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                            withAnimation(.snappy(duration: 0.3)) {
+                                proxy.scrollTo("bioLifestyleAnchor", anchor: .top)
+                            }
+                        }
+                    }
+                }
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 8)
                         .onChanged { _ in markScrolling() }

@@ -85,6 +85,9 @@ struct WatchHome: View {
                 // 3.112：腕上恢复卡 —— 手机 60 秒测的 HRV + 最近心情打卡
                 recoveryCard
 
+                // 3.114：腕上训练看板 —— 本周进度 / 本月摘要 / 最近训练 / 最佳 PR
+                watchDashboardCard
+
                 if link.active {
                     phoneTrainingCard
                 }
@@ -253,6 +256,111 @@ struct WatchHome: View {
             .accessibilityLabel("恢复，HRV \(link.hrv > 0 ? "\(link.hrv)" : "未测") 毫秒，心情 \(m.name)")
             .accessibilityIdentifier("watchRecoveryCard")
         }
+    }
+
+    /// 3.114：腕上训练看板。没数据时整卡隐藏，避免空卡占满小屏。
+    @ViewBuilder
+    private var watchDashboardCard: some View {
+        if link.weekSessions > 0 || link.monthSessions > 0 || link.streak > 0 || !link.prText.isEmpty {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 4) {
+                    Image(systemName: "chart.bar.fill")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(Color(red: 0.72, green: 0.60, blue: 1.0))
+                    Text("训练看板")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.8))
+                    Spacer(minLength: 0)
+                    if link.streak > 0 {
+                        Text("连续 \(link.streak) 天")
+                            .font(.system(size: 8.5, weight: .heavy))
+                            .foregroundStyle(Color(red: 1.0, green: 0.72, blue: 0.32))
+                    }
+                }
+
+                HStack(spacing: 0) {
+                    dashCell("本周", "\(link.weekSessions) 次", "\(link.weekSets) 组")
+                    Rectangle()
+                        .fill(Color.white.opacity(0.12))
+                        .frame(width: 0.8, height: 24)
+                    dashCell("本月", "\(link.monthSessions) 次", monthTonnageText)
+                }
+
+                if !link.recentTitle.isEmpty {
+                    HStack(spacing: 4) {
+                        Text("最近")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.52))
+                        Text(link.recentTitle)
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.92))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.72)
+                        Spacer(minLength: 0)
+                        Text("\(link.recentDate) · \(link.recentSets) 组")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.55))
+                            .lineLimit(1)
+                    }
+                }
+
+                if !link.prMove.isEmpty {
+                    HStack(spacing: 4) {
+                        Image(systemName: "trophy.fill")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(Color(red: 1.0, green: 0.75, blue: 0.35))
+                        Text("\(link.prMove) \(link.prText)")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Color(red: 1.0, green: 0.86, blue: 0.58))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.72)
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 6)
+            .background {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.white.opacity(0.075))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.6)
+                    }
+            }
+            .padding(.horizontal, 6)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("训练看板，本周 \(link.weekSessions) 次 \(link.weekSets) 组，本月 \(link.monthSessions) 次，连续 \(link.streak) 天")
+            .accessibilityIdentifier("watchDashboardCard")
+        }
+    }
+
+    private var monthTonnageText: String {
+        if link.monthTonnage >= 10000 {
+            return String(format: "%.1f t", link.monthTonnage / 1000)
+        }
+        return "\(Int(link.monthTonnage)) kg"
+    }
+
+    private func dashCell(_ title: String, _ value: String, _ sub: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title)
+                .font(.system(size: 8, weight: .bold))
+                .foregroundStyle(.white.opacity(0.52))
+            Text(value)
+                .font(.system(size: 12.5, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Text(sub)
+                .font(.system(size: 8, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.55))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 6)
     }
 
     private func moodInfo(_ id: String) -> (emoji: String, name: String) {

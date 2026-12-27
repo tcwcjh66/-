@@ -536,7 +536,14 @@ final class TWStore: ObservableObject {
     @Published var weightLogs: [WeightLog] = []
 
     // 训练历史
-    @Published var sessions: [SessionLog] = []
+    @Published var sessions: [SessionLog] = [] {
+        didSet { insightsCacheValid = false }
+    }
+    // 3.114：训练洞察派生输入缓存（日历 / PR 榜 / 月报 / 看板共用），sessions 任何写入都会失效。
+    var insightsCacheValid = false
+    var insightsCachedCompare: [TWTrainingCompareInput] = []
+    var insightsCachedPR: [TWPRBoardSetInput] = []
+    var insightsCachedCalendar: [TWCalendarSessionInput] = []
     /// 3.112：最近删除的训练记录回收站（保留 7 天）
     @Published var deletedSessions: [TWDeletedSession] = []
     @Published var girthLogs: [GirthLog] = []
@@ -1503,16 +1510,13 @@ final class TWStore: ObservableObject {
         return n
     }
 
-    /// 什么时候该减载：卡住两个动作以上，或连续 6 周堆量没停
+    /// 什么时候该减载：卡住两个动作以上、连续 6 周堆量、近 7 天普遍贴近力竭，或睡眠缺口过大。
     var deloadAdvice: String? {
-        if isDeloadWeek { return nil }
-        if stalledMoves(limit: 6).count >= 2 {
-            return "已有两个以上动作卡住，这周按减载练：组数减半、重量不动"
-        }
-        if hardWeekStreak >= 6 {
-            return "连续 6 周每周 20 组以上，这周该减载：组数减半、重量不动"
-        }
-        return nil
+        TWFatigueAdvisor.advice(recentRirs: recentFormalRirs(days: 7),
+                                hardWeekStreak: hardWeekStreak,
+                                sleepDebtMin: sleepDebt,
+                                stalledCount: stalledMoves(limit: 6).count,
+                                isDeloadWeek: isDeloadWeek)?.detail
     }
 
     // MARK: - 目标体重到达时间

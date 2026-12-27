@@ -20,6 +20,17 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published var water = 0
     @Published var waterTarget = 0
     @Published var picks: [String] = []
+    // 3.114：腕上训练看板摘要，随手机 applicationContext 一起同步
+    @Published var weekSessions = 0
+    @Published var weekSets = 0
+    @Published var streak = 0
+    @Published var monthSessions = 0
+    @Published var monthTonnage: Double = 0
+    @Published var recentTitle = ""
+    @Published var recentDate = ""
+    @Published var recentSets = 0
+    @Published var prMove = ""
+    @Published var prText = ""
     @Published var activated = false
     @Published var reachable = false
 
@@ -457,6 +468,19 @@ final class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
             if let v = d["liveNext"] as? String { self.nextMove = v }
             if let v = d["planDone"] as? Int { self.planDone = v }
             if let v = d["planTotal"] as? Int { self.planTotal = v }
+            // 3.114：腕上训练看板
+            var dashChanged = false
+            if let v = (d["weekSessions"] as? NSNumber)?.intValue, v != self.weekSessions { self.weekSessions = v; dashChanged = true }
+            if let v = (d["weekSets"] as? NSNumber)?.intValue, v != self.weekSets { self.weekSets = v; dashChanged = true }
+            if let v = (d["streak"] as? NSNumber)?.intValue, v != self.streak { self.streak = v; dashChanged = true }
+            if let v = (d["monthSessions"] as? NSNumber)?.intValue, v != self.monthSessions { self.monthSessions = v; dashChanged = true }
+            if let v = (d["monthTonnage"] as? NSNumber)?.doubleValue, v != self.monthTonnage { self.monthTonnage = v; dashChanged = true }
+            if let v = d["recentTitle"] as? String, v != self.recentTitle { self.recentTitle = v; dashChanged = true }
+            if let v = d["recentDate"] as? String, v != self.recentDate { self.recentDate = v; dashChanged = true }
+            if let v = (d["recentSets"] as? NSNumber)?.intValue, v != self.recentSets { self.recentSets = v; dashChanged = true }
+            if let v = d["prMove"] as? String, v != self.prMove { self.prMove = v; dashChanged = true }
+            if let v = d["prText"] as? String, v != self.prText { self.prText = v; dashChanged = true }
+            if dashChanged { self.reloadComplications() }
             if let f = d["face"] as? String, !f.isEmpty {
                 self.faceID = f
                 UserDefaults.standard.set(f, forKey: "tw.watch.face")

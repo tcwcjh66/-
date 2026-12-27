@@ -82,6 +82,10 @@ on:
         description: "只拍 3.113 新页面：近 12 周训练日历热图、个人纪录榜、月度训练报告（浅色/夜琉璃）"
         type: boolean
         default: false
+      focus114:
+        description: "只拍 3.114 新页面：日历点开当天训练与里程碑、月报/PR 分享、方案对比、身体×训练联动（浅色/夜琉璃）"
+        type: boolean
+        default: false
       focus112:
         description: "只拍 3.112 新页面：历史肌群容量、动作 PR 时间线、最近删除回收站、方案分享/导入（浅色/夜琉璃）"
         type: boolean
@@ -207,7 +211,7 @@ jobs:
             -sdk watchos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.113 \
+            MARKETING_VERSION=3.114 \
             CURRENT_PROJECT_VERSION=$((300 + ${{ github.run_number }})) \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -235,7 +239,7 @@ jobs:
             -sdk iphoneos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.113 \
+            MARKETING_VERSION=3.114 \
             CURRENT_PROJECT_VERSION=$((300 + ${{ github.run_number }})) \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -289,7 +293,7 @@ jobs:
 
       - name: Capture simulator screenshots
         # push 跑完整主题矩阵；手动构建只拍当前主要页面，避免 40 分钟全量截图。
-        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots || inputs.nightglass_only || inputs.focus105 || inputs.focus106 || inputs.focus107 || inputs.focus108 || inputs.focus109 || inputs.focus109_retake || inputs.focus110 || inputs.focus111 || inputs.focus112 || inputs.focus113) }}
+        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots || inputs.nightglass_only || inputs.focus105 || inputs.focus106 || inputs.focus107 || inputs.focus108 || inputs.focus109 || inputs.focus109_retake || inputs.focus110 || inputs.focus111 || inputs.focus112 || inputs.focus113 || inputs.focus114) }}
         continue-on-error: true
         env:
           DUO_ONLY: ${{ inputs.duo_only && '1' || '0' }}
@@ -305,8 +309,11 @@ jobs:
           FOCUS111: ${{ inputs.focus111 && '1' || '0' }}
           FOCUS112: ${{ inputs.focus112 && '1' || '0' }}
           FOCUS113: ${{ inputs.focus113 && '1' || '0' }}
+          FOCUS114: ${{ inputs.focus114 && '1' || '0' }}
         run: |
-          if [ "${{ inputs.focus113 }}" = "true" ]; then
+          if [ "${{ inputs.focus114 }}" = "true" ]; then
+            perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
+          elif [ "${{ inputs.focus113 }}" = "true" ]; then
             perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
           elif [ "${{ inputs.focus112 }}" = "true" ]; then
             perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh

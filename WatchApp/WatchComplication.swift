@@ -16,6 +16,10 @@ final class TWComplicationDataSource: NSObject, CLKComplicationDataSource {
         } else if link.active {
             line1 = "已练"
             line2 = "\(link.sets) 组"
+        } else if link.weekSessions > 0 {
+            // 3.114：空闲时用表盘展示本周训练次数，没数据再回落到今日推荐动作
+            line1 = "本周"
+            line2 = "\(link.weekSessions) 次"
         } else {
             line1 = "Persist"
             line2 = link.picks.first ?? "开练"

@@ -66,6 +66,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
         let tpl = plans[pi]
         let di = min(max(store.dayPick, 0), max(tpl.days.count - 1, 0))
         let day = tpl.days[di]
+        let dash = store.watchDashboardDigest()
 
         let payload: [String: Any] = [
             "hr": store.measuredHR,
@@ -87,6 +88,17 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
             "liveNext": liveNext,
             "planDone": livePlanDone,
             "planTotal": livePlanTotal,
+            // 3.114：腕上训练看板（本周进度 / 本月摘要 / 最近训练 / 最佳 PR）
+            "weekSessions": dash.weekSessions,
+            "weekSets": dash.weekSets,
+            "streak": dash.streak,
+            "monthSessions": dash.monthSessions,
+            "monthTonnage": dash.monthTonnage,
+            "recentTitle": dash.recentTitle,
+            "recentDate": dash.recentDate,
+            "recentSets": dash.recentSets,
+            "prMove": dash.prMove,
+            "prText": dash.prText,
             "at": Date().timeIntervalSince1970
         ]
 

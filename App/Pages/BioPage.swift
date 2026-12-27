@@ -58,6 +58,7 @@ struct BioPage: View {
             stepCard
             sleepCard
             sleepTrainCard
+            lifestyleCard
             groupVolumeCard
             weakPointCard
             bodyCard
@@ -1070,6 +1071,134 @@ struct BioPage: View {
     }
 
     @ViewBuilder
+    // MARK: - 3.114 身体 × 训练联动：体重/吨位、蛋白/饮水达标、HRV 与训练表现
+
+    private var lifestyleCard: some View {
+        let s = store.lifestyleSummary()
+        let maxTon = max(1, s.weeks.map(\.tonnage).max() ?? 1)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 7) {
+                Image(systemName: "heart.text.square.fill")
+                    .font(TWFont.body.weight(.semibold))
+                    .foregroundStyle(TWColor.purple)
+                Text("身体 × 训练联动")
+                    .font(.tw(16, .heavy))
+                    .foregroundStyle(TWColor.ink)
+                Spacer(minLength: 4)
+                Text("近 4 周")
+                    .font(.tw(9.5, .bold))
+                    .foregroundStyle(TWColor.purple)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background { Capsule().fill(TWColor.purple.opacity(0.11)) }
+            }
+
+            // 每周体重 + 训练吨位柱：同一时间轴上看体重和训练量怎么一起变
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(s.weeks) { w in
+                    VStack(spacing: 4) {
+                        Text(w.weight.map { String(format: "%.1f", $0) } ?? "—")
+                            .font(.tw(10.5, .bold))
+                            .foregroundStyle(TWColor.ink2)
+                            .monospacedDigit()
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(w.tonnage > 0
+                                  ? LinearGradient(colors: [TWColor.purple, TWColor.violet],
+                                                   startPoint: .top, endPoint: .bottom)
+                                  : LinearGradient(colors: [TWColor.glass(0.7), TWColor.glass(0.5)],
+                                                   startPoint: .top, endPoint: .bottom))
+                            .frame(height: w.tonnage > 0 ? max(6, CGFloat(w.tonnage / maxTon) * 34) : 3)
+                        Text(w.label)
+                            .font(.tw(8.5, .medium))
+                            .foregroundStyle(TWColor.ink3)
+                        Text(w.sessions > 0 ? "\(w.sessions) 次" : "休息")
+                            .font(.tw(8.5, .semibold))
+                            .foregroundStyle(w.sessions > 0 ? TWColor.purple : TWColor.ink3)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.vertical, 6)
+            .padding(.horizontal, 6)
+            .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(TWColor.glass(0.35)) }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("近四周每周体重与训练次数")
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(s.weightHeadline)
+                    .font(.tw(13, .bold))
+                    .foregroundStyle(TWColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(s.weightDetail)
+                    .font(.tw(10.5))
+                    .foregroundStyle(TWColor.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Rectangle().fill(TWColor.ink3.opacity(0.12)).frame(height: 0.7)
+
+            HStack(alignment: .top, spacing: 9) {
+                Image(systemName: "fork.knife")
+                    .font(.tw(12, .bold))
+                    .foregroundStyle(TWColor.coral)
+                    .frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("蛋白达标 · \(s.proteinHeadline)")
+                        .font(.tw(12, .bold))
+                        .foregroundStyle(TWColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(s.proteinDetail)
+                        .font(.tw(10))
+                        .foregroundStyle(TWColor.ink3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack(alignment: .top, spacing: 9) {
+                Image(systemName: "drop.fill")
+                    .font(.tw(12, .bold))
+                    .foregroundStyle(TWColor.blue)
+                    .frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("今日饮水 \(s.waterText)")
+                        .font(.tw(12, .bold))
+                        .foregroundStyle(TWColor.ink)
+                    Text(s.waterTarget > 0 ? "目标 \(s.waterTarget) ml" : "还没设饮水目标，去饮水卡设一个")
+                        .font(.tw(10))
+                        .foregroundStyle(TWColor.ink3)
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack(alignment: .top, spacing: 9) {
+                Image(systemName: "waveform.path.ecg")
+                    .font(.tw(12, .bold))
+                    .foregroundStyle(TWColor.mint)
+                    .frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("HRV × 训练容量 · \(s.hrvVerdict)")
+                        .font(.tw(12, .bold))
+                        .foregroundStyle(TWColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let hi = s.hrvHighTonnage, let lo = s.hrvLowTonnage, let base = s.hrvBaseline {
+                        Text("高 HRV 日均 \(Int(hi)) kg · 低 HRV 日均 \(Int(lo)) kg · 基线 \(Int(base)) ms · 配对 \(s.hrvSampleCount) 天")
+                            .font(.tw(10))
+                            .foregroundStyle(TWColor.ink3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .twGlass(radius: 20)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("bioLifestyleCard")
+        .id("bioLifestyleAnchor")
+    }
+
     private var sleepTrainCard: some View {
         let d = sleepTrainData
         if !d.isEmpty {
