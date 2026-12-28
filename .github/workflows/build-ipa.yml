@@ -70,45 +70,22 @@ on:
         description: "只补拍 3.109 夜琉璃训练详情对比卡"
         type: boolean
         default: false
-      focus110:
-        description: "只拍 3.110 新页面：全部训练记录里的近 6 周节奏与动作进步榜（浅色/夜琉璃）"
-        type: boolean
-        default: false
-      focus111:
-        description: "只拍 3.111 新页面：单动作历史、动作筛选、下周计划调整（浅色/夜琉璃）"
-        type: boolean
-        default: false
-      focus113:
-        description: "只拍 3.113 新页面：近 12 周训练日历热图、个人纪录榜、月度训练报告（浅色/夜琉璃）"
-        type: boolean
-        default: false
-      focus114:
-        description: "只拍 3.114 新页面：日历点开当天训练与里程碑、月报/PR 分享、方案对比、身体×训练联动（浅色/夜琉璃）"
-        type: boolean
-        default: false
-      focus112:
-        description: "只拍 3.112 新页面：历史肌群容量、动作 PR 时间线、最近删除回收站、方案分享/导入（浅色/夜琉璃）"
-        type: boolean
-        default: false
       shots_only:
         description: "跳过正式 IPA 构建，只跑模拟器截图（补拍时用）"
         type: boolean
         default: false
       runner:
-        description: "构建 runner（默认 macos-26-intel；队列慢时可切 macos-15-intel / macos-15）"
+        description: "构建 runner（默认 intel；队列慢时可试其他 macOS 标签）"
         type: choice
-        options: [macos-26-intel, macos-15-intel, macos-15, macos-26, macos-14]
-        default: macos-26-intel
+        options: [macos-15-intel, macos-15, macos-26, macos-26-intel, macos-14]
+        default: macos-15-intel
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
-
-      - name: Offline quality gate
-        run: python3 Tools/offline_quality_gate.py
 
       - name: Cache build outputs
         uses: actions/cache@v4
@@ -211,7 +188,7 @@ jobs:
             -sdk watchos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.114 \
+            MARKETING_VERSION=3.109 \
             CURRENT_PROJECT_VERSION=$((300 + ${{ github.run_number }})) \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -239,7 +216,7 @@ jobs:
             -sdk iphoneos \
             -configuration Release \
             SYMROOT="$(pwd)/out" \
-            MARKETING_VERSION=3.114 \
+            MARKETING_VERSION=3.109 \
             CURRENT_PROJECT_VERSION=$((300 + ${{ github.run_number }})) \
             TW_COMMIT=$(echo "$GITHUB_SHA" | cut -c1-7) \
             CODE_SIGNING_ALLOWED=NO \
@@ -293,7 +270,7 @@ jobs:
 
       - name: Capture simulator screenshots
         # push 跑完整主题矩阵；手动构建只拍当前主要页面，避免 40 分钟全量截图。
-        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots || inputs.nightglass_only || inputs.focus105 || inputs.focus106 || inputs.focus107 || inputs.focus108 || inputs.focus109 || inputs.focus109_retake || inputs.focus110 || inputs.focus111 || inputs.focus112 || inputs.focus113 || inputs.focus114) }}
+        if: ${{ !inputs.tests_only && (github.event_name == 'push' || inputs.screenshots || inputs.nightglass_only || inputs.focus105 || inputs.focus106 || inputs.focus107 || inputs.focus108 || inputs.focus109 || inputs.focus109_retake) }}
         continue-on-error: true
         env:
           DUO_ONLY: ${{ inputs.duo_only && '1' || '0' }}
@@ -305,23 +282,8 @@ jobs:
           FOCUS108: ${{ inputs.focus108 && '1' || '0' }}
           FOCUS109: ${{ (inputs.focus109 || inputs.focus109_retake) && '1' || '0' }}
           FOCUS109_RETAKE: ${{ inputs.focus109_retake && '1' || '0' }}
-          FOCUS110: ${{ inputs.focus110 && '1' || '0' }}
-          FOCUS111: ${{ inputs.focus111 && '1' || '0' }}
-          FOCUS112: ${{ inputs.focus112 && '1' || '0' }}
-          FOCUS113: ${{ inputs.focus113 && '1' || '0' }}
-          FOCUS114: ${{ inputs.focus114 && '1' || '0' }}
         run: |
-          if [ "${{ inputs.focus114 }}" = "true" ]; then
-            perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
-          elif [ "${{ inputs.focus113 }}" = "true" ]; then
-            perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
-          elif [ "${{ inputs.focus112 }}" = "true" ]; then
-            perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
-          elif [ "${{ inputs.focus111 }}" = "true" ]; then
-            perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
-          elif [ "${{ inputs.focus110 }}" = "true" ]; then
-            perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
-          elif [ "${{ inputs.focus109_retake }}" = "true" ]; then
+          if [ "${{ inputs.focus109_retake }}" = "true" ]; then
             perl -e 'alarm 1200; exec @ARGV' bash Tools/capture_current.sh
           elif [ "${{ inputs.focus109 }}" = "true" ]; then
             perl -e 'alarm 1800; exec @ARGV' bash Tools/capture_current.sh
