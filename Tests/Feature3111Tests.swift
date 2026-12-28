@@ -118,20 +118,19 @@ final class Feature3111Tests: XCTestCase {
             TWPlanAdjustTarget(day: "训练 B", move: "硬拉", sets: 2, repsLow: 5, repsHigh: 5)
         ]
         let recent = [
-            input("2026-12-24", "杠铃深蹲", 90, 3, rir: 0),
-            TWSessionCompletion(date: "2026-12-24", sets: 3, plannedSets: 12)
+            input("2026-12-24", "杠铃深蹲", 90, 3, rir: 0)
         ]
         let res = TWWeeklyPlanAdjust.make(targets: targets, recent: recent,
                                           completions: [TWSessionCompletion(date: "2026-12-24", sets: 3, plannedSets: 12)],
                                           trend: trend([0, 0, 0, 0, 0, 3]),
                                           today: "2026-12-25")
-        XCTAssertEqual(res.summary.mode, .deload)
+        XCTAssertEqual(res.summary.mode, TWWeeklyAdjustMode.deload)
         let squat = res.items[0]
-        XCTAssertEqual(squat.action, .deload)
+        XCTAssertEqual(squat.action, TWProgression.Action.deload)
         XCTAssertEqual(squat.nextKg, 81) // 90 × 0.9 = 81
         XCTAssertEqual(squat.setsAfter, 3)
         let bench = res.items[1]
-        XCTAssertEqual(bench.action, .hold)
+        XCTAssertEqual(bench.action, TWProgression.Action.hold)
         XCTAssertNil(bench.nextKg)
     }
 
