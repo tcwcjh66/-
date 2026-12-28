@@ -95,7 +95,7 @@ enum TWPlanFlow {
                                         carryoverDayIndex: nil)
         }
 
-        let lastIndex = days.firstIndex(where: { $0.title == last.day })?.index ?? days[0].index
+        let lastIndex = days.first(where: { $0.title == last.day })?.index ?? days[0].index
         let nextPos = days.firstIndex(where: { $0.index == lastIndex }).map { ($0 + 1) % days.count } ?? 0
         let next = days[nextPos]
         let daysSince = daysBetween(last.date, today).map { max(0, $0) }

@@ -686,7 +686,7 @@ struct TrainingHistoryPage: View {
 
     private func trendCard(_ pts: [TWWeekTrend]) -> some View {
         let peak = max(1, pts.map { $0.sets }.max() ?? 1)
-        VStack(alignment: .leading, spacing: 9) {
+        return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
                 ZStack {
                     Circle()

@@ -117,7 +117,8 @@ if [ "${DUO_ONLY:-0}" != "1" ]; then
     exit 0
   fi
 
-  if [ "${FOCUS114:-0}" = "1" ]; then
+  # 3.114 兜底：旧工作流没有 FOCUS114 输入时，用 focus109_retake 触发 3.114 截图（仅当 VERSION=3.114）。
+  if [ "${FOCUS114:-0}" = "1" ] || { [ "${FOCUS109_RETAKE:-0}" = "1" ] && [ "$(cat VERSION 2>/dev/null || true)" = "3.114" ]; }; then
     # 3.114 新页面验收：日历点开当天训练与里程碑、月报分享、方案对比、身体×训练联动（浅色/夜琉璃）。
     SNAP_SLEEP=24
     snap "$IPHONE" /tmp/focus114-warmup.png -twTheme mist -twTab train -twDemoHistory -twOpenTrainingHistory -twHistoryRange 30
