@@ -1199,6 +1199,7 @@ struct BioPage: View {
         .id("bioLifestyleAnchor")
     }
 
+    @ViewBuilder
     private var sleepTrainCard: some View {
         let d = sleepTrainData
         if !d.isEmpty {
