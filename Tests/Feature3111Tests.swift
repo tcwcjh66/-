@@ -1,5 +1,4 @@
 import XCTest
-@testable import TianCaiWei
 
 final class Feature3111Tests: XCTestCase {
     // MARK: - PR 重算
